@@ -114,6 +114,9 @@ class CpModelPresolver {
                                std::deque<int>* queue);
   void PresolveToFixPoint();
 
+  // Derives facts shared by multiple unconditional bool_xor constraints.
+  bool PresolveBoolXorSystem();
+
   // Runs the probing.
   void Probe();
 

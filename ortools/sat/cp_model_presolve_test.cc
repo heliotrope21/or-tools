@@ -6346,6 +6346,95 @@ TEST(PresolveCpModelTest, TwoActiveLiteralsAndFalseBoolXor) {
   EXPECT_THAT(expected_presolved_model, testing::EqualsProto(presolved_model));
 }
 
+TEST(PresolveCpModelTest, BoolXorSystemInfeasible) {
+  const CpModelProto initial_model = ParseTestProto(R"pb(
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    constraints { bool_xor { literals: [ 0, 1, 2 ] } }
+    constraints { bool_xor { literals: [ 0, 3, 4 ] } }
+    constraints { bool_xor { literals: [ 1, 3, 5 ] } }
+    constraints { bool_xor { literals: [ -3, 4, 5 ] } }
+  )pb");
+  SatParameters params;
+  params.set_symmetry_level(0);
+  params.set_cp_model_use_sat_presolve(false);
+  PresolveForTest(initial_model, params);
+  params.set_presolve_use_xor_elimination(true);
+  PresolveForTest(initial_model, params, CpSolverStatus::INFEASIBLE);
+}
+
+TEST(PresolveCpModelTest, BoolXorSystemPreservesSolutions) {
+  const CpModelProto initial_model = ParseTestProto(R"pb(
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    constraints { bool_xor { literals: [ 0, 1, 2 ] } }
+    constraints { bool_xor { literals: [ 1, 2, 3 ] } }
+    constraints { bool_xor { literals: [ 0, 1, 2, 3 ] } }
+  )pb");
+  SatParameters params;
+  params.set_symmetry_level(0);
+  params.set_cp_model_use_sat_presolve(false);
+  params.set_cp_model_probing_level(0);
+  params.set_presolve_use_xor_elimination(true);
+  params.set_keep_all_feasible_solutions_in_presolve(true);
+  EXPECT_EQ(PresolveForTest(initial_model, params).variables_size(), 1);
+
+  params.set_num_workers(1);
+  params.set_enumerate_all_solutions(true);
+  Model model;
+  model.Add(NewSatParameters(params));
+  std::vector<std::vector<int64_t>> solutions;
+  model.Add(NewFeasibleSolutionObserver([&](const CpSolverResponse& response) {
+    solutions.emplace_back(response.solution().begin(),
+                           response.solution().end());
+  }));
+  EXPECT_EQ(SolveCpModel(initial_model, &model).status(),
+            CpSolverStatus::OPTIMAL);
+  EXPECT_THAT(solutions, testing::UnorderedElementsAre(
+                             std::vector<int64_t>{0, 0, 1, 0},
+                             std::vector<int64_t>{0, 1, 0, 0}));
+}
+
+TEST(PresolveCpModelTest, BoolXorSystemUsesOnlyUnconditionalRows) {
+  const CpModelProto initial_model = ParseTestProto(R"pb(
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    variables { domain: [ 0, 1 ] }
+    constraints { bool_xor { literals: [ 0, 2, 3 ] } }
+    constraints { bool_xor { literals: [ -2, 2, 3 ] } }
+    constraints {
+      enforcement_literal: 4
+      bool_xor { literals: [ -1, 2, 3 ] }
+    }
+  )pb");
+  SatParameters params;
+  params.set_symmetry_level(0);
+  params.set_cp_model_use_sat_presolve(false);
+  params.set_cp_model_probing_level(0);
+  params.set_presolve_use_xor_elimination(true);
+  params.set_keep_all_feasible_solutions_in_presolve(true);
+  // Variables 0 and 1 have opposite values from the two unconditional rows.
+  // The third row is contradictory only if its enforcement literal is true.
+  const CpModelProto presolved_model = PresolveForTest(initial_model, params);
+  EXPECT_LT(presolved_model.variables_size(), initial_model.variables_size());
+
+  params.set_num_workers(1);
+  Model model;
+  model.Add(NewSatParameters(params));
+  const CpSolverResponse response = SolveCpModel(initial_model, &model);
+  ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_NE(response.solution(0), response.solution(1));
+  EXPECT_EQ(response.solution(4), 0);
+}
+
 TEST(PresolveCpModelTest, SetPPCRedundentConstraints) {
   const CpModelProto initial_model = ParseTestProto(R"pb(
     variables { domain: [ 0, 1 ] }

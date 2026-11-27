@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <deque>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -255,12 +256,8 @@ bool CpModelPresolver::PresolveBoolXor(ConstraintProto* ct) {
   int num_true_literals = 0;
   int true_literal = std::numeric_limits<int32_t>::min();
   for (const int literal : ct->bool_xor().literals()) {
-    // TODO(user): More generally, if a variable appear in only bool xor
-    // constraints, we can simply eliminate it using linear algebra on Z/2Z.
-    // This should solve in polynomial time the parity-learning*.fzn problems
-    // for instance. This seems low priority, but it is also easy to do. Even
-    // better would be to have a dedicated propagator with all bool_xor
-    // constraints that do the necessary linear algebra.
+    // TODO(user): Eliminate variables that only appear in XOR constraints and
+    // reconstruct them during postsolve.
     if (context_->VariableIsUniqueAndRemovable(literal)) {
       context_->UpdateRuleStats("TODO bool_xor: remove constraint");
     }
@@ -345,6 +342,152 @@ bool CpModelPresolver::PresolveBoolXor(ConstraintProto* ct) {
   }
   ct->mutable_bool_xor()->mutable_literals()->Truncate(new_size);
   return changed;
+}
+
+bool CpModelPresolver::PresolveBoolXorSystem() {
+  const SatParameters& params = context_->params();
+  if (!params.presolve_use_xor_elimination()) return true;
+  // The deductions below currently have no clausal proof.
+  if (params.check_lrat_proof() || params.output_lrat_proof() ||
+      params.check_drat_proof() || params.output_drat_proof()) {
+    return true;
+  }
+  if (time_limit_->LimitReached()) return true;
+
+  struct Row {
+    // Unfixed variables with odd multiplicity, sorted by proto index.
+    std::vector<int> vars;
+    bool rhs = true;
+  };
+  // Keep the basis sparse even if an input component would become dense.
+  constexpr int kMaxRowSize = 256;
+  constexpr int kMaxWork = 1'000'000;
+  int work = 0;
+  PresolveTimer timer(__FUNCTION__, logger_, time_limit_);
+  TimeLimitCheckEveryNCalls check_time_limit(100, time_limit_);
+  const auto limit_reached = [&]() {
+    return work >= kMaxWork ||
+           timer.deterministic_time() >=
+               time_limit_->GetDeterministicTimeLeft() ||
+           check_time_limit.LimitReached();
+  };
+  const auto charge = [&](int amount) {
+    work += amount;
+    timer.TrackSimpleLoop(amount);
+  };
+
+  std::vector<int> scratch;
+  const auto add_row = [&](const Row& source, Row& target) {
+    charge(source.vars.size() + target.vars.size());
+    if (limit_reached()) return false;
+    scratch.clear();
+    std::set_symmetric_difference(
+        target.vars.begin(), target.vars.end(), source.vars.begin(),
+        source.vars.end(), std::back_inserter(scratch));
+    if (scratch.size() > kMaxRowSize) return false;
+    target.vars.swap(scratch);
+    target.rhs ^= source.rhs;
+    return true;
+  };
+
+  absl::btree_map<int, Row> basis;
+  for (const ConstraintProto& ct : context_->working_model->constraints()) {
+    charge(1);
+    if (limit_reached()) return true;
+    if (ct.constraint_case() != ConstraintProto::kBoolXor ||
+        HasEnforcementLiteral(ct) ||
+        ct.bool_xor().literals_size() > kMaxRowSize) {
+      continue;
+    }
+    charge(ct.bool_xor().literals_size());
+    Row row;
+    for (const int literal : ct.bool_xor().literals()) {
+      const int ref = context_->GetLiteralRepresentative(literal);
+      if (context_->IsFixed(ref)) {
+        row.rhs ^= context_->LiteralIsTrue(ref);
+      } else {
+        row.rhs ^= !RefIsPositive(ref);
+        row.vars.push_back(PositiveRef(ref));
+      }
+    }
+    std::sort(row.vars.begin(), row.vars.end());
+    int size = 0;
+    for (const int var : row.vars) {
+      if (size > 0 && row.vars[size - 1] == var) {
+        --size;
+      } else {
+        row.vars[size++] = var;
+      }
+    }
+    row.vars.resize(size);
+
+    bool keep_row = true;
+    while (!row.vars.empty()) {
+      const auto it = basis.find(row.vars.front());
+      if (it == basis.end()) break;
+      if (!add_row(it->second, row)) {
+        keep_row = false;
+        break;
+      }
+    }
+    if (!keep_row) continue;
+    if (row.vars.empty()) {
+      if (row.rhs) {
+        return context_->NotifyThatModelIsUnsat("inconsistent XOR system");
+      }
+      continue;
+    }
+    const int pivot = row.vars.front();
+    basis.emplace(pivot, std::move(row));
+  }
+
+  // Eliminate other pivot variables from each row in reverse pivot order.
+  // A row that exceeds the size limit still represents a valid equation.
+  for (auto it = basis.rbegin(); it != basis.rend(); ++it) {
+    Row& row = it->second;
+    for (int i = 1; i < row.vars.size();) {
+      charge(1);
+      if (limit_reached()) return true;
+      const auto source = basis.find(row.vars[i]);
+      if (source == basis.end() || !add_row(source->second, row)) ++i;
+    }
+  }
+
+  const auto store_equivalence = [&](int a, int b, bool rhs) {
+    const int lhs = context_->GetLiteralRepresentative(a);
+    const int other =
+        context_->GetLiteralRepresentative(rhs ? NegatedRef(b) : b);
+    if (lhs == other) return true;
+    if (!context_->StoreBooleanEqualityRelation(lhs, other)) return false;
+    context_->UpdateRuleStats("bool_xor: system equivalence");
+    return true;
+  };
+
+  // Two rows with the same tail imply a relation between their pivots.
+  absl::flat_hash_map<absl::Span<const int>, const Row*> row_by_tail;
+  for (const auto& [pivot, row] : basis) {
+    if (limit_reached()) return true;
+    charge(row.vars.size());
+    if (row.vars.size() == 1) {
+      const int literal = row.rhs ? pivot : NegatedRef(pivot);
+      if (context_->LiteralIsTrue(literal)) continue;
+      if (!context_->SetLiteralToTrue(literal)) return false;
+      context_->UpdateRuleStats("bool_xor: system fixed literal");
+    } else {
+      if (row.vars.size() == 2 &&
+          !store_equivalence(pivot, row.vars[1], row.rhs)) {
+        return false;
+      }
+      const auto [it, inserted] = row_by_tail.try_emplace(
+          absl::MakeConstSpan(row.vars).subspan(1), &row);
+      if (!inserted &&
+          !store_equivalence(pivot, it->second->vars.front(),
+                             row.rhs ^ it->second->rhs)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 bool CpModelPresolver::PresolveBoolOr(ConstraintProto* ct) {
@@ -13957,6 +14100,9 @@ CpSolverStatus CpModelPresolver::Presolve() {
     // code. See for instance plusexample_6_sat.fzn were represolving the
     // presolved problem reduces it even more.
     PresolveToFixPoint();
+    if (context_->ModelIsUnsat() || !PresolveBoolXorSystem()) {
+      return InfeasibleStatus();
+    }
 
     // Call expansion.
     if (!context_->ModelIsExpanded()) {
