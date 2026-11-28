@@ -153,6 +153,34 @@ build/bin/fzn-cp-sat --threads=8 --free_search=true --statistics=true --fz_loggi
 
 复现命令中的 `$challenge` 为数据清单所固定的 MiniZinc Challenge checkout。
 
+### chessboard_n9_1 的最优性证明
+
+- 本例车的上限为 0。固定皇后和马之后，删掉它们攻击的格子，以及两组
+  穿过马的斜线。象的一种放法对应两条相交斜线之间的一条边。一组互不
+  攻击的象恰好是一组匹配，因此可以在两组斜线之间求最大二分匹配。
+- 枚举 0 到 6 个后的格局，对方阵旋转与镜像保留同一轨道代表。对每个
+  格局枚举 0 到 5 匹马。增加马只会删除象的候选边，用当前匹配大小和
+  数量上界提前排除不可能超过 199 的分支。
+- 单线程枚举耗时 1.932 秒，访问 1,312,298 个后前缀及 454,713 个
+  马前缀，得到上界 199。CP-SAT 用 3 个 worker，90.047 秒返回
+  `OPTIMAL`，目标与界均为 199。对最终棋盘的每一对棋子均核验了攻击
+  关系。棋子数量为 5 匹马、2 个象和 6 个后。
+  日志在 `chessboard-amo/n9-matching.log` 和
+  `chessboard-amo/n9-certified-run/n9_certified.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/chessboard-amo
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2023/chessboard/chessboard_n9_1.json"
+mkdir -p "$trial"
+c++ -std=c++20 -O3 "$docs/chessboard_n9_matching.cc" -o "$trial/chessboard_n9_matching"
+"$trial/chessboard_n9_matching" > "$trial/n9_upper.dzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/n9_certified.fzn" \
+  "$docs/chessboard_n9_certified.mzn" "$data" "$trial/n9_upper.dzn"
+python3 "$docs/run_experiment.py" "$trial/n9_certified.fzn" "$trial/n9-certified-replay" --workers 3
+```
+
 ### chessboard_n12_1 的最优性证明
 
 - 设 `b` 为象与后的总数，`k` 为马与车的总数。马和车必须落在其余
