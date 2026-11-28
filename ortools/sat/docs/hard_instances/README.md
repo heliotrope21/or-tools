@@ -292,3 +292,94 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/$model.fzn" "$trial/$model.mzn"
 python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 4
 ```
+
+## accap_a30_f300_t120
+
+- 原模型为 300 架航班在固定时间内分配连续柜台，最小化最高柜台号
+  `D` 与各航司跨度 `S` 之和。时间区间重叠图的极大团可以由起始时刻
+  扫描得到。每个极大团加原生 `disjunctive`，精确表达柜台不重叠。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2024/accap)
+- 任意时刻的总柜台需求给出 `D >= 64`。对每个航司，同时活跃的多架
+  航班的柜台需求之和减一是跨度下界。将一对航班在原模型中的两个跨度
+  不等式相加，也能得到下界。合计得到 `sum(S) >= 191`。本例各航司
+  的下界都覆盖单航班自身的高度，因此可用一个起始柜台和一个跨度替代
+  每对航班的不等式。目标 258 来自原模型长跑，已逐对核验柜台冲突及
+  原目标值。上下界将全模型的总松弛量收至 3。
+- 原模型 4 个 worker 耗时 1795.290 秒，目标 258、下界 255。
+  改写用 8 个 worker，在 1.66 秒通过已验证 hint 重得 258，
+  在 290.749 秒主动结束，状态 `FEASIBLE`，界仍为 255。
+- 如果某航司同一时刻的航班正好占满跨度，其他航司不能使用这段柜台。
+  加入该推论并测试是否存在优于 258 的解，4 个 worker、396.792 秒
+  主动结束，返回 `UNKNOWN`，下界 255。日志分别在
+  `accap-cliques/run/accap_a30_f300_t120.fzn.log` 和
+  `accap-cliques/filled-run/accap_filled_bands.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/accap-cliques
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2024/accap/accap_a30_f300_t120.json"
+mkdir -p "$trial"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/accap.fzn" \
+  "$docs/accap_cliques.mzn" "$data" "$docs/accap_incumbent.dzn"
+python3 "$docs/run_experiment.py" "$trial/accap.fzn" "$trial/replay" \
+  --workers 8 --parameters=use_strong_propagation_in_disjunctive:true
+```
+
+## traininstance2
+
+- 原 MPS 把每辆列车的末站人数乘以到达时间，展开为 501 个载客量取值
+  的线性编码。每组由一条取值和式、互补指示量、比例辅助量和两侧 Big-M
+  不等式组成。`train_recover_products.py` 验证每行的系数、右端、相关
+  变量界和外部引用，恢复 5 个 `int_times`，移除 12,515 个辅助量和
+  15,025 条线性行。[MIPLIB 条目](https://miplib.zib.de/instance_details_traininstance2.html)
+- 同名 MiniZinc Challenge 源模型重新编译后，4 个 worker 在 0.11 秒
+  得到目标 71820。在 208.607 秒主动结束，状态 `FEASIBLE`，下界
+  60420。原 MPS 的 20 秒初筛为目标 72100、下界 4406。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2012/train)
+- 固定各站各趟车的乘客截止时刻后，可以按车次和车站递推最早到发时刻。
+  行程、站台间隔、上客时间、时刻表和乘客截止时刻均是下界。如果原上客
+  规则要求发车恰等于截止时刻，向前压缩时它仍是一个下界且原值已相等。
+  因此压缩保留可行性并弱改善目标。此变体和直接由 MPS 恢复的版本
+  分别在 `traininstance2-native/earliest-run` 和 `traininstance2-native/recovered-run`。
+  两次均得到 71820。最早时刻模型用 4 个 worker、451.983 秒达到下界
+  63470，直接恢复的模型用 3 个 worker、246.706 秒达到下界 58510。
+- 用 CP-SAT 检查原 MPS 恢复模型与枚举所需的时刻表、车站间隔、上客
+  规则和乘客总量之间是否存在反例，单 worker 耗时 8.808 秒返回
+  `INFEASIBLE`。因此枚举的约束对原 MPS 成立。
+- 枚举上一趟车的离站时刻和各站乘客截止时刻。相同状态保留更低的前缀
+  代价，并用剩余列车最早时刻和容量计算下界。7.854 秒访问了
+  100,539,785 个前缀，排除了低于实际可行值 71820 的解。
+- 加入推导出的下界后，CP-SAT 用 1 个 worker、37.530 秒返回
+  `OPTIMAL`，目标和界均为 71820。末站到达时刻为 `[29,39,49,59,69]`，
+  载客量为 `[300,310,300,300,270]`，独立回算所得目标一致。
+  证书日志在 `traininstance2-native/schedule-check/verify_mps_schedule.fzn.log`，
+  最优解日志在 `traininstance2-native/certified-run/train_certified.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/traininstance2-native
+docs=ortools/sat/docs/hard_instances
+source="$challenge/2012/train"
+mkdir -p "$trial"
+python3 "$docs/train_recover_products.py" \
+  datasets/selected-cp-sat-hard/mps/traininstance2.mps "$trial/traininstance2_recovered.mzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/traininstance2_recovered.fzn" "$trial/traininstance2_recovered.mzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn -I "$source" \
+  --output-fzn-to-file "$trial/earliest.fzn" \
+  "$docs/train_earliest.mzn" "$source/instance.2.dzn"
+python3 "$docs/run_experiment.py" "$trial/earliest.fzn" "$trial/earliest-replay" --workers 4
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn -I "$trial" \
+  --output-fzn-to-file "$trial/train_verify_schedule.fzn" "$docs/train_verify_schedule.mzn"
+python3 "$docs/run_experiment.py" "$trial/train_verify_schedule.fzn" "$trial/verify-replay" \
+  --workers 1 --seconds 120
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["status"] == "INFEASIBLE"' \
+  "$trial/verify-replay/result.json" || exit 1
+c++ -std=c++20 -O3 "$docs/train_enumerate.cc" -o "$trial/enumerate_trains"
+"$trial/enumerate_trains" 71820 > "$trial/train_lower.dzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn -I "$trial" \
+  --output-fzn-to-file "$trial/train_certified.fzn" \
+  "$docs/train_certified.mzn" "$trial/train_lower.dzn"
+python3 "$docs/run_experiment.py" "$trial/train_certified.fzn" "$trial/certified-replay" \
+  --workers 1
+```

@@ -68,6 +68,17 @@
       "wall_seconds": 1795.199,
       "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/seymour.mps '--params=num_workers:4 log_search_progress:true '",
       "log": "seymour.mps.log"
+    },
+    {
+      "file": "fzn/tower_500_500_50_300-05.fzn",
+      "method": "fzn",
+      "status": "FEASIBLE",
+      "objective": "213",
+      "bound": "219",
+      "process_code": 0,
+      "wall_seconds": 1795.887,
+      "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn",
+      "log": "tower_500_500_50_300-05.fzn.log"
     }
   ],
   "solver_revision": "777f6664029170f47117e7de170129d0d6023dfd",
