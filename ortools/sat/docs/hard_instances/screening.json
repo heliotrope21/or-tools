@@ -13,7 +13,16 @@
       "process_code": 0,
       "wall_seconds": 20.258,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/csched008.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "csched008.mps.log"
+      "log": "csched008.mps.log",
+      "initial_model": {
+        "variables": 1524,
+        "constraints": {
+          "Linear2": 52,
+          "LinearN": 288
+        }
+      },
+      "search_start_seconds": 0.1,
+      "first_incumbent_seconds": 0.35
     },
     {
       "file": "fzn/n20w180.004.fzn",
@@ -24,7 +33,19 @@
       "process_code": 0,
       "wall_seconds": 7.865,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/n20w180.004.fzn",
-      "log": "n20w180.004.fzn.log"
+      "log": "n20w180.004.fzn.log",
+      "initial_model": {
+        "variables": 525,
+        "constraints": {
+          "Circuit": 1,
+          "Element": 42,
+          "LinMax": 20,
+          "Linear1": 840,
+          "Linear3": 21
+        }
+      },
+      "search_start_seconds": 0.08,
+      "first_incumbent_seconds": 0.16
     },
     {
       "file": "mps/neos-4382714-ruvuma.mps",
@@ -35,7 +56,15 @@
       "process_code": 0,
       "wall_seconds": 20.257,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/neos-4382714-ruvuma.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "neos-4382714-ruvuma.mps.log"
+      "log": "neos-4382714-ruvuma.mps.log",
+      "initial_model": {
+        "variables": 6561,
+        "constraints": {
+          "LinearN": 3645
+        }
+      },
+      "search_start_seconds": 0.31,
+      "first_incumbent_seconds": null
     },
     {
       "file": "mps/rococoB10-011000.mps",
@@ -46,7 +75,17 @@
       "process_code": 0,
       "wall_seconds": 20.17,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/rococoB10-011000.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "rococoB10-011000.mps.log"
+      "log": "rococoB10-011000.mps.log",
+      "initial_model": {
+        "variables": 3645,
+        "constraints": {
+          "Linear0": 45,
+          "Linear2": 180,
+          "LinearN": 675
+        }
+      },
+      "search_start_seconds": 0.08,
+      "first_incumbent_seconds": 0.09
     },
     {
       "file": "fzn/accap_a30_f300_t120.fzn",
@@ -57,7 +96,19 @@
       "process_code": 0,
       "wall_seconds": 20.248,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/accap_a30_f300_t120.fzn",
-      "log": "accap_a30_f300_t120.fzn.log"
+      "log": "accap_a30_f300_t120.fzn.log",
+      "initial_model": {
+        "variables": 332,
+        "constraints": {
+          "Interval": 528,
+          "Linear2": 300,
+          "Linear3": 3092,
+          "LinearN": 1,
+          "NoOverlap2D": 1
+        }
+      },
+      "search_start_seconds": 0.06,
+      "first_incumbent_seconds": 0.08
     },
     {
       "file": "fzn/chessboard_n12_1.fzn",
@@ -68,7 +119,23 @@
       "process_code": 0,
       "wall_seconds": 20.277,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/chessboard_n12_1.fzn",
-      "log": "chessboard_n12_1.fzn.log"
+      "log": "chessboard_n12_1.fzn.log",
+      "initial_model": {
+        "variables": 4503,
+        "constraints": {
+          "BoolAnd": 3516,
+          "BoolAndClauses": 8,
+          "BoolOr": 1421,
+          "Element": 288,
+          "Empty": 8,
+          "Linear1": 2018,
+          "Linear2": 2406,
+          "Linear3": 4,
+          "LinearN": 65
+        }
+      },
+      "search_start_seconds": 0.48,
+      "first_incumbent_seconds": 0.54
     },
     {
       "file": "fzn/L15-T48G30L15.fzn",
@@ -79,7 +146,20 @@
       "process_code": 0,
       "wall_seconds": 20.364,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/L15-T48G30L15.fzn",
-      "log": "L15-T48G30L15.fzn.log"
+      "log": "L15-T48G30L15.fzn.log",
+      "initial_model": {
+        "variables": 15234,
+        "constraints": {
+          "BoolAnd": 6288,
+          "BoolAndClauses": 2820,
+          "BoolOr": 3996,
+          "Linear1": 292,
+          "Linear2": 9778,
+          "LinearN": 79
+        }
+      },
+      "search_start_seconds": 0.49,
+      "first_incumbent_seconds": 0.51
     },
     {
       "file": "mps/reblock115.mps",
@@ -90,7 +170,16 @@
       "process_code": 0,
       "wall_seconds": 20.316,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/reblock115.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "reblock115.mps.log"
+      "log": "reblock115.mps.log",
+      "initial_model": {
+        "variables": 1150,
+        "constraints": {
+          "Linear2": 4715,
+          "LinearN": 20
+        }
+      },
+      "search_start_seconds": 0.11,
+      "first_incumbent_seconds": 0.12
     },
     {
       "file": "mps/reblock420.mps",
@@ -101,7 +190,16 @@
       "process_code": 0,
       "wall_seconds": 20.376,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/reblock420.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "reblock420.mps.log"
+      "log": "reblock420.mps.log",
+      "initial_model": {
+        "variables": 4200,
+        "constraints": {
+          "Linear2": 62780,
+          "LinearN": 20
+        }
+      },
+      "search_start_seconds": 2.36,
+      "first_incumbent_seconds": 2.4
     },
     {
       "file": "mps/seymour.mps",
@@ -112,7 +210,17 @@
       "process_code": 0,
       "wall_seconds": 20.252,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/seymour.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "seymour.mps.log"
+      "log": "seymour.mps.log",
+      "initial_model": {
+        "variables": 1255,
+        "constraints": {
+          "Linear2": 285,
+          "Linear3": 405,
+          "LinearN": 4137
+        }
+      },
+      "search_start_seconds": 0.11,
+      "first_incumbent_seconds": 0.11
     },
     {
       "file": "fzn/tower_500_500_50_300-05.fzn",
@@ -123,7 +231,19 @@
       "process_code": 0,
       "wall_seconds": 20.503,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn",
-      "log": "tower_500_500_50_300-05.fzn.log"
+      "log": "tower_500_500_50_300-05.fzn.log",
+      "initial_model": {
+        "variables": 54175,
+        "constraints": {
+          "Element": 621,
+          "LinMax": 273,
+          "Linear1": 27701,
+          "Linear2": 55595,
+          "LinearN": 101
+        }
+      },
+      "search_start_seconds": 5.06,
+      "first_incumbent_seconds": 6.95
     },
     {
       "file": "fzn/cgt_12_h27_r0.05_s0.5_3.fzn",
@@ -134,7 +254,22 @@
       "process_code": 0,
       "wall_seconds": 20.427,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/cgt_12_h27_r0.05_s0.5_3.fzn",
-      "log": "cgt_12_h27_r0.05_s0.5_3.fzn.log"
+      "log": "cgt_12_h27_r0.05_s0.5_3.fzn.log",
+      "initial_model": {
+        "variables": 2706,
+        "constraints": {
+          "AllDiff": 1,
+          "BoolAnd": 340,
+          "BoolAndClauses": 170,
+          "BoolOr": 499,
+          "Element": 1089,
+          "Linear1": 1321,
+          "Linear2": 376,
+          "LinearN": 7
+        }
+      },
+      "search_start_seconds": 7.5,
+      "first_incumbent_seconds": 9.82
     },
     {
       "file": "fzn/FBDk07.fzn",
@@ -145,7 +280,18 @@
       "process_code": 0,
       "wall_seconds": 20.189,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/FBDk07.fzn",
-      "log": "FBDk07.fzn.log"
+      "log": "FBDk07.fzn.log",
+      "initial_model": {
+        "variables": 85,
+        "constraints": {
+          "AllDiff": 1,
+          "Linear2": 56,
+          "Linear3": 43,
+          "LinearN": 27
+        }
+      },
+      "search_start_seconds": 0.01,
+      "first_incumbent_seconds": 0.02
     },
     {
       "file": "mps/map10.mps",
@@ -156,7 +302,19 @@
       "process_code": 0,
       "wall_seconds": 21.281,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/map10.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "map10.mps.log"
+      "log": "map10.mps.log",
+      "initial_model": {
+        "variables": 38342,
+        "constraints": {
+          "Linear0": 29,
+          "Linear1": 12646,
+          "Linear2": 64439,
+          "Linear3": 6653,
+          "LinearN": 1165
+        }
+      },
+      "search_start_seconds": 1.13,
+      "first_incumbent_seconds": 1.16
     },
     {
       "file": "mps/neos-2746589-doon.mps",
@@ -167,7 +325,17 @@
       "process_code": 0,
       "wall_seconds": 20.776,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/neos-2746589-doon.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "neos-2746589-doon.mps.log"
+      "log": "neos-2746589-doon.mps.log",
+      "initial_model": {
+        "variables": 50928,
+        "constraints": {
+          "Linear2": 23408,
+          "Linear3": 152,
+          "LinearN": 7966
+        }
+      },
+      "search_start_seconds": 7.38,
+      "first_incumbent_seconds": null
     },
     {
       "file": "mps/sp98ic.mps",
@@ -178,7 +346,17 @@
       "process_code": 0,
       "wall_seconds": 20.408,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/sp98ic.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "sp98ic.mps.log"
+      "log": "sp98ic.mps.log",
+      "initial_model": {
+        "variables": 10894,
+        "constraints": {
+          "Linear2": 3,
+          "Linear3": 4,
+          "LinearN": 818
+        }
+      },
+      "search_start_seconds": 4.78,
+      "first_incumbent_seconds": 4.86
     },
     {
       "file": "fzn/chessboard_n9_1.fzn",
@@ -189,7 +367,23 @@
       "process_code": 0,
       "wall_seconds": 20.227,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/chessboard_n9_1.fzn",
-      "log": "chessboard_n9_1.fzn.log"
+      "log": "chessboard_n9_1.fzn.log",
+      "initial_model": {
+        "variables": 2473,
+        "constraints": {
+          "BoolAnd": 1986,
+          "BoolAndClauses": 8,
+          "BoolOr": 817,
+          "Element": 162,
+          "Empty": 8,
+          "Linear1": 1134,
+          "Linear2": 1193,
+          "Linear3": 4,
+          "LinearN": 47
+        }
+      },
+      "search_start_seconds": 0.17,
+      "first_incumbent_seconds": 0.19
     },
     {
       "file": "fzn/foxgeesecorn_19.fzn",
@@ -200,7 +394,21 @@
       "process_code": 0,
       "wall_seconds": 20.348,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/foxgeesecorn_19.fzn",
-      "log": "foxgeesecorn_19.fzn.log"
+      "log": "foxgeesecorn_19.fzn.log",
+      "initial_model": {
+        "variables": 2067,
+        "constraints": {
+          "BoolAnd": 70,
+          "BoolOr": 280,
+          "Element": 143,
+          "Linear1": 595,
+          "Linear2": 356,
+          "Linear3": 310,
+          "LinearN": 376
+        }
+      },
+      "search_start_seconds": 0.19,
+      "first_incumbent_seconds": 0.24
     },
     {
       "file": "fzn/Kongu_run_code_of_0_block_240_0_input.fzn",
@@ -211,7 +419,22 @@
       "process_code": 0,
       "wall_seconds": 20.855,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/Kongu_run_code_of_0_block_240_0_input.fzn",
-      "log": "Kongu_run_code_of_0_block_240_0_input.fzn.log"
+      "log": "Kongu_run_code_of_0_block_240_0_input.fzn.log",
+      "initial_model": {
+        "variables": 21676,
+        "constraints": {
+          "BoolAnd": 1965,
+          "BoolAndClauses": 168,
+          "BoolOr": 8615,
+          "Element": 789,
+          "Empty": 1,
+          "Linear1": 15414,
+          "Linear2": 12670,
+          "LinearN": 70
+        }
+      },
+      "search_start_seconds": 10.17,
+      "first_incumbent_seconds": null
     },
     {
       "file": "mps/sp97ar.mps",
@@ -222,7 +445,17 @@
       "process_code": 0,
       "wall_seconds": 20.754,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/sp97ar.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "sp97ar.mps.log"
+      "log": "sp97ar.mps.log",
+      "initial_model": {
+        "variables": 14101,
+        "constraints": {
+          "Linear2": 52,
+          "Linear3": 69,
+          "LinearN": 1618
+        }
+      },
+      "search_start_seconds": 6.1,
+      "first_incumbent_seconds": 6.24
     },
     {
       "file": "mps/square41.mps",
@@ -233,7 +466,15 @@
       "process_code": 0,
       "wall_seconds": 34.841,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/square41.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "square41.mps.log"
+      "log": "square41.mps.log",
+      "initial_model": {
+        "variables": 62234,
+        "constraints": {
+          "LinearN": 1754
+        }
+      },
+      "search_start_seconds": 13.77,
+      "first_incumbent_seconds": 15.85
     },
     {
       "file": "mps/supportcase6.mps",
@@ -244,7 +485,15 @@
       "process_code": 0,
       "wall_seconds": 21.699,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/supportcase6.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "supportcase6.mps.log"
+      "log": "supportcase6.mps.log",
+      "initial_model": {
+        "variables": 129336,
+        "constraints": {
+          "LinearN": 770
+        }
+      },
+      "search_start_seconds": 14.27,
+      "first_incumbent_seconds": 15.45
     },
     {
       "file": "mps/rail02.mps",
@@ -255,7 +504,17 @@
       "process_code": 0,
       "wall_seconds": 21.863,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/rail02.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "rail02.mps.log"
+      "log": "rail02.mps.log",
+      "initial_model": {
+        "variables": 261562,
+        "constraints": {
+          "Linear2": 39522,
+          "Linear3": 9458,
+          "LinearN": 46287
+        }
+      },
+      "search_start_seconds": 13.44,
+      "first_incumbent_seconds": null
     },
     {
       "file": "mps/s100.mps",
@@ -266,7 +525,18 @@
       "process_code": 0,
       "wall_seconds": 23.63,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/s100.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "s100.mps.log"
+      "log": "s100.mps.log",
+      "initial_model": {
+        "variables": 364266,
+        "constraints": {
+          "Linear0": 622,
+          "Linear2": 6,
+          "Linear3": 5,
+          "LinearN": 14028
+        }
+      },
+      "search_start_seconds": null,
+      "first_incumbent_seconds": null
     },
     {
       "file": "mps/traininstance2.mps",
@@ -277,7 +547,19 @@
       "process_code": 0,
       "wall_seconds": 20.382,
       "command": "build/bin/solve --solver=sat --num_threads=8 --time_limit=20s --input=datasets/selected-cp-sat-hard/mps/traininstance2.mps '--params=num_workers:8 log_search_progress:true '",
-      "log": "traininstance2.mps.log"
+      "log": "traininstance2.mps.log",
+      "initial_model": {
+        "variables": 12857,
+        "constraints": {
+          "Linear0": 9,
+          "Linear1": 4,
+          "Linear2": 10297,
+          "Linear3": 5252,
+          "LinearN": 22
+        }
+      },
+      "search_start_seconds": 0.44,
+      "first_incumbent_seconds": 0.46
     },
     {
       "file": "fzn/1HZ5.12p.19aa.usingEref_self.fzn",
@@ -288,7 +570,16 @@
       "process_code": 0,
       "wall_seconds": 23.705,
       "command": "build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:20 num_workers:8 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/1HZ5.12p.19aa.usingEref_self.fzn",
-      "log": "1HZ5.12p.19aa.usingEref_self.fzn.log"
+      "log": "1HZ5.12p.19aa.usingEref_self.fzn.log",
+      "initial_model": {
+        "variables": 91,
+        "constraints": {
+          "LinearN": 1,
+          "Table": 78
+        }
+      },
+      "search_start_seconds": null,
+      "first_incumbent_seconds": null
     }
   ]
 }

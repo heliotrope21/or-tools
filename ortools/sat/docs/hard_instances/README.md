@@ -9,6 +9,9 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 本地日志目录为 `build/hard-instance-analysis`。逐例结果表记录在
 [`screening.json`](screening.json)。已结束的原模型长跑收录在
 [`long_baseline.json`](long_baseline.json)。后续尝试及其命令记录在相应小节。
+初筛记录包含进入 CP-SAT 时的变量和约束类型统计、首次开始搜索和找到解
+的时间。MPS 的这组统计已包含输入转换阶段的线性预处理。11 个 FlatZinc
+文件中均未发现显式 `bool_xor` 或 `array_bool_xor`。
 
 ## n20w180.004
 
