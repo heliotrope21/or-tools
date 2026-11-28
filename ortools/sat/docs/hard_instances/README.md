@@ -13,6 +13,23 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 的时间。MPS 的这组统计已包含输入转换阶段的线性预处理。11 个 FlatZinc
 文件中均未发现显式 `bool_xor` 或 `array_bool_xor`。
 
+本地 26 个算例中，以下 11 个已证明最优。其余 15 个的初筛和长跑
+状态保留在结果表中。用户清单中的另 6 个算例缺少本地模型。
+
+| 算例 | 原目标最优值 |
+| --- | ---: |
+| `n20w180.004` | 286 |
+| `neos-4382714-ruvuma` | 0 |
+| `csched008` | 173 |
+| `FBDk07` | 130 |
+| `chessboard_n12_1` | 358 |
+| `traininstance2` | 71820 |
+| `square41` | 15 |
+| `chessboard_n9_1` | 199 |
+| `1HZ5.12p.19aa.usingEref_self` | 3382 |
+| `reblock420` | −517792519.4177461 |
+| `supportcase6` | 51906.4773702517833695 |
+
 ## n20w180.004
 
 - 原模型求解带时间窗的旅行商问题。`circuit(pred)` 保证巡回，
@@ -367,6 +384,17 @@ python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 
   主动结束，返回 `UNKNOWN`，下界 255。日志分别在
   `accap-cliques/run/accap_a30_f300_t120.fzn.log` 和
   `accap-cliques/filled-run/accap_filled_bands.fzn.log`。
+- 固定目标 255 时，最高柜台号必须为 64，每个航司的跨度都必须达到
+  自身下界，第 49 时刻的航班恰好覆盖全部柜台。引入航班相对本航司首个
+  柜台的偏移，3 个 worker、355.322 秒仍为 `UNKNOWN`。
+- 对航司单独枚举最小宽度内的摆放，保留 1573 个航班偏移，原域有
+  1768 个。对两航司枚举共同摆放，排除 2053 个经完整搜索证明不可行
+  的相对位置。112 个达到节点上限的位置继续保留。仅保留高峰前后
+  三个时刻的航班、所有航司起点与这些相对位置不等式的松弛，在
+  1 个 worker、3.769 秒找到可行解。该结果只适用于松弛模型。
+  加回全部航班后，1 个 worker、355.368 秒仍为 `UNKNOWN`。
+  新日志位于 `accap-cliques` 下的 `peak-tiling-run`、
+  `band-relaxation-run` 和 `projected-single-run`。
 
 ```sh
 trial=build/hard-instance-analysis/accap-cliques
@@ -378,6 +406,18 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   "$docs/accap_cliques.mzn" "$data" "$docs/accap_incumbent.dzn"
 python3 "$docs/run_experiment.py" "$trial/accap.fzn" "$trial/replay" \
   --workers 8 --parameters=use_strong_propagation_in_disjunctive:true
+python3 "$docs/accap_band_projection.py" "$data" "$trial/airline_pairs.dzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/accap_projected.fzn" "$docs/accap_projected.mzn" \
+  "$data" "$trial/airline_pairs.dzn" "$docs/accap_incumbent.dzn"
+python3 "$docs/run_experiment.py" "$trial/accap_projected.fzn" "$trial/projected-replay" \
+  --workers 1 --seconds 360 --parameters=use_strong_propagation_in_disjunctive:true
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn -D 'radius=3;' \
+  --output-fzn-to-file "$trial/accap_band_relaxation.fzn" "$docs/accap_band_relaxation.mzn" \
+  "$data" "$trial/airline_pairs.dzn"
+python3 "$docs/run_experiment.py" "$trial/accap_band_relaxation.fzn" "$trial/band-replay" \
+  --workers 1 --seconds 180 \
+  --parameters='interleave_search:false use_strong_propagation_in_disjunctive:true'
 ```
 
 ## traininstance2
@@ -506,6 +546,14 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   −37,622,566。CP-SAT 的第 120 秒下界为 −37,079,208，双元覆盖的
   对照在同一时点为 −37,078,294。三元变体在 333.333 秒主动结束，
   `FEASIBLE`，目标约 −36,798,093，下界约 −37,061,451。
+- `reblock420` 原模型的 4-worker 默认长跑返回 `FEASIBLE`，目标
+  −517792519.4177461、下界约 −590642238。双元覆盖加 `max_lp`
+  用 4 个 worker、1595.679 秒返回 `OPTIMAL`，目标
+  −517792519.4177461，下界 −517792519.4177476。原约束和目标都保留在
+  输出 MPS 中，新增行及变量固定由原约束推出。
+- `reblock115` 的双元覆盖长跑用 4 个 worker、1796.197 秒仍为
+  `FEASIBLE`，目标 −36800603.23316175、下界 −36988862.54938404。
+  原模型的默认长跑目标相同，下界约 −42827550.16。
 - 日志目录为 `reblock-closures`，原模型同配置对照在
   `115-maxlp-control`，双元覆盖试验在 `115-run` 和 `420-run`，
   三元覆盖试验在 `115-triples-run`。
@@ -528,6 +576,75 @@ python3 "$docs/reblock_closures.py" datasets/selected-cp-sat-hard/mps/reblock115
   "$trial/reblock115_triples.mps" --pairs --lp-values "$trial/115_lp.csv"
 python3 "$docs/run_experiment.py" "$trial/reblock115_triples.mps" \
   "$trial/115-triples-replay" --seconds 340 --workers 4 --parameters='extra_subsolvers:"max_lp"'
+```
+
+## supportcase6
+
+- 原 MPS 有 130,051 个二元变量、一个非负整数和 771 条等式。原模型
+  的 CP-SAT 长跑没有开始搜索。MPS 中的第 `c770` 行将 715 个二元
+  变量的和记为 `I130051(1)`，这些变量的目标系数均至少为 10,000。
+  其他目标系数均非负。[MIPLIB 条目](https://miplib.zib.de/instance_details_supportcase6.html)
+- 原模型的 GLOP 对偶值重算后给出 45090.73216346308 的下界。将
+  约化成本大于 4000 的列暂置为零，留下 53,117 列。这个模型的
+  2-worker CP-SAT 在 295.620 秒返回 `FEASIBLE`，目标
+  51929.18263338294。1-worker SCIP 在 240.8 秒得到另一份可行解，
+  按原 MPS 的列值、771 条等式和成本回验为 51963.2362424107700625。
+- 单独最小化 `I130051(1)` 的 LP 对偶证书给出下界大于 4.29752。
+  整数解至少选 5 个昂贵列，选 6 个的目标至少为 60000。因已有
+  51963.2362424107700625 的可行解，只需优化恰好选 5 个的分支。
+  将每个昂贵列的成本减 10000，并从等式中代入计数 5。此后的模型
+  目标加回 50000 即为原 MPS 目标。
+- 固定计数后的 GLOP 对偶证书下界为 1891.35271483046927840。对
+  任一被删列，其约化成本超过 72，使选中该列的原目标严格大于
+  51963.35271483046927840。该值高于回验的可行值，留下的
+  64,199 列包含原最优解。4 个 worker、23.852 秒返回 `OPTIMAL`，
+  目标和下界均为 1906.477370251783。导出列值，重建计数为 5，检查
+  全部原等式及变量域，原目标精确为 **51906.4773702517833695**。
+- 另用纯整数目标验证这份解。任一更优解至少要放弃当前 37 个已选列中的一个，
+  因为增加列的成本非负。将净成本逐项放大 `10^8` 向下取整，任何
+  更优解的整数目标都小于等于 190647737025。4 个 worker、38.255 秒
+  证明竞争解的最小整数目标是 190674228197。该次缩放因子为 1、误差
+  为 0，整数界排除了原目标中的任何严格改进。相同整数模型复跑用时
+  40.257 秒，得到同一界。
+- 日志目录为 `supportcase6-reduced-cost`，CP-SAT 的两个优化结果在
+  `window4000-run` 和 `count5-reduced-run`，整数证明在
+  `integer-contender-run`。GLOP 生成对偶值，脚本
+  用输入 MPS 的十进制系数重算下界和删列阈值。SCIP 仅用于提供回验
+  的可行解，最终优化由 CP-SAT 完成。复跑时可直接回验随附的稀疏
+  可行解 `supportcase6_incumbent.csv`，省去生成该解的前三条命令。
+
+```sh
+trial=build/hard-instance-analysis/supportcase6-reduced-cost
+docs=ortools/sat/docs/hard_instances
+model_file=datasets/selected-cp-sat-hard/mps/supportcase6.mps
+script="$docs/supportcase6_restrict.py"
+mkdir -p "$trial"
+build/bin/solve --solver=glop --num_threads=1 --time_limit=90s --input="$model_file" \
+  --dump_response="$trial/lp" --dump_format=json
+python3 "$script" restrict "$model_file" "$trial/lp.json" \
+  "$trial/supportcase6_window4000.mps" --window 4000
+build/bin/solve --solver=scip --num_threads=1 --time_limit=240s \
+  --input="$trial/supportcase6_window4000.mps" --output_csv="$trial/scip_restricted.csv"
+python3 "$script" verify "$model_file" "$docs/supportcase6_incumbent.csv"
+python3 "$script" count-model "$model_file" "$trial/count_certifiable.mps"
+build/bin/solve --solver=glop --num_threads=1 --time_limit=30s \
+  --input="$trial/count_certifiable.mps" --dump_response="$trial/count" --dump_format=json
+python3 "$script" certify "$trial/count_certifiable.mps" "$trial/count.json"
+python3 "$script" count-model "$model_file" "$trial/count5_net.mps" --fixed-count 5
+build/bin/solve --solver=glop --num_threads=1 --time_limit=30s \
+  --input="$trial/count5_net.mps" --dump_response="$trial/count5" --dump_format=json
+# Window 72 is sufficient for the verified 51963.2362424107700625 incumbent.
+python3 "$script" restrict "$trial/count5_net.mps" "$trial/count5.json" \
+  "$trial/supportcase6_count5_reduced.mps" --window 72
+python3 "$docs/run_experiment.py" "$trial/supportcase6_count5_reduced.mps" "$trial/count5-replay" \
+  --workers 4 --seconds 900 --save-solution \
+  --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1 mip_wanted_precision:1e-9 absolute_gap_limit:0'
+python3 "$script" verify "$model_file" "$trial/count5-replay/solution.csv"
+python3 "$script" audit "$trial/supportcase6_count5_reduced.mps" \
+  "$trial/count5-replay/solution.csv" "$trial/supportcase6_contender.mps"
+python3 "$docs/run_experiment.py" "$trial/supportcase6_contender.mps" "$trial/contender-replay" \
+  --workers 4 --seconds 300 \
+  --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1 absolute_gap_limit:0 only_solve_ip:true'
 ```
 
 ## 1HZ5.12p.19aa.usingEref_self

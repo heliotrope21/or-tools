@@ -42,12 +42,15 @@ def main():
     parser.add_argument("--seconds", type=int, default=1800, help="Process wall time limit")
     parser.add_argument("--parameters", default="", help="Additional SAT parameter fields")
     parser.add_argument("--fixed-search", action="store_true", help="Use FlatZinc search annotations")
+    parser.add_argument("--save-solution", action="store_true", help="Save an MPS trial's solution CSV")
     parser.add_argument("--build", type=Path, default=REPO / "build")
     args = parser.parse_args()
     if not 1 <= args.workers <= 12 or not 1 <= args.seconds <= 1800:
         parser.error("worker and wall time limits must be within [1, 12] and [1, 1800]")
     if args.instance.suffix not in (".mps", ".fzn") or not args.instance.is_file():
         parser.error("instance must be an existing .mps or .fzn file")
+    if args.save_solution and args.instance.suffix != ".mps":
+        parser.error("--save-solution requires an MPS instance")
     if re.search(r"\b(?:num_workers|num_search_workers|max_time_in_seconds)\b", args.parameters):
         parser.error("use --workers and --seconds to set the limits")
 
@@ -75,6 +78,9 @@ def main():
             f"--input={instance}",
             f"--params={parameters}",
         ]
+    solution = args.output.resolve() / "solution.csv"
+    if args.save_solution:
+        command.append(f"--output_csv={solution}")
     if not Path(command[0]).is_file():
         parser.error(f"solver binary does not exist at {command[0]}")
     args.output.mkdir(parents=True, exist_ok=False)
@@ -102,6 +108,8 @@ def main():
         "log": log.name,
         **parse_result(log.read_text(encoding="utf-8", errors="replace"), returncode is None),
     }
+    if args.save_solution and solution.is_file():
+        result["solution"] = solution.name
     report = json.dumps(result, indent=2)
     (args.output / "result.json").write_text(report + "\n", encoding="utf-8")
     print(report)
