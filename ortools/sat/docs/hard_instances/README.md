@@ -188,3 +188,59 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
 python3 "$docs/run_experiment.py" "$trial/n12_bound.fzn" "$trial/n12-replay" \
   --workers 4 --seconds 120
 ```
+
+## foxgeesecorn_19
+
+- 每步状态是东西岸各三种货物的数量。奇数航次向东、偶数航次向西，
+  离开的一岸按种群条件发生损耗。原模型用可变下标读取最终东岸状态。
+  改写让停止后的状态冻结，并把损耗分支写为互斥的显式条件。
+  逐一验证了本算例 57,646 种可能的剩余种群计数，损耗结果相同。
+- 最后一趟向西只会减少东岸价值，因此优化时可以选择 0 趟或在
+  向东后停止。任意时刻的上界由东岸现有货物和剩余向东航次的运力
+  给出。按货物单位价值加上分数背包上界，便于 LP worker 推界。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2024/fox-geese-corn)
+- 原模型初筛目标 645、上界 1005。改写用 4 个 worker，173.34 秒
+  找到 683，在 685.426 秒主动结束，返回 `FEASIBLE`，上界 918。
+  按原规则模拟了全部 35 趟，最终东岸有 7 只狐、30 只鹅、40 份
+  玉米，得分 683。日志在 `fox-states/run/foxgeesecorn_19.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/fox-states
+docs=ortools/sat/docs/hard_instances
+mkdir -p "$trial"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/foxgeesecorn_19.fzn" "$docs/fox_states.mzn" \
+  "$challenge/2024/fox-geese-corn/foxgeesecorn_19.dzn"
+python3 "$docs/run_experiment.py" "$trial/foxgeesecorn_19.fzn" "$trial/replay" --workers 4
+```
+
+## square41
+
+- 原 MPS 的每个 `x_r_c_s` 表示在整数坐标 `(r,c)` 放置边长 `s` 的
+  正方形。全文件验证了 1,681 条逐格覆盖约束、38,406 条越界位置
+  固定为零的约束、37 个按边长汇总的计数变量和 36 条公因子限制。
+  边长域为 1 到 37。若每块砖的边长均为 `d>1` 的倍数，总面积
+  `41^2` 也必须是 `d^2` 的倍数，这在给定边长域内不可能。
+  [MIPLIB 条目](https://miplib.zib.de/instance_details_square41.html)
+- 改写以整数坐标和边长表示每块砖，用原生 `NoOverlap2D` 和总面积
+  确保恰好覆盖。两轴的 `cumulative` 补充投影传播。用欧几里得
+  矩形切分构造并验证了一种 18 块的可行铺法，所以只需 18 个位置。
+- 原 MPS 初筛目标 44、下界 5。改写用 4 个 worker，在 29.25 秒
+  找到 16 块铺法，在 95.03 秒把下界提高到 12。
+  日志在 `square41-diffn/run/square41.fzn.log`。
+- 另一个试验增加边界覆盖、奇偶条纹平衡和稀疏截线覆盖等式，并开启
+  `NoOverlap2D` 的 timetable 与 energetic reasoning。日志在
+  `square41-diffn/projection-run/square41_projection.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/square41-diffn
+docs=ortools/sat/docs/hard_instances
+mkdir -p "$trial"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/square41.fzn" "$docs/square41_diffn.mzn"
+python3 "$docs/run_experiment.py" "$trial/square41.fzn" "$trial/replay" --workers 4
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/square41_projection.fzn" "$docs/square41_projection.mzn"
+python3 "$docs/run_experiment.py" "$trial/square41_projection.fzn" "$trial/projection-replay" \
+  --workers 4 --parameters='use_timetabling_in_no_overlap_2d:true use_energetic_reasoning_in_no_overlap_2d:true use_area_energetic_reasoning_in_no_overlap_2d:true'
+```
