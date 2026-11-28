@@ -12,7 +12,8 @@
       "process_code": 0,
       "wall_seconds": 1722.737,
       "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/rococoB10-011000.mps '--params=num_workers:4 log_search_progress:true '",
-      "log": "rococoB10-011000.mps.log"
+      "log": "rococoB10-011000.mps.log",
+      "solver_wall_seconds": 2671.52
     },
     {
       "file": "fzn/accap_a30_f300_t120.fzn",
@@ -23,7 +24,8 @@
       "process_code": 0,
       "wall_seconds": 1795.29,
       "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/accap_a30_f300_t120.fzn",
-      "log": "accap_a30_f300_t120.fzn.log"
+      "log": "accap_a30_f300_t120.fzn.log",
+      "solver_wall_seconds": 1795.03
     },
     {
       "file": "fzn/L15-T48G30L15.fzn",
@@ -34,7 +36,8 @@
       "process_code": 0,
       "wall_seconds": 1796.166,
       "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/L15-T48G30L15.fzn",
-      "log": "L15-T48G30L15.fzn.log"
+      "log": "L15-T48G30L15.fzn.log",
+      "solver_wall_seconds": 1795.7
     },
     {
       "file": "mps/reblock115.mps",
@@ -45,7 +48,8 @@
       "process_code": 0,
       "wall_seconds": 1795.22,
       "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/reblock115.mps '--params=num_workers:4 log_search_progress:true '",
-      "log": "reblock115.mps.log"
+      "log": "reblock115.mps.log",
+      "solver_wall_seconds": 1795.05
     },
     {
       "file": "mps/reblock420.mps",
@@ -56,7 +60,8 @@
       "process_code": 0,
       "wall_seconds": 1795.409,
       "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/reblock420.mps '--params=num_workers:4 log_search_progress:true '",
-      "log": "reblock420.mps.log"
+      "log": "reblock420.mps.log",
+      "solver_wall_seconds": 1795.02
     },
     {
       "file": "mps/seymour.mps",
@@ -67,7 +72,8 @@
       "process_code": 0,
       "wall_seconds": 1795.199,
       "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/seymour.mps '--params=num_workers:4 log_search_progress:true '",
-      "log": "seymour.mps.log"
+      "log": "seymour.mps.log",
+      "solver_wall_seconds": 1795.03
     },
     {
       "file": "fzn/tower_500_500_50_300-05.fzn",
@@ -78,7 +84,8 @@
       "process_code": 0,
       "wall_seconds": 1795.887,
       "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn",
-      "log": "tower_500_500_50_300-05.fzn.log"
+      "log": "tower_500_500_50_300-05.fzn.log",
+      "solver_wall_seconds": 1795.49
     },
     {
       "file": "fzn/cgt_12_h27_r0.05_s0.5_3.fzn",
@@ -89,9 +96,196 @@
       "process_code": 0,
       "wall_seconds": 1795.823,
       "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/cgt_12_h27_r0.05_s0.5_3.fzn",
-      "log": "cgt_12_h27_r0.05_s0.5_3.fzn.log"
+      "log": "cgt_12_h27_r0.05_s0.5_3.fzn.log",
+      "solver_wall_seconds": 1795.32
+    },
+    {
+      "file": "mps/map10.mps",
+      "method": "sat",
+      "status": "FEASIBLE",
+      "objective": "-495",
+      "bound": "-992",
+      "process_code": 0,
+      "wall_seconds": 1796.866,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/map10.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "map10.mps.log",
+      "solver_wall_seconds": 1795.08
+    },
+    {
+      "file": "mps/neos-2746589-doon.mps",
+      "method": "sat",
+      "status": "FEASIBLE",
+      "objective": "2012.400000000003",
+      "bound": "1986.300000000001",
+      "process_code": 0,
+      "wall_seconds": 588.366,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/neos-2746589-doon.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "neos-2746589-doon.mps.log",
+      "solver_wall_seconds": 1472.42
+    },
+    {
+      "file": "mps/sp98ic.mps",
+      "method": "sat",
+      "status": "FEASIBLE",
+      "objective": "463333693.28",
+      "bound": "222786519.471242",
+      "process_code": 0,
+      "wall_seconds": 1795.85,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/sp98ic.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "sp98ic.mps.log",
+      "solver_wall_seconds": 1795.09
+    },
+    {
+      "file": "fzn/foxgeesecorn_19.fzn",
+      "method": "fzn",
+      "status": "FEASIBLE",
+      "objective": "683",
+      "bound": "1014",
+      "process_code": 0,
+      "wall_seconds": 1795.281,
+      "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/foxgeesecorn_19.fzn",
+      "log": "foxgeesecorn_19.fzn.log",
+      "solver_wall_seconds": 1795.04
+    },
+    {
+      "file": "fzn/Kongu_run_code_of_0_block_240_0_input.fzn",
+      "method": "fzn",
+      "status": "FEASIBLE",
+      "objective": "50",
+      "bound": "37",
+      "process_code": 0,
+      "wall_seconds": 1795.45,
+      "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/Kongu_run_code_of_0_block_240_0_input.fzn",
+      "log": "Kongu_run_code_of_0_block_240_0_input.fzn.log",
+      "solver_wall_seconds": 1795.05
+    },
+    {
+      "file": "mps/sp97ar.mps",
+      "method": "sat",
+      "status": "FEASIBLE",
+      "objective": "687803257.2800002",
+      "bound": "163340398.4",
+      "process_code": 0,
+      "wall_seconds": 1795.362,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/sp97ar.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "sp97ar.mps.log",
+      "solver_wall_seconds": 1795.07
+    },
+    {
+      "file": "mps/square41.mps",
+      "method": "sat",
+      "status": "FEASIBLE",
+      "objective": "78",
+      "bound": "8",
+      "process_code": 0,
+      "wall_seconds": 323.102,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/square41.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "square41.mps.log",
+      "solver_wall_seconds": 1875.76
+    },
+    {
+      "file": "mps/supportcase6.mps",
+      "method": "sat",
+      "status": "UNKNOWN",
+      "objective": null,
+      "bound": "0",
+      "process_code": 0,
+      "wall_seconds": 4.962,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/supportcase6.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "supportcase6.mps.log",
+      "solver_wall_seconds": 959.382
+    },
+    {
+      "file": "mps/rail02.mps",
+      "method": "sat",
+      "status": "UNKNOWN",
+      "objective": null,
+      "bound": "0",
+      "process_code": 0,
+      "wall_seconds": 5.284,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/rail02.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "rail02.mps.log",
+      "solver_wall_seconds": 1077.41
+    },
+    {
+      "file": "mps/s100.mps",
+      "method": "sat",
+      "status": "UNKNOWN",
+      "objective": null,
+      "bound": "0",
+      "process_code": 0,
+      "wall_seconds": 5.24,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/s100.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "s100.mps.log",
+      "solver_wall_seconds": 907.863
+    },
+    {
+      "file": "mps/traininstance2.mps",
+      "method": "sat",
+      "status": "FEASIBLE",
+      "objective": "71820",
+      "bound": "2521",
+      "process_code": 0,
+      "wall_seconds": 51.951,
+      "command": "build/bin/solve --solver=sat --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/traininstance2.mps '--params=num_workers:4 log_search_progress:true '",
+      "log": "traininstance2.mps.log",
+      "solver_wall_seconds": 1723.93
+    },
+    {
+      "file": "fzn/1HZ5.12p.19aa.usingEref_self.fzn",
+      "method": "fzn",
+      "status": "FEASIBLE",
+      "objective": "3384",
+      "bound": "3250",
+      "process_code": 0,
+      "wall_seconds": 123.187,
+      "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/1HZ5.12p.19aa.usingEref_self.fzn",
+      "log": "1HZ5.12p.19aa.usingEref_self.fzn.log",
+      "solver_wall_seconds": 1404.58
     }
   ],
   "solver_revision": "777f6664029170f47117e7de170129d0d6023dfd",
-  "launcher_revision": "b78d748775aca0944f9d093fa234d11a03722760"
+  "launcher_revision": "b78d748775aca0944f9d093fa234d11a03722760",
+  "backend_comparisons": {
+    "seymour-scip": {
+      "worker_limit": 4,
+      "solver_time_limit": 1795,
+      "wall_watchdog": 1800,
+      "results": [
+        {
+          "file": "mps/seymour.mps",
+          "method": "scip",
+          "status": "FEASIBLE",
+          "objective": "4.229999999999999e+02",
+          "bound": "4.167450607823602e+02",
+          "process_code": 0,
+          "wall_seconds": 1796.194,
+          "command": "build/bin/solve --solver=scip --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/seymour.mps",
+          "log": "seymour.mps.log"
+        }
+      ],
+      "solver_revision": "777f6664029170f47117e7de170129d0d6023dfd",
+      "launcher_revision": "320332be46c81b644c249fdbb69d30b023a6a4b6"
+    },
+    "rococo-scip": {
+      "worker_limit": 4,
+      "solver_time_limit": 1795,
+      "wall_watchdog": 1800,
+      "results": [
+        {
+          "file": "mps/rococoB10-011000.mps",
+          "method": "scip",
+          "status": "FEASIBLE",
+          "objective": "1.971100000000000e+04",
+          "bound": "1.558875396778123e+04",
+          "process_code": 0,
+          "wall_seconds": 1796.075,
+          "command": "build/bin/solve --solver=scip --num_threads=4 --time_limit=1795s --input=datasets/selected-cp-sat-hard/mps/rococoB10-011000.mps",
+          "log": "rococoB10-011000.mps.log"
+        }
+      ],
+      "solver_revision": "777f6664029170f47117e7de170129d0d6023dfd",
+      "launcher_revision": "41acdb8635ff42b7bb3fcf12b30ee41d69079670"
+    }
+  }
 }

@@ -326,6 +326,8 @@ python3 "$docs/run_experiment.py" "$trial/square41_certified.fzn" "$trial/certif
 - 原模型初筛目标 19787、下界 10682。4-worker 长跑用 1722.737 秒
   得到目标 19733、下界 12204。原生 `subcircuit` 对照用 4 个 worker、
   175.022 秒，目标 20747、下界 10674。两个状态均为 `FEASIBLE`。
+  OR-Tools 的 SCIP 入口用 4 个 worker、1796.075 秒回报 `FEASIBLE`，
+  目标 19711、下界约 15588.754。日志在 `rococo-scip`。
   日志在 `baseline-1800s/rococoB10-011000.mps.log` 和
   `rococo-paths/run/rococo_circuit.fzn.log`。
 
@@ -466,4 +468,52 @@ python3 "$docs/tower_shared.py" "$data" "$trial/tower_shared.mzn" --hint-log "$h
 minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/tower_shared.fzn" "$trial/tower_shared.mzn"
 python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-replay" --workers 3
+```
+
+## seymour
+
+- 单位成本集合覆盖。117 个单元素行固定了 117 列。剩余 4,827 行中有
+  285 个双元素行，它们形成顶点覆盖子图。对 6 个非二分连通分量计算
+  精确最小顶点覆盖下界，并找到 20 条奇环覆盖不等式。
+  [MIPLIB 条目](https://miplib.zib.de/instance_details_seymour.html)
+- 原模型 4 个 worker 用 1795.199 秒得到目标 423、下界 410。OR-Tools
+  的 SCIP 入口用 4 个 worker、1796.194 秒得到同值解，下界约 416.745。
+  两次均为 `FEASIBLE`。SCIP 日志在 `seymour-scip/seymour.mps.log`。
+- 加入顶点覆盖及奇环不等式的 CP-SAT 对照返回 `UNKNOWN`，下界 413。
+  包装器记录耗时为 389.633 秒，求解器记录为 1274.03 秒。
+  日志在 `seymour-cover/run/cover_cuts.fzn.log`。
+
+## 1HZ5.12p.19aa.usingEref_self
+
+- 输入是一个加权 CSP。12 个变量各有 198 个初始取值，目标由 12 个
+  一元表和 66 个二元表的费用求和。原始二元表合计 2,587,464 组元组。
+  初筛返回 `UNKNOWN`，原模型的长跑得到目标 3384、下界 3250。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2025/proteindesign12)
+- 初次预处理把二元表行列最小值投影到一元表，再按可行值 3382
+  过滤取值和二元元组。过滤后保留 500,664 组二元元组，该试验返回
+  `FEASIBLE`，目标 3382、下界 3359。包装器耗时为 1245.345 秒，
+  求解器记录为 2128.59 秒。日志在 `wcsp-reduction/filtered-run/filtered.fzn.log`。
+- `wcsp_cost_diffusion.cc` 精确重分配一元成本和各相邻二元表的行
+  最小值。每次重分配保持任意原赋值的总成本，再从各表抽出公共最小值。
+  由剩余成本的非负性计算单值和二元组的条件下界，删除不能达到已核验
+  可行值 3382 的候选。常数下界升到 3379，二元表只保留 31,825 组
+  元组。全部算术采用放大 64 倍的整数，回写模型的目标仍为原始成本。
+- 预处理复现用时 2.190 秒。CP-SAT 用 4 个 worker，首跑 1.093 秒，
+  复跑 1.253 秒，均返回 `OPTIMAL`，目标和界都是 3382。将最终赋值映射
+  回输入域，逐个重新计算 12 个一元成本和 66 个二元成本，总和为 3382。
+  日志在 `wcsp-reduction/diffused-run/diffused.fzn.log` 及 `wcsp-reduction/replay/reproduced.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/wcsp-reduction
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2025/proteindesign12/1HZ5.12p.19aa.usingEref_self.dzn"
+mkdir -p "$trial"
+c++ -std=c++20 -O3 "$docs/wcsp_cost_diffusion.cc" -o "$trial/wcsp_cost_diffusion"
+"$trial/wcsp_cost_diffusion" "$data" "$trial/reduced.mzn" "$trial/value_mapping.txt"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/reduced.fzn" "$trial/reduced.mzn"
+python3 "$docs/run_experiment.py" "$trial/reduced.fzn" "$trial/cost-diffusion-replay" \
+  --workers 4 --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1'
+python3 "$docs/wcsp_verify.py" "$data" "$trial/value_mapping.txt" \
+  "$trial/cost-diffusion-replay/reduced.fzn.log"
 ```
