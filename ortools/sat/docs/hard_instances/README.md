@@ -606,6 +606,8 @@ python3 "$docs/run_experiment.py" "$trial/reblock115_triples.mps" \
   证明竞争解的最小整数目标是 190674228197。该次缩放因子为 1、误差
   为 0，整数界排除了原目标中的任何严格改进。相同整数模型复跑用时
   40.257 秒，得到同一界。
+- 将相同的整数截止值写入约束、改为可行性问题的对照，在 4 个 worker、
+  295.620 秒后返回 `UNKNOWN`。日志在 `audit-run`，对应 `audit --feasibility`。
 - 日志目录为 `supportcase6-reduced-cost`，CP-SAT 的两个优化结果在
   `window4000-run` 和 `count5-reduced-run`，整数证明在
   `integer-contender-run`。GLOP 生成对偶值，脚本
