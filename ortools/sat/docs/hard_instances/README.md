@@ -37,7 +37,8 @@ build/bin/fzn-cp-sat --threads=8 --statistics=true --fz_logging=true \
 - 初筛的 8 个 worker 在 20 秒内返回 `UNKNOWN`。
 - `ruvuma_hint.py` 按原始系数检查所有行和变量取值。
   CP-SAT 载入完整 hint，presolve 后对 hint 作修复，单 worker
-  求解约 1.50 秒，返回 `OPTIMAL`，目标和界均为 0。
+  求解约 1.50 秒，对化简后的可行性模型返回 `OPTIMAL`。MPS 入口
+  回报原目标和界均为 0。
 - 本地输入的 SHA-256 为
   `348abe2a3d1b7597ebb1266f78d2b755c82e2959ff6248e68c7a5ba2985b5d90`。
   公开目录将同名条目标为不可行。本记录以该本地文件的原始行校验和

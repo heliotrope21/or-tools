@@ -15,20 +15,22 @@ REPO = Path(__file__).resolve().parents[4]
 
 def parse_result(log, timed_out):
     _, marker, summary = log.rpartition("CpSolverResponse summary:")
-    status = re.search(r"^(?:%% )?status:\s*([A-Z_]+)", summary, re.M)
-    if marker and status:
-        status = status[1]
-        objective = re.search(r"^(?:%% )?objective:\s*(\S+)", summary, re.M)
-        bound = re.search(r"^(?:%% )?best_bound:\s*(\S+)", summary, re.M)
-        return {
-            "status": status,
-            "objective": objective[1] if objective and status in ("FEASIBLE", "OPTIMAL") else None,
-            "bound": bound[1] if bound and status in ("FEASIBLE", "OPTIMAL", "UNKNOWN") else None,
-        }
+    native = re.search(r"^(?:%% )?status:\s*([A-Z_]+)", summary, re.M) if marker else None
+    wrapper = re.search(r"^Status\s*:\s*MPSOLVER_([A-Z_]+)", log, re.M)
+    status = native[1] if native else (wrapper[1] if wrapper else None)
+    objective = re.search(r"^(?:%% )?objective:\s*(\S+)", summary, re.M)
+    bound = re.search(r"^(?:%% )?best_bound:\s*(\S+)", summary, re.M)
+    # The MPS entry point may turn a fixed objective into a feasibility
+    # problem. Its outer result still reports the original objective.
+    if wrapper and wrapper[1] == status:
+        objective = re.search(r"^Objective\s*:\s*(\S+)", log, re.M) or objective
+        bound = re.search(r"^BestBound\s*:\s*(\S+)", log, re.M) or bound
+    incumbent = objective[1] if objective and objective[1] != "NA" else None
+    best_bound = bound[1] if bound and bound[1] != "NA" else None
     return {
-        "status": "WATCHDOG_TIMEOUT" if timed_out else "ERROR",
-        "objective": None,
-        "bound": None,
+        "status": status or ("WATCHDOG_TIMEOUT" if timed_out else "ERROR"),
+        "objective": incumbent if status in ("FEASIBLE", "OPTIMAL") else None,
+        "bound": best_bound if status in ("FEASIBLE", "OPTIMAL", "UNKNOWN") else None,
     }
 
 
