@@ -129,9 +129,13 @@ build/bin/fzn-cp-sat --threads=4 --free_search=true --statistics=true --fz_loggi
   [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2023/chessboard)
 - `chessboard_n9_1` 原模型初筛为目标 195、上界 262。
   改写模型用 8 个 worker，19.71 秒找到可行值 199，32.51 秒时
-  将上界降到 226。这段日志尚未给出最优性证明。
+  将上界降到 226。在 828.715 秒主动结束，返回 `FEASIBLE`，
+  目标和上界仍为 199 和 226。
+  日志在 `chessboard-amo/chessboard_n9_1.fzn.log`。
 - `chessboard_n12_1` 原模型初筛为目标 354、上界 383。
-  改写试验日志保存在 `chessboard-amo`。
+  改写用 4 个 worker，2.27 秒找到目标 357，5.94 秒达到上界 363。
+  在 236.337 秒主动结束，状态 `FEASIBLE`，目标和上界仍为
+  357 和 363。日志在 `chessboard-amo/n12-run/chessboard_n12_1.fzn.log`。
 
 ```sh
 trial=build/hard-instance-analysis/chessboard-amo
@@ -147,3 +151,40 @@ build/bin/fzn-cp-sat --threads=8 --free_search=true --statistics=true --fz_loggi
 ```
 
 复现命令中的 `$challenge` 为数据清单所固定的 MiniZinc Challenge checkout。
+
+### chessboard_n12_1 的最优性证明
+
+- 设 `b` 为象与后的总数，`k` 为马与车的总数。马和车必须落在其余
+  两组斜线的交点中，所以至少一个方向有 `ceil(sqrt(k))` 条斜线被
+  马或车占用。这些斜线不能放象或后，得到
+  `b + ceil(sqrt(k)) <= 2*n - 1`。结合行列容量以及原棋子数量
+  限制，超过 357 的摆法必须有 15 匹马、没有后，并落在两类中。
+  6 个车需要至少 16 个象，7 个车需要至少 9 个象。
+- 枚举未被车占用的行列，用斜线占用长度和马、象的攻击邻域检查
+  剩余棋盘。6 个车的 `6×6` 子棋盘没有足够的空间放置 15 匹马和
+  16 个象。7 个车时，能够放至少 9 个象的 `5×5` 子棋盘有 14 类。
+  只用这一步筛选，CP-SAT 用 4 个 worker、115.019 秒返回
+  `FEASIBLE`，目标 358、上界 359。
+- 要达到 359，`5×5` 子棋盘必须全占用，摆 10 个象和 15 匹马。
+  只剩两类行列组合，各自的 10 个象位置均被唯一确定。对两类，
+  都有三行的车只能放同一列，违反了不同车的列必须互异。
+  `chessboard_n12_bounds.py` 复现枚举结果并核对这一反证。
+- 加入所推导的上界 358 后，CP-SAT 用 4 个 worker 在 7.348 秒
+  返回 `OPTIMAL`，目标和界都是 358，求解进程总耗时 7.725 秒。
+  对摆法单独核对了每对棋子的攻击关系、各类棋子的数量和得分。
+  日志在 `chessboard-amo/n12-cut-run/n12_cut.fzn.log`，子棋盘检查
+  在 `chessboard-amo/subboard_proof.log`。
+
+```sh
+trial=build/hard-instance-analysis/chessboard-amo
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2023/chessboard/chessboard_n12_1.json"
+mkdir -p "$trial"
+c++ -std=c++20 -O3 "$docs/chessboard_n12_subboards.cc" -o "$trial/subboards"
+python3 "$docs/chessboard_n12_bounds.py" "$data" "$trial/subboards" "$trial/masks.dzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/n12_bound.fzn" \
+  "$docs/chessboard_n12_bound.mzn" "$data" "$trial/masks.dzn"
+python3 "$docs/run_experiment.py" "$trial/n12_bound.fzn" "$trial/n12-replay" \
+  --workers 4 --seconds 120
+```
