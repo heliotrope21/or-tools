@@ -79,6 +79,17 @@
       "wall_seconds": 1795.887,
       "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn",
       "log": "tower_500_500_50_300-05.fzn.log"
+    },
+    {
+      "file": "fzn/cgt_12_h27_r0.05_s0.5_3.fzn",
+      "method": "fzn",
+      "status": "FEASIBLE",
+      "objective": "-182012",
+      "bound": "-1932060",
+      "process_code": 0,
+      "wall_seconds": 1795.823,
+      "command": "build/bin/fzn-cp-sat --threads=4 --statistics=true --fz_logging=true --free_search=true '--params=max_time_in_seconds:1795 num_workers:4 log_search_progress:true ' datasets/selected-cp-sat-hard/fzn/cgt_12_h27_r0.05_s0.5_3.fzn",
+      "log": "cgt_12_h27_r0.05_s0.5_3.fzn.log"
     }
   ],
   "solver_revision": "777f6664029170f47117e7de170129d0d6023dfd",

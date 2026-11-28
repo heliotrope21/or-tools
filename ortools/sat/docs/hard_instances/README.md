@@ -431,3 +431,35 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn -I "$trial" \
 python3 "$docs/run_experiment.py" "$trial/train_certified.fzn" "$trial/certified-replay" \
   --workers 1
 ```
+
+## tower_500_500_50_300-05
+
+- 每部手机连接到信号最强的基站，同分时选择索引最小者。最佳信号由
+  取整后的衰减系数决定，覆盖下界仍用原实数衰减计算。把每个连接选择
+  翻译为基站功率等级的阈值蕴含，能保留这两种规则。连接到超载基站的
+  手机不计分。[原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2025/tower)
+- 原 FlatZinc 的 4-worker 长跑返回 `FEASIBLE`，1795.887 秒，
+  目标 213、上界 219。按原信号并列与容量规则独立回算了 213。
+- 逐阈值改写用 4 个 worker，180.109 秒主动结束，目标 205、上界
+  224，状态 `FEASIBLE`。共享变体把同一对基站相同衰减比的比较合并。
+  3 个 worker、369.071 秒主动结束，返回 `UNKNOWN`，上界 289。
+- 共享变体再按手机计分，并补上基站被标记为可服务时的负载限制。
+  3 个 worker 通过原功率 hint 找到 213，125.620 秒主动结束，状态
+  `FEASIBLE`，上界 272。原模型的长跑保有最好的已知界。
+  三个日志分别在 `tower-thresholds/run`、`tower-thresholds/shared-run`
+  和 `tower-thresholds/score-run`。
+
+```sh
+trial=build/hard-instance-analysis/tower-thresholds
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2025/tower/tower_500_500_50_300-05.dzn"
+hint=build/hard-instance-analysis/baseline-1800s/tower_500_500_50_300-05.fzn.log
+mkdir -p "$trial"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/tower_thresholds.fzn" "$docs/tower_thresholds.mzn" "$data"
+python3 "$docs/run_experiment.py" "$trial/tower_thresholds.fzn" "$trial/threshold-replay" --workers 4
+python3 "$docs/tower_shared.py" "$data" "$trial/tower_shared.mzn" --hint-log "$hint" --group-scores
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/tower_shared.fzn" "$trial/tower_shared.mzn"
+python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-replay" --workers 3
+```
