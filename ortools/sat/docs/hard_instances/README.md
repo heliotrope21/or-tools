@@ -236,6 +236,17 @@ python3 "$docs/run_experiment.py" "$trial/foxgeesecorn_19.fzn" "$trial/replay" -
   将 16 块砖的排布回验到原 MPS，每个格恰好覆盖一次，边长、公因子
   和原变量界均满足。日志在
   `square41-diffn/projection-run/square41_projection.fzn.log`。
+- 精确枚举将局面压缩为每列从上往下已覆盖的高度。按行优先选择第一
+  个空格，它必然是下一块砖的左上角。旋转或翻转棋盘，把最小角砖放在
+  左上角。每个未填高度上的边界格必须由从该高度起铺的砖覆盖，因此可
+  以按高度推导安全的剩余块数下界。相同边界状态只需保留曾探索的最大
+  剩余预算。
+- 单线程枚举用 280.688 秒访问 239,667,477 个状态，找到 15 块铺法并
+  排除 14 块及以下。将推导的下界和回验过的铺法交给 CP-SAT，单 worker
+  用 1.306 秒返回 `OPTIMAL`，目标和界均为 15。再次对最终摆法验证了
+  1,681 个格子的覆盖、边界和公因子限制。证明日志在
+  `square41-diffn/skyline.log`，求解日志在
+  `square41-diffn/certified-run/square41_certified.fzn.log`。
 
 ```sh
 trial=build/hard-instance-analysis/square41-diffn
@@ -248,6 +259,15 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/square41_projection.fzn" "$docs/square41_projection.mzn"
 python3 "$docs/run_experiment.py" "$trial/square41_projection.fzn" "$trial/projection-replay" \
   --workers 4 --parameters='use_timetabling_in_no_overlap_2d:true use_energetic_reasoning_in_no_overlap_2d:true use_area_energetic_reasoning_in_no_overlap_2d:true'
+python3 "$docs/square41_check_mps.py" datasets/selected-cp-sat-hard/mps/square41.mps
+c++ -std=c++20 -O3 "$docs/square41_enumerate.cc" -o "$trial/square41_enumerate"
+"$trial/square41_enumerate" > "$trial/skyline.log"
+python3 "$docs/square41_certificate.py" "$trial/skyline.log" "$trial/certified.dzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/square41_certified.fzn" \
+  "$docs/square41_certified.mzn" "$trial/certified.dzn"
+python3 "$docs/run_experiment.py" "$trial/square41_certified.fzn" "$trial/certified-replay" \
+  --workers 1
 ```
 
 ## map10
