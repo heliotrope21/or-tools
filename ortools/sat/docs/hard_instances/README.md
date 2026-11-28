@@ -58,6 +58,8 @@ build/bin/solve --solver=sat --num_threads=1 --time_limit=30s \
   资源平衡行在开工时加需求、在完工时减需求。
 - 初筛使用 8 个 worker 和 20 秒，返回 `FEASIBLE`，目标 179、下界 171。
   [MIPLIB 条目](https://miplib.zib.de/instance_details_csched008.html)
+- 原 MPS 的 4-worker 对照在 458.349 秒时主动结束，目标 175、下界
+  171，状态 `FEASIBLE`。日志位于 `csched008-1800s/csched008.mps.log`。
 - `csched008_reformulate.py` 逐行核验 MPS 系数、右端和界，
   恢复可选开工时刻以及任务的固定时长和需求。原生 `cumulative`
   用同一容量限制活跃需求。给定开工时间，可以唯一重建 `x`、`s`
@@ -82,3 +84,66 @@ build/bin/fzn-cp-sat --threads=8 --free_search=true --statistics=true --fz_loggi
 
 结构试验使用 MiniZinc 2.9.7、当前 checkout 的 CP-SAT MiniZinc 库。
 编译日志确认输出保留了 `fzn_cumulative`。
+
+## FBDk07
+
+- 目标是最小化设计大小 `N = 2*n[7] + n_star`。原模型对 84 个
+  频率作全异约束。28 个正差或原始频率都小于 `N/2`，其余频率是
+  28 个和频 `s` 及其反射 `N-s`。
+- 把每个和频折叠成 `min(s, N-s)`，并排除中点。每个差频或和频
+  消耗一个互异的反射对。原全异约束等价于在 56 个代表值上作全异，
+  可用对数给出 `N >= 113`。原差频的最大值是 `n[7]`，所以
+  `n[7] >= 28`。对 `k=2,3` 穷举了 14,995 组原变量取值，
+  核对了两个模型的可行性判定。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2025/fbd1)
+- 原 FlatZinc 初筛得到目标 130、下界 102。另一次用 4 个 worker
+  强制展开全异约束并将 `cp_model_probing_level` 设为 3，在 101.562
+  秒主动停止，得到目标 130、下界 89。日志在
+  `fbdk07-expanded-alldiff/FBDk07.fzn.log`。
+- 折叠模型使用 4 个 worker，0.26 秒找到目标 130，285.831 秒
+  证明下界为 130 并返回 `OPTIMAL`。求解进程总耗时 286.155 秒。
+  用 `n = [2, 3, 12, 29, 37, 50, 57]`、`n_star = 16` 回验原模型，
+  84 个原频率全部互异，变量界、排序和倍数限制均满足。
+  日志在 `fbdk07-folded/FBDk07.fzn.log`。
+
+```sh
+trial=build/hard-instance-analysis/fbdk07-folded
+mkdir -p "$trial"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/FBDk07.fzn" \
+  ortools/sat/docs/hard_instances/fbd_folded.mzn "$challenge/2025/fbd1/FBDk07.dzn"
+build/bin/fzn-cp-sat --threads=4 --free_search=true --statistics=true --fz_logging=true \
+  --params='max_time_in_seconds:1795 num_workers:4 log_search_progress:true' \
+  "$trial/FBDk07.fzn"
+```
+
+## chessboard_n9_1 与 chessboard_n12_1
+
+- 同行、同列、同斜线上，有攻击该方向的滑行棋子就必须只剩一枚
+  棋子。对每个格子，把它的占用布尔量与该线上其他格子的滑行布尔量
+  放入同一条 `AtMostOne`。对长度为 1 至 6 的所有 1,092 种
+  空格、普通棋子、滑行棋子的组合验证了两种写法的等价性。
+- 每个车或后占据一行和一列。若共有 `s` 枚，其余两类棋子最多占
+  `(n-s)^2` 格。改写保留棋子数量限制和支配规则。方阵对称破除
+  从模型中省去，每组对称摆放仍有同目标值的原模型代表。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2023/chessboard)
+- `chessboard_n9_1` 原模型初筛为目标 195、上界 262。
+  改写模型用 8 个 worker，19.71 秒找到可行值 199，32.51 秒时
+  将上界降到 226。这段日志尚未给出最优性证明。
+- `chessboard_n12_1` 原模型初筛为目标 354、上界 383。
+  改写试验日志保存在 `chessboard-amo`。
+
+```sh
+trial=build/hard-instance-analysis/chessboard-amo
+mkdir -p "$trial"
+case_name=chessboard_n9_1
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/$case_name.fzn" \
+  ortools/sat/docs/hard_instances/chessboard_amo.mzn \
+  "$challenge/2023/chessboard/$case_name.json"
+build/bin/fzn-cp-sat --threads=8 --free_search=true --statistics=true --fz_logging=true \
+  --params='max_time_in_seconds:1795 num_workers:8 log_search_progress:true' \
+  "$trial/$case_name.fzn"
+```
+
+复现命令中的 `$challenge` 为数据清单所固定的 MiniZinc Challenge checkout。
