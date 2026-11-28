@@ -29,7 +29,7 @@ def read_mps(path):
                 rows[row] = sense
             elif section == "BOUNDS":
                 kind, _, variable, value = words
-                if kind not in ("LO", "UP"):
+                if kind not in ("FX", "LO", "UP"):
                     raise ValueError(f"Unsupported bound {kind}")
                 bounds[variable][kind] = int(value)
             elif section == "COLUMNS" and "'MARKER'" in words:

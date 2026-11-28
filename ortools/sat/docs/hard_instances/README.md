@@ -7,7 +7,8 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 只用于比较。未完成的算例保留其实际状态与界。
 
 本地日志目录为 `build/hard-instance-analysis`。逐例结果表记录在
-[`screening.json`](screening.json)。后续尝试及其命令记录在相应小节。
+[`screening.json`](screening.json)。已结束的原模型长跑收录在
+[`long_baseline.json`](long_baseline.json)。后续尝试及其命令记录在相应小节。
 
 ## n20w180.004
 
@@ -226,10 +227,14 @@ python3 "$docs/run_experiment.py" "$trial/foxgeesecorn_19.fzn" "$trial/replay" -
   确保恰好覆盖。两轴的 `cumulative` 补充投影传播。用欧几里得
   矩形切分构造并验证了一种 18 块的可行铺法，所以只需 18 个位置。
 - 原 MPS 初筛目标 44、下界 5。改写用 4 个 worker，在 29.25 秒
-  找到 16 块铺法，在 95.03 秒把下界提高到 12。
+  找到 16 块铺法，在 421.66 秒把下界提高到 13。972.880 秒结束，
+  返回 `FEASIBLE`，目标 16、下界 13。
   日志在 `square41-diffn/run/square41.fzn.log`。
 - 另一个试验增加边界覆盖、奇偶条纹平衡和稀疏截线覆盖等式，并开启
-  `NoOverlap2D` 的 timetable 与 energetic reasoning。日志在
+  `NoOverlap2D` 的 timetable 与 energetic reasoning。用 4 个 worker
+  运行 258.676 秒后主动结束，目标 16、下界 12，状态 `FEASIBLE`。
+  将 16 块砖的排布回验到原 MPS，每个格恰好覆盖一次，边长、公因子
+  和原变量界均满足。日志在
   `square41-diffn/projection-run/square41_projection.fzn.log`。
 
 ```sh
@@ -243,4 +248,47 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/square41_projection.fzn" "$docs/square41_projection.mzn"
 python3 "$docs/run_experiment.py" "$trial/square41_projection.fzn" "$trial/projection-replay" \
   --workers 4 --parameters='use_timetabling_in_no_overlap_2d:true use_energetic_reasoning_in_no_overlap_2d:true use_area_energetic_reasoning_in_no_overlap_2d:true'
+```
+
+## map10
+
+- `y` 是地块选择变量。连续变量 `x` 受地块变量及上一层前驱之和
+  约束。把每个正的 `x` 置 1 仍满足原约束，目标只会改善。按层递推
+  可以在给定 `y` 后求最大可达集合。
+- 用逻辑门表示可达性，并枚举各节点的小规模最小地块集合。去掉超预算
+  路径及被子集覆盖的路径，支持集合多于 6 个时保留递推门。改写的目标
+  是最大化原最小化目标的相反数。
+  [MIPLIB 条目](https://miplib.zib.de/instance_details_map10.html)
+- 原模型初筛目标 −495、下界 −584。改写使用 4 个 worker，在
+  63.72 秒找到同值摆法，203.548 秒主动结束，原方向下界 −1562，
+  状态 `FEASIBLE`。该展开削弱了本次运行的界。
+  日志在 `map10-reachability/run/map10_small.fzn.log`。
+
+## rococoB10-011000
+
+- 校验流平衡行的系数符号，识别出 45 个独立的双向需求路由，每组由
+  10 个节点、一个源和一个汇组成。额外的流环只增加容量消耗，移除后
+  保留一条源汇路径。将每条路径加上汇到源的人工弧和未访问节点的自环，
+  交给 `subcircuit` 传播。保留原容量限制和设备成本。
+  [MIPLIB 条目](https://miplib.zib.de/instance_details_rococoB10-011000.html)
+- 原模型初筛目标 19787、下界 10682。4-worker 长跑用 1722.737 秒
+  得到目标 19733、下界 12204。原生 `subcircuit` 对照用 4 个 worker、
+  175.022 秒，目标 20747、下界 10674。两个状态均为 `FEASIBLE`。
+  日志在 `baseline-1800s/rococoB10-011000.mps.log` 和
+  `rococo-paths/run/rococo_circuit.fzn.log`。
+
+两个 MPS 结构试验的复现命令可分别设置以下 `model`、`variant` 和 `compiler`。
+
+```sh
+model=map10
+variant=map10-reachability
+compiler=map10_reachability.py
+# rococoB10-011000 uses variant=rococo-paths and compiler=rococo_circuit.py.
+trial=build/hard-instance-analysis/$variant
+docs=ortools/sat/docs/hard_instances
+mkdir -p "$trial"
+python3 "$docs/$compiler" "datasets/selected-cp-sat-hard/mps/$model.mps" "$trial/$model.mzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/$model.fzn" "$trial/$model.mzn"
+python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 4
 ```
