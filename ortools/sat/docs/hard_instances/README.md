@@ -483,6 +483,53 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   包装器记录耗时为 389.633 秒，求解器记录为 1274.03 秒。
   日志在 `seymour-cover/run/cover_cuts.fzn.log`。
 
+## reblock115 与 reblock420
+
+- 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`
+  已开采。逐期资源行使用 `X[i,t] - X[i,t-1]` 计算当期开采量。
+  每个周期都约束同一组前置关系，两个实例分别有 368 和 5900 条前置弧。
+  [reblock115 目录](https://miplib.zib.de/instance_details_reblock115.html)
+  [reblock420 目录](https://miplib.zib.de/instance_details_reblock420.html)
+- 将每种资源截至 `t` 的约束相加得到容量前缀。前置关系的传递闭包给出
+  一个区块完成时必须同时完成的区块集合。若这个集合的资源需求超过
+  `t` 的累计容量，则 `X[i,t] = 0`。若两个区块闭包的并集超出累计
+  容量，则 `X[i,t] + X[j,t] <= 1`，共享前置区块只计一次。改写从
+  `reblock115` 固定 106 个变量、添加 510 条双元覆盖不等式，从
+  `reblock420` 固定 1385 个变量、添加 2631 条。两个模型的 18 条容量
+  前缀均由原行求和，原目标的系数原样保留。
+- `reblock115` 用相同的 4 个 worker 和 `max_lp` 对照，原模型在
+  第 120 秒时的目标、下界约为 −36,751,369、−37,444,027。加入闭包
+  不等式后，同一时点约为 −36,800,603、−37,078,294。原模型对照在
+  212.575 秒主动结束，返回 `FEASIBLE`，下界约 −37,425,597。
+- `reblock115` 也用 GLOP 松弛解选出 39 条三元覆盖不等式，逐条用
+  整数资源量验证。加入后 GLOP 的目标从约 −37,654,209 提高到
+  −37,622,566。CP-SAT 的第 120 秒下界为 −37,079,208，双元覆盖的
+  对照在同一时点为 −37,078,294。三元变体在 333.333 秒主动结束，
+  `FEASIBLE`，目标约 −36,798,093，下界约 −37,061,451。
+- 日志目录为 `reblock-closures`，原模型同配置对照在
+  `115-maxlp-control`，双元覆盖试验在 `115-run` 和 `420-run`，
+  三元覆盖试验在 `115-triples-run`。
+
+```sh
+trial=build/hard-instance-analysis/reblock-closures
+docs=ortools/sat/docs/hard_instances
+mkdir -p "$trial"
+python3 "$docs/run_experiment.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/115-control-replay" --seconds 218 --workers 4 --parameters='extra_subsolvers:"max_lp"'
+for model in reblock115 reblock420; do
+  python3 "$docs/reblock_closures.py" "datasets/selected-cp-sat-hard/mps/$model.mps" \
+    "$trial/${model}_strengthened.mps" --pairs
+  python3 "$docs/run_experiment.py" "$trial/${model}_strengthened.mps" \
+    "$trial/${model}-replay" --workers 4 --parameters='extra_subsolvers:"max_lp"'
+done
+build/bin/solve --solver=glop --num_threads=1 --time_limit=20s \
+  --input="$trial/reblock115_strengthened.mps" --output_csv="$trial/115_lp.csv"
+python3 "$docs/reblock_closures.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/reblock115_triples.mps" --pairs --lp-values "$trial/115_lp.csv"
+python3 "$docs/run_experiment.py" "$trial/reblock115_triples.mps" \
+  "$trial/115-triples-replay" --seconds 340 --workers 4 --parameters='extra_subsolvers:"max_lp"'
+```
+
 ## 1HZ5.12p.19aa.usingEref_self
 
 - 输入是一个加权 CSP。12 个变量各有 198 个初始取值，目标由 12 个
