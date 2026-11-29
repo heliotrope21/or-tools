@@ -737,6 +737,105 @@ python3 "$docs/run_experiment.py" "$trial/original_free_20.fzn" "$trial/original
   --workers 3 --seconds 95 --parameters='extra_subsolvers:"max_lp"'
 ```
 
+## sp97ar 与 sp98ic
+
+- 两个模型都是带组约束的多重覆盖。`sp97ar` 有 14,101 个布尔列、
+  549 条覆盖行和 1,212 个至多选一组，`sp98ic` 分别为 10,894、198 和
+  627。每列恰好属于一个组。模型生成器验证了覆盖系数的符号、组系数和
+  布尔变量域后才应用以下推论。
+- 对覆盖需求 `b`，单列贡献可以截至 `b`。同组中若一个选项更便宜且每行
+  贡献至少相同，就可以替换被支配的选项。在这两个原始模型中，已无可截断
+  系数或被支配列。`sp97ar` 的组最大贡献推理另行发现两个必选组，并固定
+  一个原列为 0。随机生成的 250 个小模型用穷举核对了改写前后的最优值。
+- 对任一覆盖行，设组 `g` 的最大贡献为 `m < b`。其余组至少要覆盖
+  `b - m`，所以可加入一条只含其余组、系数截至 `b - m` 的覆盖行。
+  两例各测试 180 条这类约束。对 `sp97ar` 的原 LP 点检查发现，生成的
+  单组候选中没有违反该点的约束。对 `sp98ic` 的原 LP 点筛出了两条，
+  违反量约为 0.1601 和 0.0534。这个检查仅用于分析切割约束。
+- 原两例的目标系数分别是 0.32 和 0.16 的整数倍。覆盖改写把目标除以
+  对应单位，CP-SAT 的目标和界再乘回原单位。目标和解的回验以原 MPS 为准。
+  `sp97ar` 的原模型和覆盖改写均用 6 个 worker，分别在 337.614 和
+  347.798 秒主动结束并返回 `FEASIBLE`。原模型得到 672442964.48，
+  下界 655587593.28。改写得到 673577740.48，下界 655684499.84。
+  两份解都通过原 MPS 回验。日志目录为 `grouped-cover` 下的
+  `sp97ar-control` 和 `sp97ar-grouped`。
+- `sp97ar` 的另一项试验把目标精确拆成常数和非负代价。以分为单位，给
+  每条覆盖行选择非负整数价格 `p[r]`，设 `d[j] = c[j] - sum(p[r]*a[r,j])`。
+  把组内空选项的净成本记为 0，并记 `q[g]` 为包含它的组最小净成本。
+  原成本等于 `sum(p[r]*b[r]) + sum(q[g])` 加各行超额量的带权和、
+  各组选项的 `d[j] - q[g]` 之和。每个加项非负。价格取自辅助 LP 后
+  量化，恒等式使用原始整数系数逐项构造。
+- 以已回验的 672442964.48 作截止值，常数为 65256039016 分，剩余预算
+  为 1988257432 分。单个非负项超过预算的选项可删除。这固定了 888 个
+  原列，引入 1,469 个空选项和超额量辅助变量。首个试验的 CP-SAT 解保存
+  在 `sp97ar_incumbent.csv`，改写时从原 MPS 重新回验，并重构完整提示。
+  6 个 worker 用 360.626 秒返回 `FEASIBLE`，投影回原 MPS 后逐行复验
+  得到 **662261338.88**。CP-SAT 在余量模型上的下界为 363032754 分，
+  加回常数得到 656190717.70。用更低可行值重建模型后，固定的原列
+  增至 3,165 个。6 个 worker 在 180.615 秒返回 `FEASIBLE`，仍得到
+  662261338.88，下界提高到 **656326667.33**，差距为 5934671.55。
+  日志在 `sp97ar-residual` 和 `sp97ar-tighter`。
+- `sp98ic` 的原模型和覆盖改写均用 3 个 worker，分别用 300.686 和
+  300.678 秒返回 `FEASIBLE`。原模型可行值 453635728.64、下界约
+  446564170.14，改写可行值 453311390.24、下界 446506950.56。
+  两份解均通过原 MPS 回验。用改写得到的 20 列可行解和相同的代价拆分
+  方法，生成剩余预算 903382227 分的模型。常数为 44427756797 分，
+  固定 3,950 个原列，引入 713 个辅助变量。参考解保存在
+  `sp98ic_incumbent.csv`。6 个 worker 在 180.460 秒返回 `FEASIBLE`，
+  原 MPS 回验得到 **450853247.20**。加回常数后的 CP-SAT 下界为
+  **447042399.55**，差距为 3810847.65。日志在 `sp98ic-control`、
+  `sp98ic-grouped` 和 `sp98ic-residual`。
+
+```sh
+trial=build/hard-instance-analysis/grouped-cover
+docs=ortools/sat/docs/hard_instances
+data=datasets/selected-cp-sat-hard/mps
+mkdir -p "$trial"
+sat_params='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart"'
+for name in sp97ar sp98ic; do
+  python3 "$docs/grouped_cover.py" "$data/$name.mps" "$trial/${name}_grouped.mps" --cuts 180
+done
+python3 "$docs/run_experiment.py" "$data/sp97ar.mps" "$trial/sp97ar-control-replay" \
+  --workers 6 --seconds 485 --save-solution --parameters="$sat_params"
+python3 "$docs/run_experiment.py" "$trial/sp97ar_grouped.mps" "$trial/sp97ar-grouped-replay" \
+  --workers 6 --seconds 485 --save-solution --parameters="$sat_params"
+build/bin/solve --solver=glop --num_threads=1 --time_limit=45s --input="$data/sp97ar.mps" \
+  --dump_response="$trial/sp97ar-root-lp" --dump_format=json
+python3 "$docs/grouped_cover.py" "$data/sp97ar.mps" "$trial/sp97ar_violated.mps" \
+  --cuts 180 --lp-values "$trial/sp97ar-root-lp.json"
+python3 "$docs/grouped_cover_residual.py" "$data/sp97ar.mps" "$trial/sp97ar-root-lp.json" \
+  "$docs/sp97ar_incumbent.csv" "$trial/sp97ar_residual.mps" "$trial/sp97ar_residual.sol"
+python3 "$docs/run_experiment.py" "$trial/sp97ar_residual.mps" "$trial/sp97ar-residual-replay" \
+  --workers 6 --seconds 365 --save-solution --mps-hint "$trial/sp97ar_residual.sol" \
+  --parameters="$sat_params"
+awk -F, '$1 ~ /^x[0-9]+$/ {print}' "$trial/sp97ar-residual-replay/solution.csv" > "$trial/sp97ar_projected.csv"
+python3 "$docs/grouped_cover.py" "$data/sp97ar.mps" "$trial/sp97ar_projected.csv" --verify-csv
+python3 "$docs/grouped_cover.py" "$trial/sp97ar_residual.mps" \
+  "$trial/sp97ar-residual-replay/solution.csv" --verify-csv
+python3 "$docs/grouped_cover_residual.py" "$data/sp97ar.mps" "$trial/sp97ar-root-lp.json" \
+  "$trial/sp97ar_projected.csv" "$trial/sp97ar_tighter.mps" "$trial/sp97ar_tighter.sol"
+python3 "$docs/run_experiment.py" "$trial/sp97ar_tighter.mps" "$trial/sp97ar-tighter-replay" \
+  --workers 6 --seconds 185 --save-solution --mps-hint "$trial/sp97ar_tighter.sol" --parameters="$sat_params"
+sp98_params='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"lb_tree_search"'
+python3 "$docs/run_experiment.py" "$data/sp98ic.mps" "$trial/sp98ic-control-replay" \
+  --workers 3 --seconds 305 --save-solution --parameters="$sp98_params"
+python3 "$docs/run_experiment.py" "$trial/sp98ic_grouped.mps" "$trial/sp98ic-grouped-replay" \
+  --workers 3 --seconds 305 --save-solution --parameters="$sp98_params"
+build/bin/solve --solver=glop --num_threads=1 --time_limit=45s --input="$data/sp98ic.mps" \
+  --dump_response="$trial/sp98ic-root-lp" --dump_format=json
+python3 "$docs/grouped_cover.py" "$data/sp98ic.mps" "$trial/sp98ic_lp_selected.mps" \
+  --cuts 180 --lp-values "$trial/sp98ic-root-lp.json"
+python3 "$docs/grouped_cover_residual.py" "$data/sp98ic.mps" "$trial/sp98ic-root-lp.json" \
+  "$docs/sp98ic_incumbent.csv" "$trial/sp98ic_residual.mps" "$trial/sp98ic_residual.sol"
+python3 "$docs/run_experiment.py" "$trial/sp98ic_residual.mps" "$trial/sp98ic-residual-replay" \
+  --workers 6 --seconds 185 --save-solution --mps-hint "$trial/sp98ic_residual.sol" \
+  --parameters="$sat_params"
+awk -F, '$1 ~ /^x[0-9]+$/ {print}' "$trial/sp98ic-residual-replay/solution.csv" > "$trial/sp98ic_projected.csv"
+python3 "$docs/grouped_cover.py" "$data/sp98ic.mps" "$trial/sp98ic_projected.csv" --verify-csv
+python3 "$docs/grouped_cover.py" "$trial/sp98ic_residual.mps" \
+  "$trial/sp98ic-residual-replay/solution.csv" --verify-csv
+```
+
 ## seymour
 
 - 单位成本集合覆盖。117 个单元素行固定了 117 列。剩余 4,827 行中有

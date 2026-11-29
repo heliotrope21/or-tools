@@ -26,7 +26,7 @@ def read(source):
                 continue
             if section == 'ROWS':
                 kind, row = words
-                if row in rows or kind not in ('E', 'L', 'N'):
+                if row in rows or kind not in ('E', 'G', 'L', 'N'):
                     raise ValueError(f'unsupported or repeated row {row}')
                 rows[row] = kind
             elif section == 'COLUMNS' and words[1] == "'MARKER'":
@@ -80,7 +80,8 @@ def verify(rows, terms, rhs, bounds, integers, assignment):
     for row, kind in rows.items():
         value = sum(c * values[var] for var, c in terms[row].items())
         bound = Decimal(rhs.get(row, 0))
-        if kind == 'E' and value != bound or kind == 'L' and value > bound:
+        if (kind == 'E' and value != bound or kind == 'G' and value < bound
+                or kind == 'L' and value > bound):
             raise ValueError(f'row {row} violated: {value} versus {bound}')
         if row == objective:
             cost = value
@@ -130,6 +131,8 @@ def residual_cut(rows, columns, rhs, bounds, objective, binary, lp, cutoff):
 
 def write_model(source, output, incumbent, require_better, aggregate, dual=None, order_only=False):
     rows, columns, rhs, bounds, integer = read(source)
+    if 'G' in rows.values():
+        raise ValueError('the clock reformulation expects only equality and upper-bound rows')
     terms = row_terms(columns)
     objective, = (row for row in rows if rows[row] == 'N')
     if objective in rhs:
