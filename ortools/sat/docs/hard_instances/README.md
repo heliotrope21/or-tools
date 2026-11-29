@@ -570,6 +570,12 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   的限时回归试验在 12.47 秒返回 `FEASIBLE`，保留的目标和下界分别为
   −36446087.82573549 和 −37394480.80419914，导出的 1150 个列值都
   通过原 MPS 校验。对应日志在 `reblock-closures/115-highs-limit-replay`。
+- 修复后用同一双元覆盖模型及已验证的 SCIP 解做热启动。HiGHS 使用
+  2 个 worker、绝对和相对 gap 限值 0，600.1 秒返回 `FEASIBLE`。
+  完整赋值按原 MPS 回算的目标是 −36793185.4300431262233，
+  solver 下界为 −36919255.57536486。合并先前 CP-SAT 的更好可行值
+  −36800603.23316175，剩余差距为约 118652.34。日志在
+  `reblock-closures/115-highs-budget-replay`。
 - 日志目录为 `reblock-closures`，原模型同配置对照在
   `115-maxlp-control`，双元覆盖试验在 `115-run` 和 `420-run`，
   三元覆盖试验在 `115-triples-run`。
@@ -601,6 +607,14 @@ python3 "$docs/run_experiment.py" "$trial/reblock115_native.fzn" "$trial/115-nat
   --parameters='extra_subsolvers:"max_lp" use_overload_checker_in_cumulative:true use_timetable_edge_finding_in_cumulative:true'
 python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
   "$trial/115-native-replay/reblock115_native.fzn.log" --verify
+build/bin/solve --solver=scip --num_threads=4 --time_limit=600s \
+  --input="$trial/reblock115_strengthened.mps" --sol_file="$trial/115-scip.sol"
+build/bin/solve --solver=highs --time_limit=600s \
+  --params='threads=2,mip_rel_gap=0,mip_abs_gap=0' \
+  --input="$trial/reblock115_strengthened.mps" --sol_hint="$trial/115-scip.sol" \
+  --output_csv="$trial/115-highs.csv"
+python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/115-highs.csv" --verify-csv
 ```
 
 ## neos-2746589-doon
@@ -632,6 +646,8 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
   布尔版本在 76.20 秒推到 2006.5，185.95 秒推到 2006.6，在
   680.06 秒达到 2007.2。896.429 秒结束，返回 `FEASIBLE`，目标
   2008.2、下界 2007.2。日志在 `doon/order-optimize`。
+  在相同布尔模型中直接检查整数目标不超过 20081 的可行性，4 个
+  worker、316.639 秒返回 `UNKNOWN`，日志在 `doon/order-better`。
 - 移去覆盖和计数汇总行后，原模型剩下两个独立部分。用 LP 乘子将
   汇总条件的代价分摊到两个部分，整数化后的局部目标最小值分别为
   4,478,399 和 1,000,694，CP-SAT 均返回 `OPTIMAL`。加上公共项
@@ -675,6 +691,9 @@ python3 "$docs/doon_components.py" add-bounds "$model_file" "$parts" "$trial/doo
 - OR-Tools 的 SCIP 入口用 2 个 worker 返回 `MPSOLVER_NOT_SOLVED`，
   未访问搜索节点。配置的时间上限为 550 秒，SCIP 日志记录约 985 秒。
   日志在 `rail02/scip`。
+- HiGHS 对照用 2 个 worker，内部计时 240.03 秒、入口计时 254.8 秒，
+  返回 `MPSOLVER_NOT_SOLVED`。在根节点执行了 257,915 次 LP 迭代，
+  没有找到可行解。日志在 `rail02/highs`。
 
 ```sh
 trial=build/hard-instance-analysis/rail02
