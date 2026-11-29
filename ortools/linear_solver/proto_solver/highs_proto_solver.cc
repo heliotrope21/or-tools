@@ -45,6 +45,12 @@ namespace operations_research {
 absl::Status SetSolverSpecificParameters(const std::string& parameters,
                                          Highs& highs);
 
+absl::Status ValidateHighsParameters(const std::string& parameters) {
+  Highs highs;
+  highs.setOptionValue("output_flag", false);
+  return SetSolverSpecificParameters(parameters, highs);
+}
+
 absl::StatusOr<MPSolutionResponse> HighsSolveProto(
     LazyMutableCopy<MPModelRequest> request, HighsSolveInfo* solve_info) {
   MPSolutionResponse response;
@@ -126,20 +132,6 @@ absl::StatusOr<MPSolutionResponse> HighsSolveProto(
         highs.passColName(v, varname_str);
       }
     }
-
-    // Hints.
-    int num_hints = model.solution_hint().var_index_size();
-    if (num_hints > 0) {
-      std::vector<HighsInt> hint_index(0, num_hints);
-      std::vector<double> hint_value(0, num_hints);
-      for (int i = 0; i < num_hints; ++i) {
-        hint_index[i] = model.solution_hint().var_index(i);
-        hint_value[i] = model.solution_hint().var_value(i);
-      }
-      const int* hint_indices = &hint_index[0];
-      const double* hint_values = &hint_value[0];
-      highs.setSolution((HighsInt)num_hints, hint_indices, hint_values);
-    }
   }
 
   {
@@ -210,6 +202,15 @@ absl::StatusOr<MPSolutionResponse> HighsSolveProto(
     highs.changeObjectiveOffset(offset);
   }
 
+  const int num_hints = model.solution_hint().var_index_size();
+  if (num_hints > 0) {
+    const std::vector<HighsInt> hint_indices(
+        model.solution_hint().var_index().begin(),
+        model.solution_hint().var_index().end());
+    highs.setSolution(num_hints, hint_indices.data(),
+                      model.solution_hint().var_value().data());
+  }
+
   // Logging.
   if (request->enable_internal_solver_output()) {
     highs.setOptionValue("log_to_console", true);
@@ -222,48 +223,45 @@ absl::StatusOr<MPSolutionResponse> HighsSolveProto(
   const absl::Time time_before = absl::Now();
   UserTimer user_timer;
   user_timer.Start();
-  HighsStatus run_status = highs.run();
-  switch (run_status) {
-    case HighsStatus::kError: {
-      response.set_status(MPSOLVER_NOT_SOLVED);
-      response.set_status_str("Error running HiGHS run()");
-      return response;
-    }
-    case HighsStatus::kWarning: {
-      response.set_status_str("Warning HiGHS run()");
+  const HighsStatus run_status = highs.run();
+  if (run_status == HighsStatus::kError) {
+    response.set_status(MPSOLVER_NOT_SOLVED);
+    response.set_status_str("Error running HiGHS run()");
+    return response;
+  }
+  if (run_status == HighsStatus::kWarning) {
+    response.set_status_str("Warning HiGHS run()");
+  }
+
+  const HighsInfo& info = highs.getInfo();
+  const HighsSolution& solution = highs.getSolution();
+  switch (highs.getModelStatus()) {
+    case HighsModelStatus::kOptimal:
+      response.set_status(MPSOLVER_OPTIMAL);
       break;
-    }
-    case HighsStatus::kOk: {
-      HighsModelStatus model_status = highs.getModelStatus();
-      switch (model_status) {
-        case HighsModelStatus::kOptimal:
-          response.set_status(MPSOLVER_OPTIMAL);
-          break;
-        case HighsModelStatus::kUnboundedOrInfeasible:
-          response.set_status_str(
-              "The model may actually be unbounded: HiGHS returned "
-              "kUnboundedOrInfeasible");
-          response.set_status(MPSOLVER_INFEASIBLE);
-          break;
-        case HighsModelStatus::kInfeasible:
-          response.set_status(MPSOLVER_INFEASIBLE);
-          break;
-        case HighsModelStatus::kUnbounded:
-          response.set_status(MPSOLVER_UNBOUNDED);
-          break;
-        default: {
-          // TODO(user): report feasible status.
-          const HighsInfo& info = highs.getInfo();
-          if (info.primal_solution_status == kSolutionStatusFeasible)
-            response.set_status(MPSOLVER_FEASIBLE);
-          break;
-        }
-      }
-    }
+    case HighsModelStatus::kUnboundedOrInfeasible:
+      response.set_status_str(
+          "The model may actually be unbounded: HiGHS returned "
+          "kUnboundedOrInfeasible");
+      response.set_status(MPSOLVER_INFEASIBLE);
+      break;
+    case HighsModelStatus::kInfeasible:
+      response.set_status(MPSOLVER_INFEASIBLE);
+      break;
+    case HighsModelStatus::kUnbounded:
+      response.set_status(MPSOLVER_UNBOUNDED);
+      break;
+    default:
+      // A warning can indicate a time or node limit with a valid incumbent.
+      response.set_status(info.primal_solution_status == kSolutionStatusFeasible &&
+                                  solution.value_valid
+                              ? MPSOLVER_FEASIBLE
+                              : MPSOLVER_NOT_SOLVED);
+      break;
   }
 
   if (solve_info != nullptr) {
-    solve_info->mip_node_count = highs.getInfo().mip_node_count;
+    solve_info->mip_node_count = info.mip_node_count;
   }
 
   const absl::Duration solving_duration = absl::Now() - time_before;
@@ -273,15 +271,20 @@ absl::StatusOr<MPSolutionResponse> HighsSolveProto(
   response.mutable_solve_info()->set_solve_user_time_seconds(
       absl::ToDoubleSeconds(user_timer.GetDuration()));
 
-  if (response.status() == MPSOLVER_OPTIMAL) {
-    double objective_value = highs.getObjectiveValue();
+  if (response.status() == MPSOLVER_OPTIMAL ||
+      response.status() == MPSOLVER_FEASIBLE) {
+    const double objective_value = highs.getObjectiveValue();
     response.set_objective_value(objective_value);
-    response.set_best_objective_bound(objective_value);
+    if (response.status() == MPSOLVER_OPTIMAL) {
+      response.set_best_objective_bound(objective_value);
+    } else if (has_integer_variables && info.valid) {
+      response.set_best_objective_bound(info.mip_dual_bound);
+    }
 
     response.mutable_variable_value()->Resize(variable_size, 0);
     for (int column = 0; column < variable_size; column++) {
       response.mutable_variable_value()->mutable_data()[column] =
-          highs.getSolution().col_value[column];
+          solution.col_value[column];
     }
 
     if (has_integer_variables) {
@@ -293,10 +296,11 @@ absl::StatusOr<MPSolutionResponse> HighsSolveProto(
       }
     }
 
-    if (!has_integer_variables && model.general_constraint_size() == 0) {
+    if (response.status() == MPSOLVER_OPTIMAL && !has_integer_variables &&
+        model.general_constraint_size() == 0) {
       response.mutable_dual_value()->Resize(model.constraint_size(), 0);
       for (int row = 0; row < model.constraint_size(); row++) {
-        response.set_dual_value(row, highs.getSolution().row_value[row]);
+        response.set_dual_value(row, solution.row_value[row]);
       }
     }
   }
@@ -311,7 +315,7 @@ absl::Status SetSolverSpecificParameters(const std::string& parameters,
   for (absl::string_view line : absl::StrSplit(parameters, '\n')) {
     // Comment tokens end at the next new-line, or the end of the string.
     // The first character must be '#'
-    if (line[0] == '#') continue;
+    if (line.empty() || line[0] == '#') continue;
     for (absl::string_view token :
          absl::StrSplit(line, ',', absl::SkipWhitespace())) {
       if (token.empty()) continue;

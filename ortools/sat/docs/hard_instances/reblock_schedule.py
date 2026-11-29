@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+import csv
 from decimal import Decimal, ROUND_FLOOR
 from pathlib import Path
 import re
@@ -93,21 +94,31 @@ def generate(source, output, strengthened):
     print(f'Objective weights rounded downward at scale {SCALE}')
 
 
-def verify(source, log):
+def verify(source, solution, is_csv):
     rows, columns, rhs = read(source)
-    matches = re.findall(r'^start = array1d\([^,]+,\s*\[(.*?)\]\);', log.read_text(), re.M | re.S)
-    if not matches:
-        raise ValueError('no schedule in the FlatZinc output')
-    starts = [int(x) for x in matches[-1].split(',')]
-    indices = [tuple(map(int, name.split('_')[1:])) for name in columns]
-    blocks = max(block for block, _ in indices) + 1
-    periods = max(period for _, period in indices) + 1
-    if len(starts) != blocks or any(not 0 <= start <= periods for start in starts):
-        raise ValueError('schedule does not match the original block and period domains')
+    if is_csv:
+        with solution.open(encoding='ascii', newline='') as file:
+            values = {name: Decimal(value) for name, value in csv.reader(file)}
+        if values.keys() != columns.keys() or any(value not in (0, 1) for value in values.values()):
+            raise ValueError('CSV must assign a Boolean value to every column')
+    else:
+        matches = re.findall(
+            r'^(?:start|X_INTRODUCED_\d+_) = array1d\([^,]+,\s*\[([\d,\s]+)\]\);$',
+            solution.read_text(),
+            re.M,
+        )
+        if not matches:
+            raise ValueError('no schedule in the FlatZinc output')
+        starts = [int(x) for x in matches[-1].split(',')]
+        indices = {name: tuple(map(int, name.split('_')[1:])) for name in columns}
+        blocks = max(block for block, _ in indices.values()) + 1
+        periods = max(period for _, period in indices.values()) + 1
+        if len(starts) != blocks or any(not 0 <= start <= periods for start in starts):
+            raise ValueError('schedule does not match the original block and period domains')
+        values = {name: starts[block] <= period for name, (block, period) in indices.items()}
     totals = defaultdict(Decimal)
     for var, terms in columns.items():
-        _, b, t = var.split('_')
-        if starts[int(b)] <= int(t):
+        if values[var]:
             for row, coef in terms.items():
                 totals[row] += Decimal(coef)
     for row, kind in rows.items():
@@ -121,10 +132,12 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--strengthened', type=Path)
-    parser.add_argument('--verify', action='store_true')
+    verification = parser.add_mutually_exclusive_group()
+    verification.add_argument('--verify', action='store_true', help='Check a FlatZinc output log')
+    verification.add_argument('--verify-csv', action='store_true', help='Check a solver CSV')
     args = parser.parse_args()
-    if args.verify:
-        verify(args.source, args.output)
+    if args.verify or args.verify_csv:
+        verify(args.source, args.output, args.verify_csv)
     elif args.strengthened:
         generate(args.source, args.output, args.strengthened)
     else:

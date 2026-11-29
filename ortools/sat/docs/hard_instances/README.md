@@ -562,6 +562,14 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   保留逐期资源行及双元覆盖。两个资源各添加一条原生可选
   `cumulative`。此变体用乘 `10^4` 后向下取整的目标权重，最小化值除以
   `10^4` 给出原目标的下界。可行解使用原始 MPS 系数另行回验。
+  4 个 worker、595.246 秒返回 `FEASIBLE`，原始回验的目标为
+  −36798093.4795342227653，折算的下界为 −37058674.4533。
+- 双元覆盖模型的 HiGHS 日志在 550.1 秒记录了目标约 −36782205.77
+  和下界约 −36954230.05。此时 HiGHS 返回限时警告，原来的 OR-Tools
+  入口输出 `UNKNOWN_STATUS` 并丢弃了可行解。修复入口后，1 个 worker
+  的限时回归试验在 12.47 秒返回 `FEASIBLE`，保留的目标和下界分别为
+  −36446087.82573549 和 −37394480.80419914，导出的 1150 个列值都
+  通过原 MPS 校验。对应日志在 `reblock-closures/115-highs-limit-replay`。
 - 日志目录为 `reblock-closures`，原模型同配置对照在
   `115-maxlp-control`，双元覆盖试验在 `115-run` 和 `420-run`，
   三元覆盖试验在 `115-triples-run`。
@@ -591,6 +599,8 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
 python3 "$docs/run_experiment.py" "$trial/reblock115_native.fzn" "$trial/115-native-replay" \
   --workers 4 --seconds 600 \
   --parameters='extra_subsolvers:"max_lp" use_overload_checker_in_cumulative:true use_timetable_edge_finding_in_cumulative:true'
+python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/115-native-replay/reblock115_native.fzn.log" --verify
 ```
 
 ## neos-2746589-doon
@@ -619,14 +629,16 @@ python3 "$docs/run_experiment.py" "$trial/reblock115_native.fzn" "$trial/115-nat
   并在同一时刻的相邻阈值之间加单调蕴含。任意与时刻域一致的单调链
   都可还原出时刻。布尔版本复用可行解和整数预算，4 个 worker 下
   的预处理后变量数为 37,512，原模型 6-worker 对照为 60,044。
-  布尔版本在 76.20 秒推到 2006.5，185.95 秒推到 2006.6。
-  日志在 `doon/order-optimize`。
+  布尔版本在 76.20 秒推到 2006.5，185.95 秒推到 2006.6，在
+  680.06 秒达到 2007.2。896.429 秒结束，返回 `FEASIBLE`，目标
+  2008.2、下界 2007.2。日志在 `doon/order-optimize`。
 - 移去覆盖和计数汇总行后，原模型剩下两个独立部分。用 LP 乘子将
   汇总条件的代价分摊到两个部分，整数化后的局部目标最小值分别为
   4,478,399 和 1,000,694，CP-SAT 均返回 `OPTIMAL`。加上公共项
   14,498,991 再除以 10,000，得到全局下界 1997.8084。将局部目标
-  下界分别加回原 MPS 作为有效不等式。局部优化日志在 `doon/components`，
-  加回原模型的日志在 `doon/component-optimize`。
+  下界分别加回原 MPS 作为有效不等式。2 个 worker、约 450.3 秒返回
+  `FEASIBLE`，目标 2008.2、下界 2006.1。局部优化日志在
+  `doon/components`，加回原模型的日志在 `doon/component-optimize`。
 
 ```sh
 trial=build/hard-instance-analysis/doon

@@ -134,6 +134,13 @@ if(BUILD_TESTING)
     set(CMAKE_INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}:$ORIGIN:$ORIGIN/../lib:$ORIGIN")
   endif ()
 
+  if(USE_HIGHS)
+    ortools_cxx_test(
+      NAME highs_interface_test
+      SOURCES "highs_interface_test.cc"
+      LINK_LIBRARIES GTest::gtest_main)
+  endif()
+
   if(USE_XPRESS)
     add_executable(test_xprs_interface xpress_interface_test.cc)
     target_compile_features(test_xprs_interface PRIVATE cxx_std_17)

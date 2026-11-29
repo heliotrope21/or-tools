@@ -277,8 +277,9 @@ void HighsInterface::SetPresolveMode(int value) {}
 
 bool HighsInterface::SetSolverSpecificParametersAsString(
     const std::string& parameters) {
-  // return ProtobufTextFormatMergeFromString(parameters, &parameters_);
-  return false;
+  const absl::Status status = ValidateHighsParameters(parameters);
+  if (!status.ok()) LOG(WARNING) << status;
+  return status.ok();
 }
 
 void HighsInterface::NonIncrementalChange() {
