@@ -3,8 +3,9 @@
 算例来自本地 `datasets/selected-cp-sat-hard`。每个试验最多 12 个
 worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 8 个 worker、20 秒求解预算。FlatZinc 使用自由搜索，MPS 通过
-`solve --solver=sat`。目标值和界来自本次求解日志。算例的公开参考值
-只用于比较。未完成的算例保留其实际状态与界。
+`solve --solver=sat`。成绩表中的目标、界和求解状态只采纳 CP-SAT
+的结果。CP-SAT 自身的线性松弛仍是搜索的一部分。GLOP、SCIP 和 HiGHS
+的运行只提供提示或辅助分析，其历史结果单独标注。公开参考值只用于比较。
 
 本地日志目录为 `build/hard-instance-analysis`。逐例结果表记录在
 [`screening.json`](screening.json)。已结束的原模型长跑收录在
@@ -553,7 +554,16 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   输出 MPS 中，新增行及变量固定由原约束推出。
 - `reblock115` 的双元覆盖长跑用 4 个 worker、1796.197 秒仍为
   `FEASIBLE`，目标 −36800603.23316175、下界 −36988862.54938404。
-  原模型的默认长跑目标相同，下界约 −42827550.16。
+  CP-SAT 的绝对差距约 188259.32。原模型的默认长跑目标相同，
+  下界约 −42827550.16。
+- 容量覆盖也可以由三个以上区块的前置闭包并集推出。设 `C` 为一组
+  无法在给定周期全部开采的区块。如果加入一个区块 `j` 后，`C` 中任意
+  `|C|-1` 个区块都与 `j` 共同超出累计容量，则可在 `C` 的覆盖不等式
+  左侧加入 `X[j,t]`。用 LP 点筛选候选，再根据原模型的整数资源需求和
+  前置关系确定最晚适用周期。新增 74 条覆盖行，并独立检查了其中的
+  267 个禁止子集。用相同的 4 个 worker 和 `max_lp`，第 120 秒时
+  的下界约为 −37066815.7，双元覆盖的对照约为 −37078294.4。
+  日志目录为 `reblock-closures/115-cp-sat-lifted`。
 - 双元覆盖模型通过 OR-Tools 的 SCIP 入口进行对照，4 个 worker 返回
   `FEASIBLE`，目标 −36446087.82573549、下界 −37065316.93052816。
   配置的时间上限为 600 秒，SCIP 日志记录了约 1117 秒。
@@ -570,11 +580,10 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   的限时回归试验在 12.47 秒返回 `FEASIBLE`，保留的目标和下界分别为
   −36446087.82573549 和 −37394480.80419914，导出的 1150 个列值都
   通过原 MPS 校验。对应日志在 `reblock-closures/115-highs-limit-replay`。
-- 修复后用同一双元覆盖模型及已验证的 SCIP 解做热启动。HiGHS 使用
+- 辅助实验用同一双元覆盖模型及已验证的 SCIP 解做热启动。HiGHS 使用
   2 个 worker、绝对和相对 gap 限值 0，600.1 秒返回 `FEASIBLE`。
   完整赋值按原 MPS 回算的目标是 −36793185.4300431262233，
-  solver 下界为 −36919255.57536486。合并先前 CP-SAT 的更好可行值
-  −36800603.23316175，剩余差距为约 118652.34。日志在
+  HiGHS 下界为 −36919255.57536486，仅作辅助对照。日志在
   `reblock-closures/115-highs-budget-replay`。
 - 日志目录为 `reblock-closures`，原模型同配置对照在
   `115-maxlp-control`，双元覆盖试验在 `115-run` 和 `420-run`，
@@ -598,6 +607,11 @@ python3 "$docs/reblock_closures.py" datasets/selected-cp-sat-hard/mps/reblock115
   "$trial/reblock115_triples.mps" --pairs --lp-values "$trial/115_lp.csv"
 python3 "$docs/run_experiment.py" "$trial/reblock115_triples.mps" \
   "$trial/115-triples-replay" --seconds 340 --workers 4 --parameters='extra_subsolvers:"max_lp"'
+python3 "$docs/reblock_closures.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/reblock115_lifted.mps" --pairs --lp-values "$trial/115_lp.csv" --lifted-covers
+python3 "$docs/run_experiment.py" "$trial/reblock115_lifted.mps" \
+  "$trial/115-lifted-replay" --workers 4 --seconds 600 --save-solution \
+  --parameters='extra_subsolvers:"max_lp"'
 python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
   "$trial/reblock115_native.mzn" --strengthened "$trial/115_native_strengthened.mps"
 minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
@@ -648,6 +662,15 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
   2008.2、下界 2007.2。日志在 `doon/order-optimize`。
   在相同布尔模型中直接检查整数目标不超过 20081 的可行性，4 个
   worker、316.639 秒返回 `UNKNOWN`，日志在 `doon/order-better`。
+- 已回验可行值为 2008.2，CP-SAT 下界为 2007.2，目标乘 10 后改进空间
+  恰为 `[20072,20081]`。将它划分为 `[20072,20074]`、`[20075,20077]`
+  和 `[20078,20081]`，保留最小化目标，分别用 4 个 CP-SAT worker
+  搜索。若三段都被证明不可行，原目标即为 2008.2。中间一段在
+  329.531 秒主动结束，状态 `UNKNOWN`。日志在 `doon/cp-sat-objective-split`。
+  低区间在 418.33 秒证明目标至少为 20073，结合原模型下界和其余区间
+  起点，将原目标下界提高到 2007.3。
+- 对原模型的整数等式做模 2 消元，秩为 16101。目标取模后的 17,948
+  个项仍剩 17,289 个，无法推出固定的目标奇偶性。本轮保留原整数目标。
 - 移去覆盖和计数汇总行后，原模型剩下两个独立部分。用 LP 乘子将
   汇总条件的代价分摊到两个部分，整数化后的局部目标最小值分别为
   4,478,399 和 1,000,694，CP-SAT 均返回 `OPTIMAL`。加上公共项
@@ -669,6 +692,15 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/doon_orders.fzn" "$trial/doon_orders.mzn"
 python3 "$docs/run_experiment.py" "$trial/doon_orders.fzn" "$trial/order-replay" \
   --workers 4 --seconds 900 --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1'
+split_dir="$trial/cp-sat-objective-split-replay"
+python3 "$docs/doon_objective_ranges.py" "$trial/doon_orders.fzn" \
+  "$trial/order-replay/result.json" "$split_dir" --parts 3
+for fzn in "$split_dir"/doon_*.fzn; do
+  python3 "$docs/run_experiment.py" "$fzn" "$split_dir/run_${fzn##*/}" \
+    --workers 4 --seconds 865 \
+    --parameters='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" cp_model_probing_level:1 use_optimization_hints:false' &
+done
+wait
 parts="$trial/components-replay"
 python3 "$docs/doon_components.py" split "$model_file" "$trial/root-lp.json" "$parts"
 for i in 1 2; do

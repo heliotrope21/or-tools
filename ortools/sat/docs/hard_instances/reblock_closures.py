@@ -3,8 +3,9 @@
 import argparse
 from collections import defaultdict
 import csv
-from functools import lru_cache
+from functools import lru_cache, reduce
 from itertools import combinations
+from operator import or_
 from pathlib import Path
 import re
 
@@ -63,7 +64,66 @@ def read(path):
     return kinds, columns, rhs
 
 
-def strengthen(source, output, add_pairs, lp_values=None):
+def separate_lifted_covers(values, closures, period, first_period):
+    """Separate capacity covers and a single lifted term at the LP point."""
+    candidates = [i for i, value in values.items() if value > 1e-6]
+    ranked = sorted(candidates, key=lambda i: (-values[i], i))
+    weighted = sorted(candidates, key=lambda i: ((1 - values[i]) / closures[i].bit_count(), i))
+    seeds = [i for i in ranked if values[i] < 1 - 1e-6][:24]
+    seen = set()
+    violations = {}
+
+    def required(items):
+        return reduce(or_, (closures[i] for i in items), 0)
+
+    def overloaded(mask):
+        return first_period(mask) > period
+
+    def record(items, rhs):
+        violation = sum(values[i] for i in items) - rhs
+        if violation > 1e-6:
+            key = tuple(sorted(items)), rhs
+            violations[key] = violation
+
+    for order in (ranked, weighted):
+        for seed in (None, *seeds):
+            cover = []
+            union = 0
+            for i in order if seed is None else (seed, *order):
+                updated = union | closures[i]
+                if updated == union:
+                    continue
+                union = updated
+                cover.append(i)
+                if overloaded(union):
+                    break
+            else:
+                continue
+            for i in sorted(cover, key=lambda i: (values[i], i)):
+                remaining = [j for j in cover if j != i]
+                if overloaded(required(remaining)):
+                    cover = remaining
+            key = tuple(sorted(cover))
+            if key in seen:
+                continue
+            seen.add(key)
+            if len(cover) >= 3:
+                record(cover, len(cover) - 1)
+            if len(cover) < 2:
+                continue
+            omit_one = [required(j for j in cover if j != i) for i in cover]
+            gap = len(cover) - 1 - sum(values[i] for i in cover)
+            for j in ranked:
+                if values[j] <= gap + 1e-6:
+                    break
+                if j not in cover and all(overloaded(mask | closures[j]) for mask in omit_one):
+                    # If j is mined, even mining all but one cover block
+                    # overloads a resource. The lifted coefficient is one.
+                    record([*cover, j], len(cover) - 1)
+    return violations
+
+
+def strengthen(source, output, add_pairs, lp_values=None, lifted_covers=False):
     kinds, columns, rhs = read(source)
     indices = {}
     for x in columns:
@@ -174,6 +234,7 @@ def strengthen(source, output, add_pairs, lp_values=None):
             new_rhs[row] = 1
             n_pairs += 1
     n_triples = 0
+    n_lifted = 0
     if lp_values is not None:
         with lp_values.open(encoding='ascii') as file:
             solution = {name: float(value) for name, value in csv.reader(file)}
@@ -203,6 +264,32 @@ def strengthen(source, output, add_pairs, lp_values=None):
             new_rows[row] = {indices[a, t]: 1 for a in (i, j, k)}
             new_rhs[row] = 2
         n_triples = len(strongest)
+        if lifted_covers:
+            lifted = {}
+            for t in range(periods):
+                point = {i: solution[indices[i, t]] for i in range(blocks) if earliest[i] <= t}
+                for (items, bound), violation in separate_lifted_covers(
+                    point, requirements, t, first_period
+                ).items():
+                    # Every (bound + 1)-subset overloads a resource. The
+                    # earliest feasible date over those subsets gives the
+                    # strongest deadline at which that claim holds.
+                    target = min(
+                        first_period(reduce(or_, (requirements[i] for i in subset), 0))
+                        for subset in combinations(items, bound + 1)
+                    ) - 1
+                    key = (target, items, bound)
+                    lifted[key] = max(violation, lifted.get(key, 0))
+            selected = sorted(lifted, key=lambda key: (-lifted[key], key))[:128]
+            existing = {(frozenset(terms.items()), new_rhs[row]) for row, terms in new_rows.items()}
+            for t, items, bound in selected:
+                terms = {indices[i, t]: 1 for i in items}
+                if (frozenset(terms.items()), bound) in existing:
+                    continue
+                row = f'LCOVER_{n_lifted}_{t}'
+                new_rows[row] = terms
+                new_rhs[row] = bound
+                n_lifted += 1
     for row, terms in new_rows.items():
         kinds[row] = 'L'
         for variable, coefficient in terms.items():
@@ -234,7 +321,8 @@ def strengthen(source, output, add_pairs, lp_values=None):
         emit('ENDATA')
     print(
         f'{source.stem}: {blocks} blocks, {periods} periods, {edge_count} precedences, '
-        f'{sum(earliest)} fixed zeros, {n_pairs} pair covers, {n_triples} triple covers'
+        f'{sum(earliest)} fixed zeros, {n_pairs} pair covers, {n_triples} triple covers, '
+        f'{n_lifted} additional covers'
     )
 
 
@@ -246,8 +334,11 @@ def main():
     parser.add_argument(
         '--lp-values', type=Path, help='CSV from an LP solve for selecting triple covers'
     )
+    parser.add_argument('--lifted-covers', action='store_true', help='Separate additional capacity covers')
     args = parser.parse_args()
-    strengthen(args.mps, args.output, args.pairs, args.lp_values)
+    if args.lifted_covers and args.lp_values is None:
+        parser.error('--lifted-covers requires --lp-values')
+    strengthen(args.mps, args.output, args.pairs, args.lp_values, args.lifted_covers)
 
 
 if __name__ == '__main__':
