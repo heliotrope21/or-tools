@@ -405,6 +405,10 @@ python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 
 - 以回验过的 257 为新截止值后，若存在更好的解，则最高柜台号只能为
   64 或 65。`accap_counter_branch.mzn` 固定柜台数分别做 CP-SAT 试验。
   64 个柜台的模型增加了峰值时刻每个柜台恰好被一个航班占用的推论。
+  两段均用 6 个 worker，分别在 235.237 和 235.183 秒结束，均返回
+  `UNKNOWN`，分支下界为 255 和 256。全局已回验可行值和下界仍为
+  257 和 255。日志在 `accap-cliques/cp-sat-branch-0` 和
+  `accap-cliques/cp-sat-branch-1`。
 
 ```sh
 trial=build/hard-instance-analysis/accap-cliques
