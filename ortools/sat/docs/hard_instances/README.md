@@ -607,6 +607,54 @@ python3 "$docs/run_experiment.py" "$trial/train_certified.fzn" "$trial/certified
   `FEASIBLE`，上界 272。原模型的长跑保有最好的已知界。
   三个日志分别在 `tower-thresholds/run`、`tower-thresholds/shared-run`
   和 `tower-thresholds/score-run`。
+- 新的布尔改写为每部手机把所有 `(基站, 功率档)` 按整数信号强度降序、
+  基站编号升序排列。一个事件成立当且仅当该基站的实际功率达到对应档位。
+  第一个成立的事件给出最强基站。因为信号随功率单调，同一基站连续出现
+  的一段事件可合并为最低档的一个布尔量。加上原实数信号的覆盖门槛、
+  原始负载与超载判定后，模型保留原目标。全域有 25,764 段信号事件和
+  3,180 个可覆盖的连接选择。用 10,440 个小规模赋值穷举检查了信号并列
+  和合并规则，固定全部功率档时用 1 个 worker 在 0.258 秒重得 213。
+- 直接写前缀析取会让 MiniZinc 把前缀重复展开，生成约 96 MB 的
+  FlatZinc。改为显式三元及更短的子句后，输出约 13 MB。在保留目标
+  大于 213 的全域试验中，6 个 worker 在 232.583 秒主动结束，返回
+  `UNKNOWN`，上界 245。同样测试目标大于 213 的原模型在 321.973 秒
+  主动结束，返回 `UNKNOWN`，上界 240。两次都未改进历史上界 219。
+  日志在 `event-clauses-cutoff` 和 `original-cutoff-control`。
+- 将各基站限制在 `tower_incumbent_213.dzn` 所给功率的上下 1 档内，
+  106 部手机的最强基站即可固定。3 个 worker 用 2.341 秒证明布尔
+  改写的最优值为 213。只给原 FlatZinc 加上相同的功率区间，用
+  3 个 worker 在 4.863 秒独立复证了 213。任何更好的排布都至少要让
+  一个基站偏离该参考功率 2 档。`tower_fzn_window.py` 校验原窗口
+  模型和已结束的 `OPTIMAL` 结果，随后生成窗口的补集和改进目标截止值。
+  日志在 `radius-1-search` 和 `original-radius-one-proof`。
+- 对相同排布统一扩大到上下 2 档和上下 3 档。两次均用 3 个 worker，
+  分别在 240.445 和 240.614 秒返回 `FEASIBLE`，目标分别为 213 和
+  211，两份赋值均通过原始规则回验。上界分别为 227 和 255。日志在
+  `radius-2-search` 和 `radius-3-repair-hint`。
+- 参考排布中有六座超载基站（2、13、28、38、45、50）。将它们的功率域
+  恢复到 1 至 10，其他基站保留上下 1 档。布尔模型有 1,844 段事件、
+  965 个连接选择，6 个 worker 用 4.186 秒证明该窗口内最优仍为 213。
+  因此要改进，至少有一座在参考排布中未超载的基站需要调动 2 档。
+  CP-SAT 在原 FlatZinc 上用 3 个 worker、42.566 秒复证了 213。
+  日志在 `overloaded-window-search` 和 `original-free-overloaded`。
+- 在六座超载基站已经放开的窗口中，还有七座基站与之没有任何共同的
+  候选手机。这七座也放开后，CP-SAT 在布尔模型上用 6.662 秒、在原
+  FlatZinc 上用 52.864 秒分别证明最优仍为 213。于是超过 213 的解
+  必须让其余 37 座基站中的至少一座偏离参考档位 2 档或更多。
+  日志在 `events-free-thirteen` 和 `original-free-thirteen`。
+- 再按与超载基站共享候选手机的数量、各自候选手机总数和编号排序，
+  放开 20 座基站。其余 30 座仍限于参考功率上下 1 档。布尔模型有
+  2,784 段事件、1,282 个连接选择，3 个 worker 在 63.252 秒证明
+  最优为 213。因此要超过 213，这 30 座基站中的至少一座需偏离 2 档或更多。
+  同窗口的原 FlatZinc 用 3 个 worker、90.861 秒返回 `FEASIBLE`，
+  目标 213、上界 230。
+  继续放开 27 座的试验用 3 个 worker 在 90.587 秒返回 `UNKNOWN`，
+  上界 257。日志在 `events-free-20`、`original-free-20` 和 `events-free-27`。
+- 只排除原始上下 1 档窗口的整模用 6 个 worker、360.862 秒返回
+  `UNKNOWN`，上界 232。再把放开 13 座的窗口从整模排除，结合历史上界
+  显式保留目标 `[214,219]`，6 个 worker、120.824 秒返回 `UNKNOWN`。
+  全局可行值和上界仍为 213 和 219。日志在 `original-outside-one` 和
+  `original-outside-thirteen`。
 
 ```sh
 trial=build/hard-instance-analysis/tower-thresholds
@@ -621,6 +669,72 @@ python3 "$docs/tower_shared.py" "$data" "$trial/tower_shared.mzn" --hint-log "$h
 minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/tower_shared.fzn" "$trial/tower_shared.mzn"
 python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-replay" --workers 3
+```
+
+以下命令从仓库保存的 213 分排布复现布尔模型和原模型的局部证明。
+
+```sh
+incumbent="$docs/tower_incumbent_213.dzn"
+original=datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn
+sat_params='extra_subsolvers:"max_lp" extra_subsolvers:"objective_lb_search_no_lp"'
+for radius in 1 2 3; do
+  name="$trial/tower_radius_$radius"
+  python3 "$docs/tower_event_model.py" "$data" "$name.mzn" --hint-log "$incumbent" --radius "$radius"
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    --output-fzn-to-file "$name.fzn" "$name.mzn"
+done
+python3 "$docs/run_experiment.py" "$trial/tower_radius_1.fzn" "$trial/radius-one-replay" \
+  --workers 3 --seconds 185 --parameters="$sat_params"
+python3 "$docs/run_experiment.py" "$trial/tower_radius_2.fzn" "$trial/radius-two-replay" \
+  --workers 3 --seconds 245 --parameters="$sat_params"
+python3 "$docs/run_experiment.py" "$trial/tower_radius_3.fzn" "$trial/radius-three-replay" \
+  --workers 3 --seconds 245 --parameters="$sat_params repair_hint:true hint_conflict_limit:10000"
+python3 "$docs/tower_event_model.py" "$data" "$trial/tower_overloaded_window.mzn" \
+  --hint-log "$incumbent" --radius 1 --unrestricted 2 13 28 38 45 50 --above 212
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/tower_overloaded_window.fzn" "$trial/tower_overloaded_window.mzn"
+python3 "$docs/run_experiment.py" "$trial/tower_overloaded_window.fzn" "$trial/overloaded-window-replay" \
+  --workers 6 --seconds 185 --parameters='extra_subsolvers:"max_lp" repair_hint:true hint_conflict_limit:10000'
+python3 "$docs/tower_fzn_window.py" "$original" "$incumbent" "$trial/original_radius_one.fzn" --radius 1
+python3 "$docs/run_experiment.py" "$trial/original_radius_one.fzn" "$trial/original-window-replay" \
+  --workers 3 --seconds 95 --parameters='extra_subsolvers:"max_lp"'
+python3 "$docs/tower_fzn_window.py" "$original" "$incumbent" "$trial/original_improving_outside_one.fzn" \
+  --radius 1 --exclude-with "$trial/original-window-replay/result.json"
+python3 "$docs/run_experiment.py" "$trial/original_improving_outside_one.fzn" "$trial/outside-one-replay" \
+  --workers 6 --seconds 365 \
+  --parameters='num_full_subsolvers:4 subsolvers:"core" subsolvers:"core_default_lp" subsolvers:"default_lp" subsolvers:"max_lp"'
+python3 "$docs/tower_fzn_window.py" "$original" "$incumbent" "$trial/original_free_overloaded.fzn" \
+  --radius 1 --unrestricted 2 13 28 38 45 50
+python3 "$docs/tower_fzn_window.py" "$original" "$incumbent" "$trial/original_free_thirteen.fzn" \
+  --radius 1 --unrestricted 2 9 13 14 21 24 28 38 42 45 46 48 50
+for name in overloaded thirteen; do
+  python3 "$docs/run_experiment.py" "$trial/original_free_$name.fzn" "$trial/free-$name-replay" \
+    --workers 3 --seconds 80 --parameters='extra_subsolvers:"max_lp"'
+done
+python3 "$docs/tower_fzn_window.py" "$original" "$incumbent" "$trial/original_excluding_thirteen.fzn" \
+  --radius 1 --unrestricted 2 9 13 14 21 24 28 38 42 45 46 48 50 \
+  --exclude-with "$trial/free-thirteen-replay/result.json"
+python3 - "$trial/original_excluding_thirteen.fzn" "$trial/original_excluding_thirteen_through_219.fzn" <<'PY'
+from pathlib import Path
+import re, sys
+model = Path(sys.argv[1]).read_text()
+rewritten, count = re.subn(r'^var 214\.\.300(: objective\b)', r'var 214..219\1', model, flags=re.M)
+assert count == 1
+Path(sys.argv[2]).write_text(rewritten)
+PY
+python3 "$docs/run_experiment.py" "$trial/original_excluding_thirteen_through_219.fzn" \
+  "$trial/outside-thirteen-replay" --workers 6 --seconds 125 \
+  --parameters='num_full_subsolvers:4 subsolvers:"core" subsolvers:"core_default_lp" subsolvers:"default_lp" subsolvers:"max_lp"'
+python3 "$docs/tower_event_model.py" "$data" "$trial/tower_free_20.mzn" --hint-log "$incumbent" \
+  --radius 1 --unrestricted 2 3 4 7 9 13 14 16 21 24 25 28 31 38 42 45 46 48 49 50 --above 212
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/tower_free_20.fzn" "$trial/tower_free_20.mzn"
+python3 "$docs/run_experiment.py" "$trial/tower_free_20.fzn" "$trial/free-20-replay" \
+  --workers 3 --seconds 95 --parameters='extra_subsolvers:"max_lp" repair_hint:true hint_conflict_limit:10000'
+python3 "$docs/tower_fzn_window.py" "$original" "$incumbent" "$trial/original_free_20.fzn" --radius 1 \
+  --unrestricted 2 3 4 7 9 13 14 16 21 24 25 28 31 38 42 45 46 48 49 50
+python3 "$docs/run_experiment.py" "$trial/original_free_20.fzn" "$trial/original-free-20-replay" \
+  --workers 3 --seconds 95 --parameters='extra_subsolvers:"max_lp"'
 ```
 
 ## seymour

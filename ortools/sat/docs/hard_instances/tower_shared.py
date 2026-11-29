@@ -6,6 +6,9 @@ from pathlib import Path
 import argparse
 import re
 
+EFFECTIVE = [0] + [2 * (p - 1) ** 2 for p in range(1, 11)]
+
+
 def load_data(path):
     contents = path.read_text()
 
@@ -25,27 +28,39 @@ def load_data(path):
     return attenuation, capacity, demand, signal
 
 
+def read_power(log):
+    pattern = r'^power = (?:array1d\(1\.\.\d+, \[([\d, ]+)\]\)|\[([\d, ]+)\]);$'
+    matches = re.findall(pattern, log.read_text(), re.M)
+    if not matches:
+        raise ValueError(f'no power assignment found in {log}')
+    return list(map(int, (matches[-1][0] or matches[-1][1]).split(',')))
+
+
+def verify_power(attenuation, rounded, capacity, demand, signal, power):
+    if len(power) != len(capacity) or any(not 1 <= p <= 10 for p in power):
+        raise ValueError('invalid power assignment')
+    load = [0] * len(capacity)
+    assignment = []
+    for h, row in enumerate(rounded):
+        t = max(range(len(capacity)), key=lambda t: (row[t] * EFFECTIVE[power[t]], -t))
+        if attenuation[h][t] * EFFECTIVE[power[t]] < signal:
+            raise ValueError(f'handset {h + 1} violates coverage')
+        load[t] += demand[h]
+        assignment.append(t)
+    return sum(load[t] <= capacity[t] for t in assignment)
+
+
 def write_model(data_path, model_path, hint, group_scores):
     attenuation, capacity, demand, signal = load_data(data_path)
     rounded = [[floor(a+0.5) for a in r] for r in attenuation]
     towers = range(len(capacity))
     handset = range(len(demand))
-    effective = [0]+[2*(p-1)**2 for p in range(1,11)]
+    effective = EFFECTIVE
     minimum = [[next((p for p in range(1,11) if a*effective[p] >= signal),11) for a in row]
                for row in attenuation]
     required = [1] * len(capacity)
     if hint:
-        if len(hint) != len(capacity) or any(not 1 <= p <= 10 for p in hint):
-            raise ValueError('invalid power hint')
-        assignment = [
-            max(towers, key=lambda t: (rounded[h][t]*effective[hint[t]], -t)) for h in handset
-        ]
-        if any(hint[t] < minimum[h][t] for h, t in enumerate(assignment)):
-            raise ValueError('hint violates coverage')
-        load = [0] * len(capacity)
-        for h, t in enumerate(assignment):
-            load[t] += demand[h]
-        score = sum(load[t] <= capacity[t] for t in assignment)
+        score = verify_power(attenuation, rounded, capacity, demand, signal, hint)
         print(f'Validated incumbent objective {score}')
     for h in handset:
         choices = [t for t in towers if minimum[h][t] <= 10]
@@ -142,11 +157,7 @@ def main():
     parser.add_argument('--hint-log', type=Path)
     parser.add_argument('--group-scores', action='store_true')
     args = parser.parse_args()
-    hint = None
-    if args.hint_log:
-        raw = re.findall(r'^power = array1d\(1\.\.\d+, \[([\d, ]+)\]\);$',
-                         args.hint_log.read_text(), re.M)[-1]
-        hint = list(map(int, raw.split(',')))
+    hint = read_power(args.hint_log) if args.hint_log else None
     write_model(args.data, args.model, hint, args.group_scores)
 
 
