@@ -396,6 +396,15 @@ python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 
   加回全部航班后，1 个 worker、355.368 秒仍为 `UNKNOWN`。
   新日志位于 `accap-cliques` 下的 `peak-tiling-run`、
   `band-relaxation-run` 和 `projected-single-run`。
+- 将航班偏移表用于达到最小跨度的航司，并仅在两个航司都达到最小跨度
+  时加入相对位置禁式。这样仍覆盖全部目标不超过 257 的排布。CP-SAT
+  用 4 个 worker 在 118.77 秒找到 **257**，130.217 秒返回
+  `FEASIBLE`，下界 **255**。独立检查了所有航班的柜台冲突和原跨度约束，
+  重新算得最高柜台号 66、跨度和 191、目标 257。可行排布保存在
+  `accap_incumbent_257.dzn`，日志在 `accap-cliques/conditional-projected-run`。
+- 以回验过的 257 为新截止值后，若存在更好的解，则最高柜台号只能为
+  64 或 65。`accap_counter_branch.mzn` 固定柜台数分别做 CP-SAT 试验。
+  64 个柜台的模型增加了峰值时刻每个柜台恰好被一个航班占用的推论。
 
 ```sh
 trial=build/hard-instance-analysis/accap-cliques
@@ -419,6 +428,21 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn -D 'radius=3;
 python3 "$docs/run_experiment.py" "$trial/accap_band_relaxation.fzn" "$trial/band-replay" \
   --workers 1 --seconds 180 \
   --parameters='interleave_search:false use_strong_propagation_in_disjunctive:true'
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/accap_conditional_projected.fzn" \
+  "$docs/accap_conditional_projected.mzn" "$data" "$trial/airline_pairs.dzn" \
+  "$docs/accap_incumbent.dzn"
+python3 "$docs/run_experiment.py" "$trial/accap_conditional_projected.fzn" "$trial/conditional-replay" \
+  --workers 4 --seconds 135 --parameters='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true'
+python3 "$docs/accap_verify.py" "$data" "$trial/conditional-replay/accap_conditional_projected.fzn.log" --expect 257
+for extra in 0 1; do
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn -D "extra_counters=$extra;" \
+    --output-fzn-to-file "$trial/accap_branch_$extra.fzn" "$docs/accap_counter_branch.mzn" \
+    "$data" "$trial/airline_pairs.dzn" "$docs/accap_incumbent_257.dzn"
+  python3 "$docs/run_experiment.py" "$trial/accap_branch_$extra.fzn" "$trial/cp-sat-branch-replay-$extra" \
+    --workers 6 --seconds 240 --parameters='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true' &
+done
+wait
 ```
 
 ## traininstance2
@@ -563,6 +587,9 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
   前置关系确定最晚适用周期。新增 74 条覆盖行，并独立检查了其中的
   267 个禁止子集。用相同的 4 个 worker 和 `max_lp`，第 120 秒时
   的下界约为 −37066815.7，双元覆盖的对照约为 −37078294.4。
+  用 595.240 秒得到 `FEASIBLE`，回验原目标为 −36800603.2331617371863，
+  CP-SAT 下界为 −37022407.40328456。对照在相近时间的下界约为
+  −37029680.9，先前 1796.197 秒的 CP-SAT 下界仍是本例最好下界。
   日志目录为 `reblock-closures/115-cp-sat-lifted`。
 - 双元覆盖模型通过 OR-Tools 的 SCIP 入口进行对照，4 个 worker 返回
   `FEASIBLE`，目标 −36446087.82573549、下界 −37065316.93052816。
@@ -613,6 +640,8 @@ python3 "$docs/run_experiment.py" "$trial/reblock115_lifted.mps" \
   "$trial/115-lifted-replay" --workers 4 --seconds 600 --save-solution \
   --parameters='extra_subsolvers:"max_lp"'
 python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/115-lifted-replay/solution.csv" --verify-csv
+python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
   "$trial/reblock115_native.mzn" --strengthened "$trial/115_native_strengthened.mps"
 minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   --output-fzn-to-file "$trial/reblock115_native.fzn" "$trial/reblock115_native.mzn"
@@ -621,6 +650,13 @@ python3 "$docs/run_experiment.py" "$trial/reblock115_native.fzn" "$trial/115-nat
   --parameters='extra_subsolvers:"max_lp" use_overload_checker_in_cumulative:true use_timetable_edge_finding_in_cumulative:true'
 python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
   "$trial/115-native-replay/reblock115_native.fzn.log" --verify
+```
+
+以下命令用于复现历史上的辅助后端对照。
+
+```sh
+trial=build/hard-instance-analysis/reblock-closures
+docs=ortools/sat/docs/hard_instances
 build/bin/solve --solver=scip --num_threads=4 --time_limit=600s \
   --input="$trial/reblock115_strengthened.mps" --sol_file="$trial/115-scip.sol"
 build/bin/solve --solver=highs --time_limit=600s \
@@ -665,10 +701,12 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
 - 已回验可行值为 2008.2，CP-SAT 下界为 2007.2，目标乘 10 后改进空间
   恰为 `[20072,20081]`。将它划分为 `[20072,20074]`、`[20075,20077]`
   和 `[20078,20081]`，保留最小化目标，分别用 4 个 CP-SAT worker
-  搜索。若三段都被证明不可行，原目标即为 2008.2。中间一段在
-  329.531 秒主动结束，状态 `UNKNOWN`。日志在 `doon/cp-sat-objective-split`。
-  低区间在 418.33 秒证明目标至少为 20073，结合原模型下界和其余区间
-  起点，将原目标下界提高到 2007.3。
+  搜索。若三段都被证明不可行，原目标的最优值即为 2008.2。三段均
+  返回 `UNKNOWN`，耗时分别为 860.953、329.531（主动结束）和
+  861.003 秒。低区间先后排除 20072 和 20073，最终下界 20074，
+  其余区间的下界维持在区间起点。合并原模型下界与三段结果后，原目标
+  下界升至 **2007.4**，与已回验的 2008.2 相差 **0.8**。日志在
+  `doon/cp-sat-objective-split`。
 - 对原模型的整数等式做模 2 消元，秩为 16101。目标取模后的 17,948
   个项仍剩 17,289 个，无法推出固定的目标奇偶性。本轮保留原整数目标。
 - 移去覆盖和计数汇总行后，原模型剩下两个独立部分。用 LP 乘子将
