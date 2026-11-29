@@ -18,7 +18,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 的本地检出目录。FlatZinc 改写使用 MiniZinc 2.9.7 和本仓库的
 `ortools/flatzinc/mznlib` 编译。
 
-本地 26 个算例中，以下 11 个已证明最优。其余 15 个的初筛和长跑
+本地 26 个算例中，以下 12 个已证明最优。其余 14 个的初筛和长跑
 状态保留在结果表中。用户清单中的另 6 个算例缺少本地模型。
 
 | 算例 | 原目标最优值 |
@@ -34,6 +34,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 | `1HZ5.12p.19aa.usingEref_self` | 3382 |
 | `reblock420` | −517792519.4177461 |
 | `supportcase6` | 51906.4773702517833695 |
+| `cgt_12_h27_r0.05_s0.5_3` | −182012 |
 
 ## n20w180.004
 
@@ -242,6 +243,47 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
   "$docs/chessboard_n12_bound.mzn" "$data" "$trial/masks.dzn"
 python3 "$docs/run_experiment.py" "$trial/n12_bound.fzn" "$trial/n12-replay" \
   --workers 4 --seconds 120
+```
+
+## cgt_12_h27_r0.05_s0.5_3
+
+- 原 FlatZinc 为 121 件售出单位选不同的购买来源，要求严格先买后卖。
+  股票编号用于把同日、同股票、同价格的售出单位归入同一个对称性组。
+  本算例的原模型没有买卖股票编号相同的约束，因此日期前缀按所有股票
+  合计。用 MiniZinc 2.9.7 从原模型和数据重编译，除命令行注释外与本地
+  FlatZinc 逐字节一致。[原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2025/cgt)
+- 记可折扣收益、不可折扣收益和亏损为 `A`、`B`、`L`，净收益
+  `T = A + B - L`。原模型的三个分支分别给出 `A+2(B-L)`、`T`、
+  `2T`。前两个分支的目标非负，第三个分支满足 `T <= 0`。原模型
+  4 个 worker、1795.7 秒的结果为 `FEASIBLE`，目标 −182012、下界
+  −1932060。`cgt_incumbent.dzn` 保存并复验了这份负值解，故全局最优
+  必在 `2T` 分支。`T` 只取决于销售总额和已选购买单位的成本之和。
+- 将 320 件购买单位压成 202 个批次数量。选中数等于 121，并对各销售日
+  `d` 要求在 `d` 之前选中的数量至少覆盖截至 `d` 的累计销量。六个销售日
+  为 6、7、12、18、19、24。任何原匹配都满足这些条件。反过来，把选中的
+  购买单位和销售单位分别按日期排序后逐一匹配，前缀约束保证每件均严格先买
+  后卖。将同一销售组的来源编号重新升序排列即可满足原对称性约束。
+- CP-SAT 对这个整数线性模型用 1 个 worker、**0.234 秒**返回 `OPTIMAL`，
+  目标与下界均为 **−182012**。重构出的原匹配计算得 `A=1155`、`B=15070`、
+  `L=107231`。把 121 个来源固定在原 FlatZinc，CP-SAT 用 1 个 worker、
+  0.187 秒再次回报相同目标。全局下界来自等价的前缀模型，原模型的固定解
+  运行负责独立回验。日志在 `cgt-prefix/solve` 和 `cgt-prefix/original-check`。
+
+```sh
+trial=build/hard-instance-analysis/cgt-prefix
+docs=ortools/sat/docs/hard_instances
+name=cgt_12_h27_r0.05_s0.5_3
+data="$challenge/2025/cgt/$name.json"
+original="datasets/selected-cp-sat-hard/fzn/$name.fzn"
+mkdir -p "$trial"
+python3 "$docs/cgt_prefix.py" build "$data" "$docs/cgt_incumbent.dzn" "$trial/cgt_prefix.mzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/cgt_prefix.fzn" "$trial/cgt_prefix.mzn"
+python3 "$docs/run_experiment.py" "$trial/cgt_prefix.fzn" "$trial/solve-replay" --workers 1 --seconds 90
+python3 "$docs/cgt_prefix.py" recover "$data" "$trial/solve-replay/result.json" "$trial/cgt_optimal.dzn" \
+  --original "$original" --fixed "$trial/cgt_original_fixed.fzn"
+python3 "$docs/run_experiment.py" "$trial/cgt_original_fixed.fzn" "$trial/original-check-replay" \
+  --workers 1 --seconds 90
 ```
 
 ## foxgeesecorn_19
