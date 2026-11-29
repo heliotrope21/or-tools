@@ -409,6 +409,15 @@ python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 
   `UNKNOWN`，分支下界为 255 和 256。全局已回验可行值和下界仍为
   257 和 255。日志在 `accap-cliques/cp-sat-branch-0` 和
   `accap-cliques/cp-sat-branch-1`。
+- 对回验排布中每对同时活跃的航班，保留其柜台顺序会产生一条差分
+  不等式。将顺序、柜台边界和航司最小跨度放在同一张图中，逐条验证
+  负环的边权和。65 柜台分支中所有航司跨度均取最小值，环内至少一个
+  顺序必须改变。64 柜台分支最多允许一个航司增加一格跨度，子句中也
+  保留能单独抵消环权重缺口的航司变量。两个分支分别从 2635 个初始
+  顺序中得到 62 和 39 条有效子句。日志目录为 `accap-cliques/order-cycles`。
+- 将修复限制在负环筛出的航班，或扩展到这些航班所属航司。两个 65
+  柜台的搜索均由 CP-SAT 在预处理内判为 `INFEASIBLE`，进程各用
+  4.628 和 0.703 秒。该状态适用于保留了指定顺序的局部模型。
 
 ```sh
 trial=build/hard-instance-analysis/accap-cliques
@@ -447,6 +456,25 @@ for extra in 0 1; do
     --workers 6 --seconds 240 --parameters='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true' &
 done
 wait
+```
+
+差分环子句的复现命令复用上述航司排布投影。
+
+```sh
+cycles="$trial/order-cycles"
+mkdir -p "$cycles"
+for extra in 0 1; do
+  counters=$((64 + extra))
+  python3 "$docs/accap_order_cycles.py" "$data" "$docs/accap_incumbent_257.dzn" \
+    "$cycles/cycles$counters.dzn" --counters "$counters"
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    -D "extra_counters=$extra; repair_mode=0;" \
+    --output-fzn-to-file "$cycles/branch$counters.fzn" "$docs/accap_order_cycle_model.mzn" \
+    "$data" "$trial/airline_pairs.dzn" "$docs/accap_incumbent_257.dzn" "$cycles/cycles$counters.dzn"
+  python3 "$docs/run_experiment.py" "$cycles/branch$counters.fzn" "$cycles/replay-$counters" \
+    --workers 3 --seconds "$((500 - 100 * extra))" \
+    --parameters='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true'
+done
 ```
 
 ## traininstance2
@@ -711,6 +739,10 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
   其余区间的下界维持在区间起点。合并原模型下界与三段结果后，原目标
   下界升至 **2007.4**，与已回验的 2008.2 相差 **0.8**。日志在
   `doon/cp-sat-objective-split`。
+- 校验三个分段模型只改动了目标域且覆盖完整区间后，将已证明的下界
+  带回整模，显式保留 `[20074,20082]`。6 个 worker 重得 2008.2；
+  720.059 秒触发外层时间保护，日志没有报告更紧的下界。
+  日志在 `doon/sat-lower-replay/solve`。
 - 对原模型的整数等式做模 2 消元，秩为 16101。目标取模后的 17,948
   个项仍剩 17,289 个，无法推出固定的目标奇偶性。本轮保留原整数目标。
 - 移去覆盖和计数汇总行后，原模型剩下两个独立部分。用 LP 乘子将
@@ -720,6 +752,12 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
   下界分别加回原 MPS 作为有效不等式。2 个 worker、约 450.3 秒返回
   `FEASIBLE`，目标 2008.2、下界 2006.1。局部优化日志在
   `doon/components`，加回原模型的日志在 `doon/component-optimize`。
+- 在可行值 2008.2 截止下，两部分的修正目标和最多为
+  `20082000 - 14498991`。使用另一部分已由 CP-SAT 证明的最小值，
+  可推出第一个部分的目标不超过 4582315、第二个部分不超过 1104610。
+  把原目标截止值、两个子问题下界和这两个上界同时加入原 MPS。
+  `doon_components.py` 从原 MPS 重建子问题并逐字节核对，确保复用的
+  下界证书对应同一分解。日志目录为 `doon/sat-component-upper`。
 
 ```sh
 trial=build/hard-instance-analysis/doon
@@ -750,6 +788,18 @@ for i in 1 2; do
     --workers 1 --seconds 300 --parameters='linearization_level:2'
 done
 python3 "$docs/doon_components.py" add-bounds "$model_file" "$parts" "$trial/doon_components.mps"
+joined=$(python3 "$docs/doon_objective_ranges.py" "$trial/doon_orders.fzn" \
+  "$trial/order-replay/result.json" "$trial/sat-lower-replay/checked" --parts 1 --include-incumbent \
+  --branch-results "$split_dir"/run_*/result.json)
+python3 "$docs/run_experiment.py" "$joined" \
+  "$trial/sat-lower-replay/reproduction" --workers 6 --seconds 720 \
+  --parameters='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"objective_shaving_max_lp" subsolvers:"core" cp_model_probing_level:1'
+python3 "$docs/doon_components.py" add-bounds "$model_file" "$parts" "$trial/doon_component_caps.mps" \
+  --dual "$trial/root-lp.json" --incumbent "$docs/doon_incumbent.csv"
+awk -F, 'BEGIN { print "=obj= 2008.2" } { print $1, $2 }' "$docs/doon_incumbent.csv" > "$trial/doon_incumbent.sol"
+python3 "$docs/run_experiment.py" "$trial/doon_component_caps.mps" "$trial/sat-caps-replay" \
+  --workers 6 --seconds 365 --save-solution --mps-hint "$trial/doon_incumbent.sol" \
+  --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1'
 ```
 
 ## rail02

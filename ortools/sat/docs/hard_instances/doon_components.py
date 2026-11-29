@@ -3,10 +3,12 @@
 import argparse
 from collections import defaultdict
 from decimal import Decimal, ROUND_CEILING
+from filecmp import cmp
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from doon_clocks import read
+from doon_clocks import read, row_terms, verify
 
 
 SCALE = 10000
@@ -37,7 +39,8 @@ def split(source, dual, output):
     shared = {f'R{i:04}' for i in range(169, 187)}
     relaxed = {f'R{i:04}' for i in range(169, 177)}
     auxiliary = [name for name in columns if name not in integer]
-    if len(auxiliary) != len(relaxed) or obj in rhs:
+    if (len(auxiliary) != len(relaxed) or obj in rhs
+            or any(rows.get(row) != 'E' for row in shared)):
         raise ValueError('unexpected report structure')
     effective_rhs = {name: int(rhs.get(name, '0')) for name in shared}
     lp = json.loads(dual.read_text(), parse_float=Decimal)
@@ -107,29 +110,71 @@ def split(source, dual, output):
                 for kind, value in bounds[variable]:
                     emit(f' {kind} bnd {variable} {value}')
             emit('ENDATA')
+    offset = sum(multipliers[r] * rhs for r, rhs in effective_rhs.items())
     print(f'Aggregate lower bound is sum of the component lower bounds plus '
-          f'{sum(multipliers[r] * rhs for r, rhs in effective_rhs.items())}, '
-          f'divided by {SCALE}')
+          f'{offset}, divided by {SCALE}')
+    return offset
 
 
-def augment(source, directory, output):
+def augment(source, directory, output, dual=None, incumbent=None):
     new_terms = defaultdict(dict)
     new_rhs = {}
+    kinds = {}
+    lower_bounds = []
+    if incumbent is not None:
+        rows, columns, rhs, bounds, integers = read(source)
+        original, _ = verify(rows, row_terms(columns), rhs, bounds, integers, incumbent)
+        with TemporaryDirectory() as temporary:
+            recreated = Path(temporary)
+            offset = split(source, dual, recreated)
+            for i in (1, 2):
+                name = f'doon_component{i}.mps'
+                if not cmp(recreated / name, directory / name, shallow=False):
+                    raise ValueError(f'component model {name} does not match the certified decomposition')
+        cutoff = int(original * SCALE)
+        if cutoff != original * SCALE:
+            raise ValueError('expected an exactly representable objective cutoff')
+        objective, = (row for row, kind in rows.items() if kind == 'N')
+        kinds['INCUMBENT_COST'] = 'L'
+        new_rhs['INCUMBENT_COST'] = str(cutoff)
+        for variable, col in columns.items():
+            value = Decimal(col.get(objective, 0)) * SCALE
+            if int(value) != value:
+                raise ValueError('expected an exactly representable objective coefficient')
+            if value:
+                new_terms[variable]['INCUMBENT_COST'] = str(int(value))
+
     for i in (1, 2):
         model = directory / f'doon_component{i}.mps'
         rows, columns, rhs, _, _ = read(model)
         objective, = (row for row, kind in rows.items() if kind == 'N')
         solution = json.loads((directory / f'run{i}' / 'result.json').read_text())
-        if solution['status'] != 'OPTIMAL' or solution['objective'] != solution['bound']:
+        if (Path(solution['instance']).resolve() != model.resolve()
+                or solution['status'] != 'OPTIMAL' or solution['objective'] != solution['bound']):
             raise ValueError('expected a proven component optimum')
         bound = Decimal(solution['bound'])
         if bound != int(bound):
             raise ValueError('expected an integer component optimum')
         row = f'COMPONENT_{i}'
+        kinds[row] = 'G'
+        lower_bounds.append(int(bound))
         for variable, col in columns.items():
             if objective in col:
                 new_terms[variable][row] = col[objective]
+                if incumbent is not None:
+                    new_terms[variable][f'{row}_UPPER'] = col[objective]
         new_rhs[row] = str(int(bound))
+    if incumbent is not None:
+        for i in (1, 2):
+            row = f'COMPONENT_{i}_UPPER'
+            # Shared rows imply original_cost >= offset + cost_1 + cost_2.
+            # The other component's proven minimum then caps this one.
+            upper = cutoff - offset - lower_bounds[2 - i]
+            if upper < lower_bounds[i - 1]:
+                raise ValueError('the component bounds contradict a verified incumbent')
+            kinds[row] = 'L'
+            new_rhs[row] = str(upper)
+            print(f'Component {i} bounds: {lower_bounds[i - 1]} to {upper}')
 
     section = None
     last_column = None
@@ -145,7 +190,7 @@ def augment(source, directory, output):
             if not line[0].isspace():
                 if section == 'ROWS':
                     for row in new_rhs:
-                        print(f' G {row}', file=dest)
+                        print(f' {kinds[row]} {row}', file=dest)
                 elif section == 'RHS':
                     for row, value in new_rhs.items():
                         print(f'    B {row} {value}', file=dest)
@@ -170,12 +215,16 @@ def main():
     bound_parser.add_argument('source', type=Path)
     bound_parser.add_argument('components', type=Path)
     bound_parser.add_argument('output', type=Path)
+    bound_parser.add_argument('--dual', type=Path, help='LP multipliers used by split')
+    bound_parser.add_argument('--incumbent', type=Path, help='Verified original solution for component upper bounds')
     args = parser.parse_args()
     if args.command == 'split':
         args.output.mkdir(parents=True, exist_ok=True)
         split(args.source, args.dual, args.output)
     else:
-        augment(args.source, args.components, args.output)
+        if (args.dual is None) != (args.incumbent is None):
+            bound_parser.error('--dual and --incumbent must be provided together')
+        augment(args.source, args.components, args.output, args.dual, args.incumbent)
 
 
 if __name__ == '__main__':

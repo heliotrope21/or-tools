@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--parameters", default="", help="Additional SAT parameter fields")
     parser.add_argument("--fixed-search", action="store_true", help="Use FlatZinc search annotations")
     parser.add_argument("--save-solution", action="store_true", help="Save an MPS trial's solution CSV")
+    parser.add_argument("--mps-hint", type=Path, help="Solution hint in MIPLIB .sol format")
     parser.add_argument("--build", type=Path, default=REPO / "build")
     args = parser.parse_args()
     if not 1 <= args.workers <= 12 or not 1 <= args.seconds <= 1800:
@@ -51,6 +52,8 @@ def main():
         parser.error("instance must be an existing .mps or .fzn file")
     if args.save_solution and args.instance.suffix != ".mps":
         parser.error("--save-solution requires an MPS instance")
+    if args.mps_hint and (args.instance.suffix != ".mps" or not args.mps_hint.is_file()):
+        parser.error("--mps-hint requires an existing hint file and an MPS instance")
     if re.search(r"\b(?:num_workers|num_search_workers|max_time_in_seconds)\b", args.parameters):
         parser.error("use --workers and --seconds to set the limits")
 
@@ -81,6 +84,8 @@ def main():
     solution = args.output.resolve() / "solution.csv"
     if args.save_solution:
         command.append(f"--output_csv={solution}")
+    if args.mps_hint:
+        command.append(f"--sol_hint={args.mps_hint.resolve()}")
     if not Path(command[0]).is_file():
         parser.error(f"solver binary does not exist at {command[0]}")
     args.output.mkdir(parents=True, exist_ok=False)
