@@ -554,6 +554,14 @@ python3 "$docs/run_experiment.py" "$trial/tower_shared.fzn" "$trial/shared-repla
 - `reblock115` 的双元覆盖长跑用 4 个 worker、1796.197 秒仍为
   `FEASIBLE`，目标 −36800603.23316175、下界 −36988862.54938404。
   原模型的默认长跑目标相同，下界约 −42827550.16。
+- 双元覆盖模型通过 OR-Tools 的 SCIP 入口进行对照，4 个 worker 返回
+  `FEASIBLE`，目标 −36446087.82573549、下界 −37065316.93052816。
+  配置的时间上限为 600 秒，SCIP 日志记录了约 1117 秒。
+- `reblock_schedule.py` 将每个区块恢复为一个持续一周期的可选任务。
+  开采时刻取 10 表示整个计划期内不采。通过 `X[i,t] = (start[i] <= t)`
+  保留逐期资源行及双元覆盖。两个资源各添加一条原生可选
+  `cumulative`。此变体用乘 `10^4` 后向下取整的目标权重，最小化值除以
+  `10^4` 给出原目标的下界。可行解使用原始 MPS 系数另行回验。
 - 日志目录为 `reblock-closures`，原模型同配置对照在
   `115-maxlp-control`，双元覆盖试验在 `115-run` 和 `420-run`，
   三元覆盖试验在 `115-triples-run`。
@@ -576,6 +584,92 @@ python3 "$docs/reblock_closures.py" datasets/selected-cp-sat-hard/mps/reblock115
   "$trial/reblock115_triples.mps" --pairs --lp-values "$trial/115_lp.csv"
 python3 "$docs/run_experiment.py" "$trial/reblock115_triples.mps" \
   "$trial/115-triples-replay" --seconds 340 --workers 4 --parameters='extra_subsolvers:"max_lp"'
+python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
+  "$trial/reblock115_native.mzn" --strengthened "$trial/115_native_strengthened.mps"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/reblock115_native.fzn" "$trial/reblock115_native.mzn"
+python3 "$docs/run_experiment.py" "$trial/reblock115_native.fzn" "$trial/115-native-replay" \
+  --workers 4 --seconds 600 \
+  --parameters='extra_subsolvers:"max_lp" use_overload_checker_in_cumulative:true use_timetable_edge_finding_in_cumulative:true'
+```
+
+## neos-2746589-doon
+
+- 原模型含 50,704 个布尔选择、224 个整数时刻及 8 个连续汇总列。
+  112 个无上界的整数变量只在小于等于行中以系数 −1 出现，可取足够大
+  后消去。四个无界连续列用于汇报，另外四个有下界的连续列将汇总行化为
+  整数覆盖约束。共消去 2580 行。目标乘 10 后可用整数精确表达。
+  [MIPLIB 条目](https://miplib.zib.de/instance_details_neos-2746589-doon.html)
+- 原模型加入 `max_lp` 后得到可行值 2008.2、下界 2006.1。包装器、
+  求解器分别记录 190.458 和 1116.3 秒。随附的 `doon_incumbent.csv`
+  记录该解的非零值，`doon_clocks.py` 按原 MPS 回验全部变量域、
+  31,530 条约束及目标。用这个解热启动原模型，6 个 worker 在
+  246.60 秒得到下界 2006.5，此次对照约 370 秒主动结束。
+- `10000*x + f(t) <= b` 等价于无条件的 `f(t) <= b` 加上被 `x`
+  触发的 `f(t) <= b-10000`。在原 `ExactlyOne` 中对相同 `f(t)` 的
+  触发量聚合，可得到 40 条择一不等式。测试是否存在小于 2008.2
+  的解时，4 个 worker 返回 `UNKNOWN`。外层耗时 53.384 秒，求解器
+  记录 976.701 秒。日志在 `doon/native-better`。
+- 将 GLOP 对偶乘子及原系数以十进制重算，得到有效下界约 1985.75。
+  每个列值偏离其约化成本最优端点的贡献非负，向下取整后可列出一个
+  仅对目标不大于 2008.2 的解成立的整数预算。加入该预算和整数时刻
+  的版本，6 个 worker 用 114.781 秒主动结束，状态 `UNKNOWN`，
+  原目标下界 1992。日志在 `doon/residual-optimize`。
+- 剩余 112 个时刻只参与一元阈值。用 12,256 个布尔量表达 `t <= k`，
+  并在同一时刻的相邻阈值之间加单调蕴含。任意与时刻域一致的单调链
+  都可还原出时刻。布尔版本复用可行解和整数预算，4 个 worker 下
+  的预处理后变量数为 37,512，原模型 6-worker 对照为 60,044。
+  布尔版本在 76.20 秒推到 2006.5，185.95 秒推到 2006.6。
+  日志在 `doon/order-optimize`。
+- 移去覆盖和计数汇总行后，原模型剩下两个独立部分。用 LP 乘子将
+  汇总条件的代价分摊到两个部分，整数化后的局部目标最小值分别为
+  4,478,399 和 1,000,694，CP-SAT 均返回 `OPTIMAL`。加上公共项
+  14,498,991 再除以 10,000，得到全局下界 1997.8084。将局部目标
+  下界分别加回原 MPS 作为有效不等式。局部优化日志在 `doon/components`，
+  加回原模型的日志在 `doon/component-optimize`。
+
+```sh
+trial=build/hard-instance-analysis/doon
+docs=ortools/sat/docs/hard_instances
+model_file=datasets/selected-cp-sat-hard/mps/neos-2746589-doon.mps
+mkdir -p "$trial"
+build/bin/solve --solver=glop --num_threads=1 --time_limit=120s --input="$model_file" \
+  --dump_response="$trial/root-lp" --dump_format=json
+python3 "$docs/doon_clocks.py" "$model_file" "$trial/doon_orders.mzn" \
+  --incumbent "$docs/doon_incumbent.csv" --order-only --dual "$trial/root-lp.json"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/doon_orders.fzn" "$trial/doon_orders.mzn"
+python3 "$docs/run_experiment.py" "$trial/doon_orders.fzn" "$trial/order-replay" \
+  --workers 4 --seconds 900 --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1'
+parts="$trial/components-replay"
+python3 "$docs/doon_components.py" split "$model_file" "$trial/root-lp.json" "$parts"
+for i in 1 2; do
+  python3 "$docs/run_experiment.py" "$parts/doon_component$i.mps" "$parts/run$i" \
+    --workers 1 --seconds 300 --parameters='linearization_level:2'
+done
+python3 "$docs/doon_components.py" add-bounds "$model_file" "$parts" "$trial/doon_components.mps"
+```
+
+## rail02
+
+- 原 MPS 是轨道分配问题，有 270,869 个二元变量、93,088 条等式及
+  2,703 条不等式。39,084 条等式是两列相等，41 条等式的右端非零。
+  只去掉不等式时，行列图仍是一个连通分量。
+  [MIPLIB 条目](https://miplib.zib.de/instance_details_rail02.html)
+- 原模型在长跑中停在预处理。将 CP-SAT 的 presolve 迭代数限为 1，
+  关闭探测并加入 `max_lp` 后，4 个 worker 约 4.8 秒给出第一个下界，
+  38.31 秒将下界收紧到 −365.175384，最终 `UNKNOWN`。外层耗时
+  190.572 秒，求解器记录 1115.76 秒。日志在 `rail02/limited-presolve`。
+- OR-Tools 的 SCIP 入口用 2 个 worker 返回 `MPSOLVER_NOT_SOLVED`，
+  未访问搜索节点。配置的时间上限为 550 秒，SCIP 日志记录约 985 秒。
+  日志在 `rail02/scip`。
+
+```sh
+trial=build/hard-instance-analysis/rail02
+python3 ortools/sat/docs/hard_instances/run_experiment.py \
+  datasets/selected-cp-sat-hard/mps/rail02.mps "$trial/presolve-replay" \
+  --workers 4 --seconds 600 --save-solution \
+  --parameters='cp_model_probing_level:0 max_presolve_iterations:1 extra_subsolvers:"max_lp"'
 ```
 
 ## supportcase6
