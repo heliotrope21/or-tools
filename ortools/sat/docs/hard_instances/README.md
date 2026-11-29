@@ -13,6 +13,10 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 初筛记录包含进入 CP-SAT 时的变量和约束类型统计、首次开始搜索和找到解
 的时间。MPS 的这组统计已包含输入转换阶段的线性预处理。11 个 FlatZinc
 文件中均未发现显式 `bool_xor` 或 `array_bool_xor`。
+复现命令在 OR-Tools 仓库根目录执行。`$challenge` 指向
+[MiniZinc Challenge 数据仓库](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702)
+的本地检出目录。FlatZinc 改写使用 MiniZinc 2.9.7 和本仓库的
+`ortools/flatzinc/mznlib` 编译。
 
 本地 26 个算例中，以下 11 个已证明最优。其余 15 个的初筛和长跑
 状态保留在结果表中。用户清单中的另 6 个算例缺少本地模型。
@@ -415,9 +419,34 @@ python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 
   顺序必须改变。64 柜台分支最多允许一个航司增加一格跨度，子句中也
   保留能单独抵消环权重缺口的航司变量。两个分支分别从 2635 个初始
   顺序中得到 62 和 39 条有效子句。日志目录为 `accap-cliques/order-cycles`。
+  加入子句后，完整的 64 和 65 柜台分支均用 3 个 worker，分别在
+  495.277 和 395.221 秒返回 `UNKNOWN`，下界仍为 255 和 256。
 - 将修复限制在负环筛出的航班，或扩展到这些航班所属航司。两个 65
   柜台的搜索均由 CP-SAT 在预处理内判为 `INFEASIBLE`，进程各用
   4.628 和 0.703 秒。该状态适用于保留了指定顺序的局部模型。
+- 在完整的 65 柜台分支中，令 `s[a]` 为航司 `a` 所有航班的最小起始
+  柜台，`s257[a]` 是回验排布的对应值。对所有航司加
+  `abs(s[a] - s257[a]) <= r`，用 3 个 worker 得到以下结果。
+
+  | `r` | CP-SAT 状态 | 墙钟秒数 | 日志子目录 |
+  | ---: | --- | ---: | --- |
+  | 6 | `INFEASIBLE` | 0.272 | `radius65` |
+  | 12 | `INFEASIBLE` | 3.362 | `radius65-12` |
+  | 24 | `UNKNOWN` | 120.343 | `radius65-24` |
+
+- 固定 `r=12`，只约束时刻 49 有活跃航班的 15 家航司。1 个 worker
+  在 13.059 秒证明 `INFEASIBLE`。因此，任何满足柜台平移、镜像对称性
+  约束的 65 柜台改进排布，在该集合中必有一家满足
+  `abs(s[a] - s257[a]) >= 13`。从所有航司中删去前五家也得到不可行
+  （4.940 秒），删去后五家则返回 `UNKNOWN`（24.268 秒）。日志依次在
+  `focus-peak`、`focus-without-first`、`focus-without-last`。最终版
+  `accap_band_radius.mzn` 对高峰航司的窗口用 1 个 worker 复现了证明
+  （6.136 秒），然后取窗口约束的否定，得到加回完整分支的有效子句。
+- 加入位移子句后，完整 65 柜台分支用 6 个 worker 在 180.219 秒
+  返回 `UNKNOWN`，下界 256。同配置的对照在 180.164 秒也返回
+  `UNKNOWN`，下界同为 256。日志在 `peak-displacement-cut` 和
+  `peak-displacement-control`。本例的已回验可行值和全局下界仍为
+  257 和 255。
 
 ```sh
 trial=build/hard-instance-analysis/accap-cliques
@@ -475,6 +504,33 @@ for extra in 0 1; do
     --workers 3 --seconds "$((500 - 100 * extra))" \
     --parameters='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true'
 done
+```
+
+以下命令复现高峰航司窗口的不可行证明，并对比同一 65 柜台分支加入
+位移子句前后的结果。
+
+```sh
+printf '%s\n' 'band_focus = {6, 7, 13, 16, 17, 18, 19, 21, 22, 24, 25, 27, 28, 29, 30};' \
+  > "$cycles/focus-peak.dzn"
+for window in true false; do
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    -D "extra_counters=1; repair_mode=0; band_radius=12; restrict_to_window=$window;" \
+    --output-fzn-to-file "$cycles/peak-window-$window.fzn" "$docs/accap_band_radius.mzn" \
+    "$data" "$trial/airline_pairs.dzn" "$docs/accap_incumbent_257.dzn" \
+    "$cycles/cycles65.dzn" "$cycles/focus-peak.dzn"
+done
+python3 "$docs/run_experiment.py" "$cycles/peak-window-true.fzn" "$cycles/peak-proof-replay" \
+  --workers 1 --seconds 45 \
+  --parameters='interleave_search:false extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true'
+python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["status"] == "INFEASIBLE"' \
+  "$cycles/peak-proof-replay/result.json" && (
+  sat_params='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true'
+  python3 "$docs/run_experiment.py" "$cycles/peak-window-false.fzn" "$cycles/peak-cut-replay" \
+    --workers 6 --seconds 185 --parameters="$sat_params" &
+  python3 "$docs/run_experiment.py" "$cycles/branch65.fzn" "$cycles/peak-control-replay" \
+    --workers 6 --seconds 185 --parameters="$sat_params" &
+  wait
+)
 ```
 
 ## traininstance2
@@ -757,7 +813,9 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
   可推出第一个部分的目标不超过 4582315、第二个部分不超过 1104610。
   把原目标截止值、两个子问题下界和这两个上界同时加入原 MPS。
   `doon_components.py` 从原 MPS 重建子问题并逐字节核对，确保复用的
-  下界证书对应同一分解。日志目录为 `doon/sat-component-upper`。
+  下界证书对应同一分解。6 个 worker 在 360.744 秒返回 `FEASIBLE`，
+  原 MPS 的全部约束和目标回验通过，目标为 2008.2。本次下界为 2006.3，
+  全局下界仍取目标分段给出的 2007.4。日志目录为 `doon/sat-component-upper`。
 
 ```sh
 trial=build/hard-instance-analysis/doon
