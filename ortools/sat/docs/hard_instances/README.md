@@ -1659,6 +1659,114 @@ for name in all-mined all-mined-reverse all-mined-tight; do
 done
 ```
 
+### reblock115 的首期开采分支与整数目标域
+
+证明范围取全部开采模型。沿用较早 CP-SAT 证明的整数下界
+−369138578463，将逐区块舍入目标的整数上界设为 −368600000000，
+检查对应原目标约 −36860000 的区域。若该整数区间全部不可行，
+原目标下界至少为 `-36859999.9999`。若一个分支限时仍未关闭，
+则取各未关闭分支的最小下界，再与区间外的界合并。
+
+区块 29 和 103 在当前排布都于首期开采。两者分别要求首期开采
+6 个区块，闭包没有交集。若两者都在首期，12 个区块已占用资源
+15431 和 11798，相应容量为 18000 和 16500。按两个累计布尔量
+`X_29_0`、`X_103_0` 的取值得到 00、01、10、11 四个互斥分支。
+独立枚举了这四种赋值，验证每种赋值恰对应一个 MPS 分支。
+
+四支使用相同的 4 个 worker 和 240 秒求解预算，均返回 `UNKNOWN`，
+约束及目标缩放误差均为零。合并后下界为 −36913857.3307，推进
+0.5156，瓶颈是 29 不在首期、103 在首期的分支。
+
+| 首期状态 | 原单位下界 | 墙钟秒 |
+| --- | ---: | ---: |
+| 00 | −36913373.5328 | 240.208 |
+| 01 | −36913857.3307 | 240.265 |
+| 10 | −36912468.3666 | 240.247 |
+| 11 | −36903313.2190 | 240.223 |
+
+在全局最优排布里，若某区块移到首期能严格降低原成本，且前置区块
+已在首期、两项资源余量都足够，那么该区块必已在首期。从任意一对
+假定的资源余量下界开始，选出自身需求都不超过该下界、提前到首期
+可严格降低成本的区块。反复加入所有前置区块已被强制在首期的候选，
+直到集合稳定。若这个集合的负载超过该余量下可用的容量，则
+不可能同时拥有这两个余量下界。
+
+| 假定的首期资源余量下界 | 被强制提前的区块数 | 强制负载 |
+| --- | ---: | --- |
+| (964, 728) | 30 | (17186, 10170) |
+| (984, 723) | 30 | (17230, 10165) |
+| (1030, 672) | 30 | (17276, 9994) |
+| (1115, 647) | 29 | (17048, 9060) |
+| (1152, 629) | 29 | (17368, 9037) |
+| (1168, 624) | 29 | (17656, 8936) |
+| (1252, 552) | 28 | (16849, 8290) |
+
+例如第一个组合使资源 0 负载至多 17036，和强制负载 17186 矛盾。
+`frontier-check.pbtxt` 在同一个首期模型中用选择文字测试上述七种组合，
+直接编码每种组合下的前置蕴含和资源上界。CP-SAT 用 1 个 worker、
+2.270 秒返回 `INFEASIBLE`。
+
+同时生成原生 `CpModelProto` 对照。逐项核对了 1150 个变量、
+5502 条约束的整数系数、变量域及行界。将 MPS 中和目标系数相同的
+上下界两行移入 `objective.domain`。这个模型在 CP-SAT 搜索初始
+就记录了指定的整数上下界。另一个原生模型用 14 个重化布尔量
+表达两项容量阈值，并加入七个首期析取约束。两者均保留
+原始约束和上一轮的定价预算。
+
+| 原生模型 | CP-SAT 状态 | 原单位下界 | 墙钟秒 |
+| --- | --- | ---: | ---: |
+| 仅设置整数目标域 | `UNKNOWN` | −36911410.4261 | 360.734 |
+| 加入首期余量约束 | `UNKNOWN` | −36913834.7808 | 360.718 |
+| 余量约束及整数上界 −369115000000 | `UNKNOWN` | −36913857.8463 | 102.879 |
+
+三次原生试验均使用 4 个 worker。首期余量约束在本对照中增加了
+预处理后的变量数（805 到 816），下界推进量较小。仅设置整数目标
+域的试验得到本轮最强下界 **−36911410.4261**。对于区间内的投影
+目标，CP-SAT 返回该下界；区间外的投影目标至少为 −36859999.9999，
+因此这个界也适用于原问题。较前一轮提高 2447.4202，原 MPS 回验
+的可行值仍为 −36800603.2331617371863，剩余差距 110807.19
+（约 0.301%），全局最优性仍待证明。8 次 CP-SAT 求解累计墙钟
+1787.544 秒，并行最多 12 个 worker。
+
+日志和结果在 `build/hard-instance-analysis/reblock-prefix`。重放
+使用上一节的 `all-mined-tight.mps` 和对应的 CP-SAT 结果。
+对于原生入口，`sat_runner` 以退出码 20 表示 `INFEASIBLE`、
+10 表示找到解，`response.txt` 保留 CP-SAT 的结果。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+terminal=build/hard-instance-analysis/reblock-terminal
+trial=build/hard-instance-analysis/reblock-prefix-replay
+source=datasets/selected-cp-sat-hard/mps/reblock115.mps
+portfolio='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp"'
+python3 "$docs/reblock_prefix.py" "$source" "$terminal/all-mined-tight.mps" \
+  "$terminal/all-mined-tight-run/result.json" "$trial/models" --upper -368600000000 --anchors 29 103
+for branch in 00 01 10 11; do
+  python3 "$docs/run_experiment.py" "$trial/models/prefix-$branch.mps" "$trial/prefix-$branch-run" \
+    --workers 4 --seconds 245 --save-solution --parameters="$portfolio"
+done
+PYTHONPATH="$docs" python3 - "$trial" <<'PY'
+from decimal import Decimal
+from pathlib import Path
+import sys
+
+from reblock_prefix import combine_prefix_bounds
+
+trial = Path(sys.argv[1])
+print(Decimal(combine_prefix_bounds(trial / 'models', trial)) / 10000)
+PY
+for name in native native-stationary; do
+  python3 "$docs/run_experiment.py" "$trial/models/$name.pbtxt" "$trial/$name-run" \
+    --workers 4 --seconds 365 --parameters="$portfolio"
+done
+python3 "$docs/run_experiment.py" "$trial/models/frontier-check.pbtxt" "$trial/frontier-check-run" \
+  --workers 1 --seconds 20
+python3 "$docs/reblock_prefix.py" "$source" "$terminal/all-mined-tight.mps" \
+  "$terminal/all-mined-tight-run/result.json" "$trial/narrow" --upper -369115000000 --anchors 29 103
+python3 "$docs/run_experiment.py" "$trial/narrow/native-stationary.pbtxt" "$trial/native-narrow-run" \
+  --workers 4 --seconds 105 --parameters="$portfolio"
+```
+
 ## neos-2746589-doon
 
 - 原模型含 50,704 个布尔选择、224 个整数时刻及 8 个连续汇总列。

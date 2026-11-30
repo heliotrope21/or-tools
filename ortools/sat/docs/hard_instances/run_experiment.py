@@ -36,7 +36,7 @@ def parse_result(log, timed_out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("instance", type=Path, help="Original MPS or compiled FlatZinc")
+    parser.add_argument("instance", type=Path, help="MPS, compiled FlatZinc, or text CpModelProto")
     parser.add_argument("output", type=Path, help="New directory for this trial")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seconds", type=int, default=1800, help="Process wall time limit")
@@ -48,8 +48,8 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.workers <= 12 or not 1 <= args.seconds <= 1800:
         parser.error("worker and wall time limits must be within [1, 12] and [1, 1800]")
-    if args.instance.suffix not in (".mps", ".fzn") or not args.instance.is_file():
-        parser.error("instance must be an existing .mps or .fzn file")
+    if args.instance.suffix not in (".mps", ".fzn", ".pbtxt") or not args.instance.is_file():
+        parser.error("instance must be an existing .mps, .fzn, or .pbtxt file")
     if args.save_solution and args.instance.suffix != ".mps":
         parser.error("--save-solution requires an MPS instance")
     if args.mps_hint and (args.instance.suffix != ".mps" or not args.mps_hint.is_file()):
@@ -62,7 +62,15 @@ def main():
     # Give the process time to load and write results before the outer deadline.
     solver_seconds = max(1, args.seconds - 5)
     parameters = f"num_workers:{args.workers} log_search_progress:true {args.parameters}".strip()
-    if instance.suffix == ".fzn":
+    response = args.output.resolve() / "response.txt"
+    if instance.suffix == ".pbtxt":
+        command = [
+            str(build / "bin/sat_runner"),
+            f"--input={instance}",
+            f"--output={response}",
+            f"--params=max_time_in_seconds:{solver_seconds} {parameters}",
+        ]
+    elif instance.suffix == ".fzn":
         command = [
             str(build / "bin/fzn-cp-sat"),
             f"--threads={args.workers}",
@@ -115,6 +123,8 @@ def main():
     }
     if args.save_solution and solution.is_file():
         result["solution"] = solution.name
+    if instance.suffix == ".pbtxt" and response.is_file():
+        result["response"] = response.name
     report = json.dumps(result, indent=2)
     (args.output / "result.json").write_text(report + "\n", encoding="utf-8")
     print(report)
