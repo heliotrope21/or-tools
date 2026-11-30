@@ -116,6 +116,29 @@ def split(source, dual, output):
     return offset
 
 
+def verified_split(source, dual, directory):
+    with TemporaryDirectory() as temporary:
+        recreated = Path(temporary)
+        offset = split(source, dual, recreated)
+        for i in (1, 2):
+            name = f'doon_component{i}.mps'
+            if not cmp(recreated / name, directory / name, shallow=False):
+                raise ValueError(f'component model {name} does not match the certified decomposition')
+    return offset
+
+
+def proven_minimum(directory, index):
+    model = directory / f'doon_component{index}.mps'
+    solution = json.loads((directory / f'run{index}' / 'result.json').read_text())
+    if (Path(solution['instance']).resolve() != model.resolve() or solution['returncode'] != 0
+            or solution['status'] != 'OPTIMAL' or solution['objective'] != solution['bound']):
+        raise ValueError('expected a proven component optimum')
+    bound = Decimal(solution['bound'])
+    if bound != int(bound):
+        raise ValueError('expected an integer component optimum')
+    return int(bound)
+
+
 def augment(source, directory, output, dual=None, incumbent=None):
     new_terms = defaultdict(dict)
     new_rhs = {}
@@ -124,13 +147,7 @@ def augment(source, directory, output, dual=None, incumbent=None):
     if incumbent is not None:
         rows, columns, rhs, bounds, integers = read(source)
         original, _ = verify(rows, row_terms(columns), rhs, bounds, integers, incumbent)
-        with TemporaryDirectory() as temporary:
-            recreated = Path(temporary)
-            offset = split(source, dual, recreated)
-            for i in (1, 2):
-                name = f'doon_component{i}.mps'
-                if not cmp(recreated / name, directory / name, shallow=False):
-                    raise ValueError(f'component model {name} does not match the certified decomposition')
+        offset = verified_split(source, dual, directory)
         cutoff = int(original * SCALE)
         if cutoff != original * SCALE:
             raise ValueError('expected an exactly representable objective cutoff')
@@ -148,13 +165,7 @@ def augment(source, directory, output, dual=None, incumbent=None):
         model = directory / f'doon_component{i}.mps'
         rows, columns, rhs, _, _ = read(model)
         objective, = (row for row, kind in rows.items() if kind == 'N')
-        solution = json.loads((directory / f'run{i}' / 'result.json').read_text())
-        if (Path(solution['instance']).resolve() != model.resolve()
-                or solution['status'] != 'OPTIMAL' or solution['objective'] != solution['bound']):
-            raise ValueError('expected a proven component optimum')
-        bound = Decimal(solution['bound'])
-        if bound != int(bound):
-            raise ValueError('expected an integer component optimum')
+        bound = proven_minimum(directory, i)
         row = f'COMPONENT_{i}'
         kinds[row] = 'G'
         lower_bounds.append(int(bound))
@@ -176,6 +187,10 @@ def augment(source, directory, output, dual=None, incumbent=None):
             new_rhs[row] = str(upper)
             print(f'Component {i} bounds: {lower_bounds[i - 1]} to {upper}')
 
+    write_augmented_mps(source, output, new_terms, new_rhs, kinds, 'B')
+
+
+def write_augmented_mps(source, output, new_terms, new_rhs, kinds, rhs_name):
     section = None
     last_column = None
     with source.open() as src, output.open('w') as dest:
@@ -193,7 +208,7 @@ def augment(source, directory, output, dual=None, incumbent=None):
                         print(f' {kinds[row]} {row}', file=dest)
                 elif section == 'RHS':
                     for row, value in new_rhs.items():
-                        print(f'    B {row} {value}', file=dest)
+                        print(f'    {rhs_name} {row} {value}', file=dest)
                 section = words[0]
             elif section == 'COLUMNS':
                 column = words[0] if words[1] != "'MARKER'" else None

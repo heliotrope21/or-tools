@@ -129,7 +129,24 @@ def residual_cut(rows, columns, rhs, bounds, objective, binary, lp, cutoff):
     return signed, budget
 
 
-def write_model(source, output, incumbent, require_better, aggregate, dual=None, order_only=False):
+def threshold_cliques(exactly_one, choice_thresholds):
+    cliques = set()
+    for group in exactly_one:
+        by_clock = defaultdict(lambda: defaultdict(list))
+        for choice in group:
+            for clock, at_most, bound in choice_thresholds.get(choice, ()):
+                by_clock[clock, at_most][bound].append(choice)
+        for (clock, at_most), bounds in by_clock.items():
+            members = []
+            for bound in sorted(bounds, reverse=not at_most):
+                members.extend(bounds[bound])
+                if len(members) > 1:
+                    cliques.add((clock, at_most, bound, tuple(sorted(members))))
+    return sorted(cliques)
+
+
+def write_model(source, output, incumbent, require_better, aggregate, dual=None, order_only=False,
+                grouped_thresholds=False):
     rows, columns, rhs, bounds, integer = read(source)
     if 'G' in rows.values():
         raise ValueError('the clock reformulation expects only equality and upper-bound rows')
@@ -232,6 +249,7 @@ def write_model(source, output, incumbent, require_better, aggregate, dual=None,
     cost_upper = sum(integral(c) for c in cost.values())
     if not all(v in binary_index and c >= 0 for v, c in cost.items()):
         raise ValueError('expected nonnegative binary costs')
+    threshold_cut_count = 0
     with output.open('w', encoding='ascii') as out:
         def emit(line):
             print(line, file=out)
@@ -251,6 +269,7 @@ def write_model(source, output, incumbent, require_better, aggregate, dual=None,
                 else:
                     raise ValueError('order encoding requires unit coefficients')
             thresholds = defaultdict(dict)
+            choice_thresholds = defaultdict(list)
             for literal, conditions in by_literal.items():
                 for ((name, sign),), bound in conditions.items():
                     at_most = sign == 1
@@ -268,10 +287,22 @@ def write_model(source, output, incumbent, require_better, aggregate, dual=None,
                         emit(f'var bool: {q};')
                     negate = '' if at_most else 'not '
                     emit(f'constraint x[{binary_index[literal]}] -> {negate}{thresholds[name][key]};')
+                    if grouped_thresholds:
+                        choice_thresholds[literal].append((name, at_most, key))
             for entries in thresholds.values():
                 chain = [q for _, q in sorted(entries.items())]
                 for lo, hi in zip(chain, chain[1:]):
                     emit(f'constraint {lo} -> {hi};')
+            if grouped_thresholds:
+                # The group is exclusive, and every included choice requires
+                # the same polarity of this threshold, possibly via the chain.
+                cliques = threshold_cliques(x_one, choice_thresholds)
+                for name, at_most, bound, members in cliques:
+                    opposite = 'not ' if at_most else ''
+                    clique_terms = [lookup(v) for v in members]
+                    clique_terms.append(f'bool2int({opposite}{thresholds[name][bound]})')
+                    emit(f'constraint {" + ".join(clique_terms)} <= 1;')
+                threshold_cut_count = len(cliques)
             print(f'{sum(map(len, thresholds.values()))} ordered Boolean thresholds')
         else:
             for variable, (lo, hi) in clocks.items():
@@ -299,6 +330,8 @@ def write_model(source, output, incumbent, require_better, aggregate, dual=None,
         else:
             emit('solve satisfy;' if require_better else 'solve minimize objective;')
     print(f'{len(binary)} Boolean columns, {len(clocks)} clocks, {len(removed_rows)} eliminated rows, {len(guards)} shared thresholds, {len(cuts)} group cuts')
+    if grouped_thresholds:
+        print(f'{threshold_cut_count} threshold cliques from exactly-one groups')
 
 
 def main():
@@ -310,14 +343,18 @@ def main():
     parser.add_argument('--aggregate', action='store_true')
     parser.add_argument('--dual', type=Path)
     parser.add_argument('--order-only', action='store_true')
+    parser.add_argument('--grouped-thresholds', action='store_true')
     args = parser.parse_args()
     if (args.require_better or args.dual) and not args.incumbent:
         parser.error('a cutoff requires a verified incumbent')
     if args.order_only and args.aggregate:
         parser.error('aggregate cuts require the clock variables')
+    if args.grouped_thresholds and not args.order_only:
+        parser.error('--grouped-thresholds requires --order-only')
     with localcontext(prec=60) as context:
         context.traps[Inexact] = True
-        write_model(args.source, args.output, args.incumbent, args.require_better, args.aggregate, args.dual, args.order_only)
+        write_model(args.source, args.output, args.incumbent, args.require_better, args.aggregate,
+                    args.dual, args.order_only, args.grouped_thresholds)
 
 
 if __name__ == '__main__':

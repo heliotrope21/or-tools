@@ -490,6 +490,17 @@ python3 "$docs/run_experiment.py" "$trial/$model.fzn" "$trial/replay" --workers 
   `UNKNOWN`，下界同为 256。日志在 `peak-displacement-cut` 和
   `peak-displacement-control`。本例的已回验可行值和全局下界仍为
   257 和 255。
+- 时刻 49 有 20 个航班，恰好需要 64 个柜台。把航班按起始柜台排序，
+  相邻航班之间的起始位置差等于前一航班的宽度。65 柜台分支恰好多出
+  一个空柜台，用宽度为一的节点补上。`accap_peak_circuit.mzn` 用
+  CP-SAT 的原生回路表达这个顺序，加一个虚拟节点把队列末端接回
+  首端，首端从 1 开始，末端结束于 `D+1`。该约束适用于任一原排布。
+  分别检查 64 柜台目标 255 和 65 柜台目标 256，后者沿用已证明的
+  高峰航司位移约束。两次均用 3 个 worker，分别用 360.433 和
+  300.356 秒返回 `UNKNOWN`。日志在 `accap-cliques/peak-circuit`
+  下的 `exact-255-replay` 和 `exact-256`。让固定搜索优先决定 64 柜台
+  分支的回路后继，3 个 worker、130.355 秒仍返回 `UNKNOWN`，日志
+  在 `exact-255-peak-first`。本轮全局可行值和下界仍为 257 和 255。
 
 ```sh
 trial=build/hard-instance-analysis/accap-cliques
@@ -574,6 +585,31 @@ python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["status"] == "
     --workers 6 --seconds 185 --parameters="$sat_params" &
   wait
 )
+```
+
+```sh
+peak="$trial/peak-circuit"
+mkdir -p "$peak"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  -D 'extra_counters=0; repair_mode=0;' --output-fzn-to-file "$peak/branch-64.fzn" \
+  "$docs/accap_peak_circuit.mzn" "$data" "$trial/airline_pairs.dzn" \
+  "$docs/accap_incumbent_257.dzn" "$cycles/cycles64.dzn"
+sed -E 's/^var [0-9]+\.\.[0-9]+(: objective)/var 255..255\1/' "$peak/branch-64.fzn" > "$peak/branch-64-255.fzn"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  -D 'extra_counters=1; repair_mode=0; band_radius=12; restrict_to_window=false;' \
+  --output-fzn-to-file "$peak/branch-65-displacement.fzn" \
+  "$docs/accap_peak_circuit.mzn" "$docs/accap_band_radius.mzn" "$data" "$trial/airline_pairs.dzn" \
+  "$docs/accap_incumbent_257.dzn" "$cycles/cycles65.dzn" "$cycles/focus-peak.dzn"
+sat_params='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true'
+python3 "$docs/run_experiment.py" "$peak/branch-64-255.fzn" "$peak/exact-255-check" \
+  --workers 3 --seconds 365 --parameters="$sat_params"
+python3 "$docs/run_experiment.py" "$peak/branch-65-displacement.fzn" "$peak/exact-256-check" \
+  --workers 3 --seconds 305 --parameters="$sat_params"
+sed 's/^solve /solve :: int_search(next,first_fail,indomain_min,complete) /' \
+  "$peak/branch-64-255.fzn" > "$peak/branch-64-255-peak-search.fzn"
+python3 "$docs/run_experiment.py" "$peak/branch-64-255-peak-search.fzn" "$peak/peak-first-check" \
+  --workers 3 --seconds 135 --fixed-search \
+  --parameters='num_full_subsolvers:2 subsolvers:"fixed" subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true use_optimization_hints:false'
 ```
 
 ## traininstance2
@@ -1180,6 +1216,28 @@ python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115
   下界证书对应同一分解。6 个 worker 在 360.744 秒返回 `FEASIBLE`，
   原 MPS 的全部约束和目标回验通过，目标为 2008.2。本次下界为 2006.3，
   全局下界仍取目标分段给出的 2007.4。日志目录为 `doon/sat-component-upper`。
+- 在 448 个择一组上检查时刻阈值。如果一组选项中的若干选择都要求
+  `t <= k`，这些选择和 `t > k` 一起至多取一个。反向阈值同理。把
+  各组中更强的阈值沿单调链归并到共同阈值，从原模型推导出 40 条
+  互斥约束。CP-SAT 预处理后的互斥约束数从 237 增到 257。在同样的
+  `[20074,20082]` 目标区间内，两次均用 6 个 worker。原版对照在
+  373.044 秒主动结束，改写在 601.670 秒结束，均返回 `FEASIBLE`，
+  可行值 2008.2、下界 2007.4。`doon_order_solution.py` 从输出的布尔
+  选择恢复受限时刻、无上界时刻和汇报变量，对两份解分别回验了全部原
+  MPS 约束。日志在 `threshold-cliques-control` 和 `threshold-cliques`。
+- 把改写的整数目标域固定为 `{20074}`，关闭原可行解提示并用含探测
+  worker 的组合检查该点。6 个 worker、242.969 秒返回 `UNKNOWN`，
+  目标 2007.4 仍待判定。日志在 `exact-20074`。
+- 共享计数行 `R0177` 要求两个部分合计 36 个选择。已回验解中两部分
+  分别贡献 8 和 28。将第一部分的贡献划为 `[0,7]`、`{8}`、`[9,36]`，
+  第二部分取对应补数。按严格改进截止值 2008.1 给各部分的修正成本
+  加上界 4581315 和 1103610，再分别最小化修正成本。六次均用 1 个
+  worker。第二部分在三段均证明最小成本 1000694，耗时 21.061 至
+  43.454 秒。第一部分三段均在约 180.5 秒返回 `UNKNOWN`，其下界低于
+  已有的局部最优值 4478399。用已有的局部下界兜底后，三段合并的原
+  目标下界取 0.1 网格得到 1997.9。这项分解未改进全局下界 2007.4。
+  `doon_component_counts.py` 核对局部模型和已存证书，并验证分段覆盖
+  及局部模型的哈希。日志目录为 `doon/count-R0177`。
 
 ```sh
 trial=build/hard-instance-analysis/doon
@@ -1222,6 +1280,44 @@ awk -F, 'BEGIN { print "=obj= 2008.2" } { print $1, $2 }' "$docs/doon_incumbent.
 python3 "$docs/run_experiment.py" "$trial/doon_component_caps.mps" "$trial/sat-caps-replay" \
   --workers 6 --seconds 365 --save-solution --mps-hint "$trial/doon_incumbent.sol" \
   --parameters='extra_subsolvers:"max_lp" cp_model_probing_level:1'
+```
+
+```sh
+sat_params='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" cp_model_probing_level:1'
+python3 "$docs/run_experiment.py" "$joined" "$trial/threshold-control-replay" \
+  --workers 6 --seconds 605 --parameters="$sat_params"
+python3 "$docs/doon_clocks.py" "$model_file" "$trial/doon_threshold_cliques.mzn" \
+  --incumbent "$docs/doon_incumbent.csv" --dual "$trial/root-lp.json" --order-only --grouped-thresholds
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/doon_threshold_cliques.fzn" "$trial/doon_threshold_cliques.mzn"
+PYTHONPATH="$docs" python3 - "$trial" "$joined" <<'PY'
+from pathlib import Path
+import sys
+from doon_objective_ranges import OBJECTIVE_DOMAIN, with_domain
+trial = Path(sys.argv[1])
+source = (trial / 'doon_threshold_cliques.fzn').read_text()
+certified = OBJECTIVE_DOMAIN.search(Path(sys.argv[2]).read_text())
+lo, hi = map(int, certified.groups())
+declaration = OBJECTIVE_DOMAIN.search(source)
+(trial / 'doon_threshold_cliques_range.fzn').write_text(with_domain(source, declaration, lo, hi))
+(trial / 'doon_exact_low.fzn').write_text(with_domain(source, declaration, lo, lo))
+PY
+python3 "$docs/run_experiment.py" "$trial/doon_threshold_cliques_range.fzn" "$trial/cliques-replay" \
+  --workers 6 --seconds 605 --parameters="$sat_params"
+python3 "$docs/doon_order_solution.py" "$model_file" \
+  "$trial/cliques-replay/doon_threshold_cliques_range.fzn.log" "$trial/cliques-replay/original.csv"
+python3 "$docs/run_experiment.py" "$trial/doon_exact_low.fzn" "$trial/single-cost-replay" \
+  --workers 6 --seconds 245 \
+  --parameters='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"no_lp" subsolvers:"quick_restart" subsolvers:"probing" cp_model_probing_level:1 use_optimization_hints:false'
+count_trial="$trial/count-R0177-replay"
+python3 "$docs/doon_component_counts.py" build "$model_file" "$trial/root-lp.json" \
+  "$docs/doon_incumbent.csv" "$parts" R0177 "$count_trial"
+for mps in "$count_trial"/*.mps; do
+  python3 "$docs/run_experiment.py" "$mps" "${mps%.mps}" --workers 1 --seconds 185 \
+    --parameters='linearization_level:2 cp_model_probing_level:1' &
+done
+wait
+python3 "$docs/doon_component_counts.py" summarize "$count_trial"
 ```
 
 ## rail02
