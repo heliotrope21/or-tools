@@ -1852,6 +1852,233 @@ for name in ('native', 'dates-cumulative'):
 PY
 ```
 
+### reblock115 的折现目标分解
+
+原目标各期的列系数接近共享同一组折现比例。以首期系数绝对值最大的
+区块为基准，将各期比例乘 `10^4` 后取整，得到权重
+`[10000, 8668, 7513, 6512, 5645, 4893, 4241, 3676, 3186, 20732]`。
+将区块首期系数取整为 `v[b]`，记原有逐区块舍入整数目标的列系数
+为 `q[b,t]`。定义 `P[t] = sum(b)(v[b] * X[b,t])`，并保留
+整数残差系数 `r[b,t] = q[b,t] - v[b] * w[t]`。目标重写为
+`sum(t)(w[t] * P[t]) + R`，其中 `R = sum(b,t)(r[b,t] * X[b,t])`。
+展开后的每个系数及目标上下界均与原来的整数模型逐项相同。
+在后继闭包推导的最晚日期内，按区块取残差极值再求和，得到
+`R` 的域 `[-3860149,876530]`，折回原目标单位为
+`[-386.0149,87.6530]`。
+
+第 `t` 个前缀子问题只保留该时点的累计布尔量、前置关系、容量
+前缀、容量后缀下界及相应闭包覆盖。先前推导的最早和最晚开采期
+给出单个布尔量的边界。任一完整的全部开采排布在此时点都满足这些
+约束，因此求最小 `P[t]` 得到原模型有效的下界。最后一期全采，
+`P[9] = -8970032`。另外九个子问题均由 CP-SAT 返回 `OPTIMAL`。
+
+| 前缀 `t` | 最小 `P[t]` | 墙钟秒 |
+| --- | ---: | ---: |
+| 0 | −767178 | 0.354 |
+| 1 | −1578475 | 0.356 |
+| 2 | −2401466 | 0.303 |
+| 3 | −3273121 | 0.182 |
+| 4 | −4118055 | 0.264 |
+| 5 | −4972557 | 0.262 |
+| 6 | −5879283 | 0.190 |
+| 7 | −6907979 | 0.137 |
+| 8 | −8163849 | 0.137 |
+
+将这些最小值独立加权再加 `R` 的下界，只得到 −37059627.768。
+完整模型使用它们限制各 `P[t]` 的域，并保留原全部开采约束和
+已有整数目标域。固定原热启动排布后，CP-SAT 用 0.132 秒返回
+`OPTIMAL`，整数目标仍为 −368006032383。
+
+以原生直接目标为对照，另测试了两种独立改动。第一种保留精确目标
+分解，`P[t]` 仅使用由单变量域求和得到的活动范围。第二种保留
+直接目标，将阶段性证明的 `P[t]` 下界作为原布尔量上的线性行。
+四种模型使用同一个已回验热启动，日志在
+`build/hard-instance-analysis/reblock-discount`。
+
+| 6-worker 模型 | 约第 180 秒的原单位下界 | 最终原单位下界 | 墙钟秒 |
+| --- | ---: | ---: | ---: |
+| 直接目标 | −36911358.4 | −36910649.8269 | 430.191 |
+| 仅精确分解 | −36911410.4 | −36911410.4069 | 180.222 |
+| 仅加单期前缀界 | −36896312.6 | −36896312.6384 | 180.235 |
+| 精确分解和单期前缀界 | −36871980.2 | −36868915.9333 | 430.193 |
+
+四组均返回 `FEASIBLE`，原目标逐行回验得到同一个可行值
+−36800603.2331617371863。前缀界和目标分解合用时，压入
+`objective` 的 11 个整数在预处理后保留 10 个。单独分解的
+下界几乎未推进，单独前缀界已有收益，合用在同时间点推进更大。
+合用模型的全局下界比本轮起点提高 42494.4928。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+root=build/hard-instance-analysis
+trial="$root/reblock-discount-replay"
+source=datasets/selected-cp-sat-hard/mps/reblock115.mps
+wide="$root/reblock-dates/wide"
+incumbent="$root/reblock-terminal/all-mined-tight-run/solution.csv"
+profile='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp"'
+python3 "$docs/reblock_discount.py" "$source" "$wide/target.mps" "$trial/models"
+for t in 0 1 2 3 4 5 6 7 8; do
+  python3 "$docs/run_experiment.py" "$trial/models/prefix-$t.pbtxt" "$trial/prefix-$t-run" \
+    --workers 4 --seconds 45 --parameters="$profile"
+done
+python3 "$docs/reblock_discount.py" "$source" "$wide/target.mps" "$trial/factor.pbtxt" \
+  --logs "$trial" --hint "$incumbent"
+python3 "$docs/run_experiment.py" "$trial/factor.pbtxt" "$trial/fixed-run" \
+  --workers 1 --seconds 15 --parameters='fix_variables_to_their_hinted_value:true'
+full='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart"'
+python3 "$docs/run_experiment.py" "$wide/native.pbtxt" "$trial/native-run" \
+  --workers 6 --seconds 435 --parameters="$full"
+python3 "$docs/run_experiment.py" "$trial/factor.pbtxt" "$trial/factor-run" \
+  --workers 6 --seconds 435 --parameters="$full"
+python3 "$docs/reblock_discount.py" "$source" "$wide/target.mps" "$trial/factor-box.pbtxt" \
+  --logs "$trial" --hint "$incumbent" --box-bounds
+python3 "$docs/reblock_discount.py" "$source" "$wide/target.mps" "$trial/native-prefix.pbtxt" \
+  --logs "$trial" --hint "$incumbent" --prefix-cuts
+for model in factor-box native-prefix; do
+  python3 "$docs/run_experiment.py" "$trial/$model.pbtxt" "$trial/$model-run" \
+    --workers 6 --seconds 185 --parameters="$full"
+done
+PYTHONPATH="$docs" python3 - "$source" "$trial" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+from reblock_dates import verify_native_solution
+
+source, trial = map(Path, sys.argv[1:])
+for name in ('native', 'factor', 'factor-box', 'native-prefix'):
+    run = trial / f'{name}-run'
+    result = json.loads((run / 'result.json').read_text())
+    if result['status'] in ('FEASIBLE', 'OPTIMAL'):
+        verify_native_solution(source, Path(result['instance']), run / result['response'])
+PY
+```
+
+#### 相邻前缀的联合界
+
+为两个相邻前缀保留可同时用到的原约束，包括两期之间的累计单调
+关系和实际逐期容量。同时最小化 `w[t] * P[t] + w[t+1] * P[t+1]`，
+所得界适用于任何完整的全部开采排布。八个子问题在 5.187 秒累计
+墙钟内均返回 `OPTIMAL`。每个子问题使用 4 个 worker，并行最多
+12 个 worker。前两组达到单期最小值之和，其余六组给出更强的约束。
+
+| 相邻前缀 | 联合整数下界 | 比单期界求和提高的原单位值 |
+| --- | ---: | ---: |
+| 0–1 | −21354001300 | 0 |
+| 1–2 | −31724435358 | 0 |
+| 2–3 | −39322847564 | 3393.0446 |
+| 3–4 | −44543532267 | 1745.2160 |
+| 4–5 | −47464994316 | 11214.7560 |
+| 5–6 | −49121923724 | 14283.6880 |
+| 6–7 | −50143977359 | 18379.2648 |
+| 7–8 | −51006876884 | 39687.6834 |
+
+六条联合界写为 `P[t]` 和 `P[t+1]` 上的二元线性约束。逐字核对
+其余模型与原折现分解模型相同，并从同一模型的 CP-SAT 结果继承
+整数目标下界 −368689159333。继续使用已回验的排布供热启动。
+12 个 worker 在 449.889 秒返回 `OPTIMAL`，整数目标和下界均为
+**−368006032383**。解经原 MPS 回验为 −36800603.2331617371863。
+与单期分解对照相比，这组也更换了 worker 数和初始目标域。
+以下命令沿用上段变量。
+
+```sh
+python3 "$docs/reblock_discount.py" "$source" "$wide/target.mps" "$trial/windows" --windows
+for t in 0 1 2 3 4 5 6 7; do
+  python3 "$docs/run_experiment.py" "$trial/windows/window-$t.pbtxt" "$trial/window-$t-run" \
+    --workers 4 --seconds 12 --parameters="$profile"
+done
+python3 "$docs/reblock_discount.py" "$source" "$wide/target.mps" "$trial/factor-windows.pbtxt" \
+  --logs "$trial" --window-logs "$trial" --hint "$incumbent"
+PYTHONPATH="$docs" python3 - "$trial" <<'PY'
+from pathlib import Path
+import sys
+
+from reblock_discount import tighten_window_model
+
+trial = Path(sys.argv[1])
+tighten_window_model(trial / 'factor-windows.pbtxt', trial / 'factor-windows-tight.pbtxt',
+                     trial / 'factor.pbtxt', trial / 'factor-run/result.json')
+PY
+python3 "$docs/run_experiment.py" "$trial/factor-windows-tight.pbtxt" "$trial/factor-windows-run" \
+  --workers 12 --seconds 505 \
+  --parameters='num_full_subsolvers:7 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"probing_max_lp" subsolvers:"no_lp" subsolvers:"default_lp"'
+```
+
+#### 原始小数目标的严格检查
+
+逐块向下取整的整数目标 `Q` 已证明最优。`Q / 10^4` 是原目标的
+下界，因此原目标区间已缩到
+`[-36800603.2383, -36800603.2331617371863]`，宽度只有
+0.0051382628137。任何严格更优排布的 `Q` 必须落在
+`[-368006032383, -368006032332]`，共 52 个整数。
+
+按原 MPS 的 13 位小数重算每个区块在每个开采时刻的精确成本，
+校验整数系数确实是逐块向下取整。将该成本写成
+`10^9 * q[b,s] + e[b,s]`，其中 `e[b,s]` 在 `[0, 10^9-1]`。
+令 `delta = Q - (-368006032383)`，则严格改进等价于
+`10^9 * delta + sum(b)(e[b,s_b]) <= 51382628136`。
+每个时刻的余数用累计布尔量的相邻系数差表示，`delta` 的域为
+`0..51`。生成前逐项验证分解目标能展开为原逐块取整系数。
+逐块取可行时刻内的最小余数并求和，得到总余数至少
+13573969815。用此界可将严格改进的 `delta` 上界降到 37，
+同时得到原问题下界 −36800603.2369426030185。
+
+固定已回验的完整赋值，允许等于当前原目标时，1 个 worker 用
+0.128 秒返回 `OPTIMAL`；要求严格改进时，0.204 秒返回
+`INFEASIBLE`。解除固定后，用 12 个 worker 的严格改进检查
+在 110.169 秒返回 `UNKNOWN`。截至此处，折现分解组的全部
+CP-SAT 试验累计 1788.735 秒，并行最多 12 个 worker。
+
+继续检查时，复用先前 `exact-radius8` 对同一原目标截止的
+不可行结果。生成器核对参考排布、MiniZinc 中的严格截止与
+至多改动 8 个区块的约束。严格更优排布必须至少改动 9 个区块；
+若参考开采期为 `s`，用 `X[b,s] - X[b,s-1]`（首期仅有第一项）
+标记日期相同，并限制这些标记的和最多为 106。
+带此条件的整体检查在 600.263 秒返回 `UNKNOWN`。
+
+```sh
+older="$root/reblock-cost-window"
+search='num_full_subsolvers:7 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"probing_max_lp" subsolvers:"no_lp" subsolvers:"default_lp"'
+python3 "$docs/reblock_exact_tail.py" "$source" "$wide/target.mps" \
+  "$trial/factor-windows-run/result.json" "$incumbent" "$trial/exact" \
+  --reference "$older/lifted-control/solution.csv" --radius-proof "$older/exact-radius8/result.json"
+for name in inclusive-fixed strict-fixed; do
+  python3 "$docs/run_experiment.py" "$trial/exact/$name.pbtxt" "$trial/$name-run" \
+    --workers 1 --seconds 15 --parameters='fix_variables_to_their_hinted_value:true'
+done
+python3 "$docs/run_experiment.py" "$trial/exact/strict.pbtxt" "$trial/exact-tail-run" \
+  --workers 12 --seconds 115 --parameters="$search"
+python3 "$docs/run_experiment.py" "$trial/exact/strict-distance.pbtxt" "$trial/exact-tail-distance-run" \
+  --workers 12 --seconds 605 --parameters="$search"
+```
+
+随后用 `Z = 10^9 * delta + sum(b)(e[b,s_b])` 作目标，
+将目标域的上界设为 51382628136，分别检查 `delta = 0` 与
+`1 <= delta <= 37`。两者覆盖了余数下界推出的全部严格改进范围。
+若尚有分支未关闭，取各分支的 `Z` 下界与当前原目标对应的
+`Z = 51382628137` 中的最小值，加回 `10^9 * Q_min` 后除以
+`10^13`，得到原问题的精确十进制下界。
+
+```sh
+python3 "$docs/reblock_exact_tail.py" "$source" "$wide/target.mps" \
+  "$trial/factor-windows-run/result.json" "$incumbent" "$trial/split" \
+  --reference "$older/lifted-control/solution.csv" --radius-proof "$older/exact-radius8/result.json" \
+  --split-residual
+for name in exact-zero exact-positive; do
+  python3 "$docs/run_experiment.py" "$trial/split/$name.pbtxt" "$trial/$name-run" \
+    --workers 6 --seconds 505 --parameters="$full"
+done
+PYTHONPATH="$docs" python3 - "$trial" <<'PY'
+from pathlib import Path
+import sys
+
+from reblock_exact_tail import combined_exact_lower
+
+trial = Path(sys.argv[1])
+print(combined_exact_lower(trial / 'split', trial))
+PY
+```
+
 ## neos-2746589-doon
 
 - 原模型含 50,704 个布尔选择、224 个整数时刻及 8 个连续汇总列。
