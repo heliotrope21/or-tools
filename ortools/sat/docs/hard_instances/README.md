@@ -1368,6 +1368,177 @@ PY
 done
 ```
 
+### reblock115 的开采时刻与前置预算
+
+令 `mine_on[b,t]` 表示区块恰好在 `t` 开采，时刻 10 代表不采。
+每个区块恰选一个时刻，`mined[b,t] = mined[b,t-1] + mine_on[b,t]`。
+每期资源行可直接用 `mine_on` 的非负系数求负载，仍保留前置关系、
+原生 `cumulative` 和闭包覆盖。这个改写和原来的累计布尔量
+可以互相还原。
+
+原始系数表明，110 个区块的成本随开采时刻严格上升，5 个严格下降。
+对前一组，任何更早的目标时刻要么已不早于其开采时刻，要么至少有一个
+前置区块赶不上，要么加入该区块后会超出目标时刻的某项容量。
+后一组对更晚的时刻检查后继区块，推迟到时刻 10 无需消耗容量。
+任意全局最优排布都满足这些析取条件，因为一项可行的单区块移动
+就能严格降低原目标。限制改动区块数时，还检查移动是否超出该范围，
+因此范围内的最优排布也保留。当前排布有 467 个降低成本的单区块
+移动候选，其中 355 个被前置关系阻挡、112 个被容量阻挡。
+两种约束的析取式与小模型的 2,953 个可行排布逐项枚举结果一致。
+
+在上节的定价预算里恢复前置行的非负松弛项。对于
+`mined[b,t] <= mined[p,t]`，松弛为
+`mined[p,t] - mined[b,t]`，其整数权重为该行非负价格乘
+`10^4` 后向下取整。权重超过预算时，松弛必须为零。其余松弛
+与各区块整数残差一起受上节的预算 `6906090128` 限制。
+条件化区块的候选开采时刻 `s` 后，用传递前置关系将所有祖先限制
+在 `s` 及以前、所有后继限制在 `s` 及以后。逐块累加剩余时刻中
+最小的残差，再加上由这些时刻域强制为 1 的前置松弛代价。所得下界
+超过预算时删去候选。重复到时刻域稳定。
+
+796 条带正整数权重的前置行中有 15 条被固定为等式，均在周期 9。
+在上一版排除的 10 个时刻之外，进一步排除 99 个时刻。109 个
+被排除的时刻都是时刻 10，即目标不劣于当前排布的解必须开采这 109
+个区块。仅区块 0、35、42、47、78、101 仍可能不采。它们的 64 种
+期末组合中有 40 种满足期末前置关系。对每组固定期末取值并重算
+区块残差和强制松弛的下界，有 28 种通过预算检查。
+行生成时以原始十进制系数重算。用 70 个小模型枚举验证了
+844 个满足预算的赋值都保留。MPS 版沿用原始列和逐区块舍入目标；
+前置等式用已有方向与一条反向不等式表达，禁用时刻用累计变量之差
+表达。已回验排布满足全部 125 条新增 MPS 行。
+
+CP-SAT 的 `PropagateExactLpReason` 已能用整数行组合传播 LP
+的界，`LbTreeSearch::ExploitReducedCosts` 也会检查分支文字下的
+条件界。这里利用的额外信息是开采时刻、累计变量和传递前置关系
+之间的对应，使一个候选时刻能同时限制多个区块的域。该计算在
+建模脚本里用已回验目标作截止。
+
+普通时刻编码与加入单区块移动条件的版本均用相同的热启动、整数目标
+区间和四个子求解器。6 个 worker 分别在 420.253 和 420.241 秒后
+返回 `FEASIBLE`，两者的目标和下界等于实验起始值
+`-368006032383` 和 `-369667940202`（单位为原目标的 `10^-4`）。
+两个排布回验后的原目标均为 −36800603.2331617371863。移动条件
+在预处理后将变量数从 2,087 增至 3,705，在此预算内未推进全局界。
+
+精确模型保留 13 位小数和严格改进截止。由于上一轮已排除至多改动 8 个
+区块的改进，精确模型将改动区块数从 9 起算。其整数高位可以用逐区块
+舍入模型的 CP-SAT 下界限制，因为先舍入再求和不超过精确高位。
+允许更改 9 至 12 个区块的试验在 360.296 秒返回 `UNKNOWN`，
+整数高位下界 −368720269254，折回原单位为 −36872026.9254。
+上一轮同一区域的下界为 −36921887.7002，本轮提高 49860.7748。
+因此在完整的严格改进模型中，若整数高位小于 `-368720269254`，
+则必须改动至少 13 个区块。完整的单区块移动模型在 420.217 秒
+返回 `UNKNOWN`，整数高位下界仍为 `-369667940202`。
+加上前置松弛预算后，完整精确模型经预处理从 3,663 个变量减至
+2,904 个，155.367 秒返回 `UNKNOWN`，仍保留同一下界。
+
+期末省略分支复用上述条件界，并要求 6 个可不采区块中至少省略一个。
+该分支保留了所有满足单区块移动条件的省略候选。完整模型若存在
+严格改进，其全局最优排布一定满足单区块移动条件。该分支检查
+这样的最优排布能否省略区块。135.385 秒返回 `UNKNOWN`，
+整数高位下界为 `-369667940202`。
+
+定价 MPS 将 CP-SAT 预处理后的变量从 1,025 个减至 877 个。
+约束和目标的缩放误差均为零。300.250 秒返回 `FEASIBLE`，
+原始回验目标为 −36800603.2331617371863，整数下界折回原单位
+为 −36970893.9890。同样用 6 个 worker、同一热启动和组合的上一轮
+逐块舍入 MPS，在第 300 秒的下界约为 −36977418.1；本轮在这个
+时点提高约 6524。上一轮 360 秒的整数下界 −36966794.0202
+仍较强，历史的全局 MPS 下界 −36935574.63203278 也仍未刷新。
+全局最优性仍待证明。七次试验各用 6 个 worker，并行最多 12 个
+worker，从首次启动到最后一次结束共 1142.3 秒。
+
+重放使用上一节的 `previous`、`source` 和 `docs`，并将 `window`
+指向 `build/hard-instance-analysis/reblock-cost-window`。该目录提供
+`lifted-control/solution.csv`、`115_closure_lp.json`、
+`rounded-lifted/result.json` 和 `rounded_hint.sol`。下列求解的原始
+日志在 `build/hard-instance-analysis/reblock-events`。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+previous=build/hard-instance-analysis/reblock-closures
+window=build/hard-instance-analysis/reblock-cost-window
+trial=build/hard-instance-analysis/reblock-events-replay
+source=datasets/selected-cp-sat-hard/mps/reblock115.mps
+incumbent="$window/lifted-control/solution.csv"
+prices="$window/115_closure_lp.json"
+maxlp='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart"'
+exact='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"no_lp" subsolvers:"quick_restart" subsolvers:"objective_lb_search_max_lp"'
+cumulative='use_overload_checker_in_cumulative:true use_timetable_edge_finding_in_cumulative:true'
+mkdir -p "$trial"
+for variant in events single-move exact-global exact-radius12 exact-priced-precedence exact-omission; do
+  portfolio=$maxlp
+  case "$variant" in
+    events) seconds=425; set -- --rounded-events --hint ;;
+    single-move) seconds=425; set -- --rounded-events --hint --single-move ;;
+    exact-global)
+      seconds=425; portfolio=$exact
+      set -- --strict --single-move --changes 9 115 --prices "$prices" ;;
+    exact-radius12)
+      seconds=365; portfolio=$exact
+      set -- --strict --single-move --changes 9 12 --prices "$prices" ;;
+    exact-priced-precedence)
+      seconds=160; portfolio=$exact
+      set -- --strict --single-move --changes 9 115 --prices "$prices" --priced-precedences ;;
+    exact-omission)
+      seconds=140; portfolio=$exact
+      set -- --strict --single-move --changes 9 115 --prices "$prices" --priced-precedences ;;
+  esac
+  base="$trial/$variant"
+  python3 "$docs/reblock_cost_window.py" "$source" "$previous/reblock115_lifted.mps" \
+    "$previous/115_lp.csv" "$incumbent" "$base.mzn" --events "$@"
+  if [ "$variant" = exact-omission ]; then
+    python3 - "$base.mzn" "$trial/exact-radius12-run/result.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+model = Path(sys.argv[1])
+proof = json.loads(Path(sys.argv[2]).read_text())
+assert Path(proof['instance']).resolve() == model.with_name('exact-radius12_typed.fzn').resolve()
+assert proof['returncode'] == 0 and proof['status'] in ('UNKNOWN', 'FEASIBLE', 'OPTIMAL')
+bound = int(proof['bound'])
+optional = [0, 35, 42, 47, 78, 101]
+terms = ', '.join(f'bool2int(not mined[{b},9])' for b in optional)
+solve = 'solve minimize objective;'
+constraints = f'constraint sum([{terms}]) >= 1;\nconstraint objective < {bound} -> changes >= 13;'
+model.write_text(model.read_text().replace(solve, f'{constraints}\n{solve}'))
+PY
+  fi
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    --output-fzn-to-file "$base.fzn" "$base.mzn"
+  PYTHONPATH="$docs" python3 - "$base" "$window" <<'PY'
+from decimal import Decimal
+import json
+from pathlib import Path
+import sys
+
+from doon_objective_ranges import OBJECTIVE_DOMAIN, with_domain
+
+base, window = sys.argv[1], Path(sys.argv[2])
+fzn = Path(f'{base}.fzn').read_text()
+domain = OBJECTIVE_DOMAIN.search(fzn)
+prior = json.loads((window / 'rounded-lifted/result.json').read_text())
+assert Path(prior['instance']).resolve() == (window / 'reblock115_rounded.mps').resolve()
+assert prior['status'] == 'FEASIBLE' and prior['returncode'] == 0
+bound = Decimal(prior['bound'])
+assert bound == bound.to_integral_value()
+lower, upper = int(bound), -368006032332
+assert domain and int(domain[1]) <= lower <= upper <= int(domain[2])
+Path(f'{base}_typed.fzn').write_text(with_domain(fzn, domain, lower, upper))
+PY
+  python3 "$docs/run_experiment.py" "$base"_typed.fzn "$base-run" --workers 6 \
+    --seconds "$seconds" --parameters="$portfolio $cumulative"
+done
+python3 "$docs/reblock_cost_window.py" "$source" "$previous/reblock115_lifted.mps" \
+  "$previous/115_lp.csv" "$incumbent" "$trial/priced.mps" --rounded-mps \
+  --prices "$prices" --priced-precedences
+python3 "$docs/run_experiment.py" "$trial/priced.mps" "$trial/priced-mps-run" \
+  --workers 6 --seconds 305 --mps-hint "$window/rounded_hint.sol" --save-solution \
+  --parameters="$maxlp"
+python3 "$docs/reblock_schedule.py" "$source" "$trial/priced-mps-run/solution.csv" --verify-csv
+```
+
 ## neos-2746589-doon
 
 - 原模型含 50,704 个布尔选择、224 个整数时刻及 8 个连续汇总列。
