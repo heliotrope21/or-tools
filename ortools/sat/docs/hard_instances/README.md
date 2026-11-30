@@ -1767,6 +1767,91 @@ python3 "$docs/run_experiment.py" "$trial/narrow/native-stationary.pbtxt" "$tria
   --workers 4 --seconds 105 --parameters="$portfolio"
 ```
 
+### reblock115 的选期编码与原生调度
+
+在全部开采的排布中，比较累计布尔量和直接选择开采期两种表达。逐字节重建上一轮
+原生模型，核对 `response.txt` 后继承整数下界 −369114104261。
+使用原单位约 −36860000 的目标截止继续检查首期 `01` 分支，
+即区块 29 不在首期、103 在首期。
+
+用 `D[b,s]` 表示区块 `b` 恰在 `s` 开采，每块恰选一个可行时刻，
+并用 `X[b,t] = sum(s <= t)(D[b,s])` 代回任意 MPS 行。
+因此同一区块在一行中的所有系数，按选中时刻取对应后缀和。
+从每块的系数中减去最小值，并将常数移到行界，得到非负系数。
+当系数与上界均为 1 时，直接写成原生 `at_most_one`。
+目标也使用相同代换，常数放在原生 `objective.offset`，
+目标域同步减去该常数。两种模型各用 61 个时刻向量独立核验
+约束真值与整数目标。
+
+| 目标截止约 −36860000 的模型 | 4 个 worker 的墙钟秒 | CP-SAT 状态 | 原单位下界 |
+| --- | ---: | --- | ---: |
+| 累计布尔量，`01` | 440.673 | `UNKNOWN` | −36911295.3218 |
+| 直接选期，`01` | 421.854 | `UNKNOWN` | −36911410.4261 |
+| 直接选期，全部首期状态 | 422.091 | `UNKNOWN` | −36911410.4261 |
+
+直接选期的完整模型有 1044 个选期文字、3164 条 `at_most_one`。
+加 `01` 后有 1034 个选期文字、3081 条 `at_most_one`。
+累计布尔量只使这个分支的下界推进了 115.1043。
+全局求解使用覆盖全部首期状态的模型。
+
+后续对照放宽目标上界并载入同一个已回验的排布。为选期模型恢复
+`start[b] = sum(s)(s * D[b,s])`，用单位时长区间添加两条原生
+`cumulative` 与开始时刻的前置关系。原有整数行保留。
+将所有变量固定为该提示，CP-SAT 用 1 个 worker、4.759 秒返回
+`OPTIMAL`，逐区块舍入的目标为 −368006032383，与累计模型一致。
+原始 MPS 回验目标为 −36800603.2331617371863。
+
+两组热启动试验各用 6 个 worker。累计模型和带原生调度约束的选期
+模型分别在 213.271 和 213.255 秒返回 `FEASIBLE`，都通过原 MPS
+回验，也都只保留了继承的全局下界 −36911410.4261。六次求解累计
+1715.903 秒，并行最多 12 个 worker。
+
+日志和结果在 `build/hard-instance-analysis/reblock-dates`。
+运行以下命令可重建所测原生模型和固定解回验。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+root=build/hard-instance-analysis
+trial="$root/reblock-dates-replay"
+source=datasets/selected-cp-sat-hard/mps/reblock115.mps
+incumbent="$root/reblock-terminal/all-mined-tight-run/solution.csv"
+portfolio='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp"'
+python3 "$docs/reblock_dates.py" "$root/reblock-terminal/all-mined-tight.mps" \
+  "$root/reblock-prefix/generated/target.mps" "$root/reblock-prefix/native-run/result.json" \
+  "$trial/models" --upper -368600000000
+python3 "$docs/run_experiment.py" "$trial/models/native-01.pbtxt" "$trial/native-01-run" \
+  --workers 4 --seconds 445 --parameters="$portfolio"
+for name in dates dates-01; do
+  python3 "$docs/run_experiment.py" "$trial/models/$name.pbtxt" "$trial/$name-run" \
+    --workers 4 --seconds 425 --parameters="$portfolio"
+done
+python3 "$docs/reblock_schedule.py" "$source" "$incumbent" --verify-csv
+python3 "$docs/reblock_dates.py" "$root/reblock-terminal/all-mined-tight.mps" \
+  "$root/reblock-prefix/generated/target.mps" "$root/reblock-prefix/native-run/result.json" \
+  "$trial/wide" --upper -368006032332 --scheduling --hint "$incumbent"
+python3 "$docs/run_experiment.py" "$trial/wide/dates-cumulative.pbtxt" "$trial/fixed-run" \
+  --workers 1 --seconds 15 --parameters='fix_variables_to_their_hinted_value:true'
+wide='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" use_timetable_edge_finding_in_cumulative:true use_overload_checker_in_cumulative:true'
+for name in native dates-cumulative; do
+  python3 "$docs/run_experiment.py" "$trial/wide/$name.pbtxt" "$trial/$name-wide-run" \
+    --workers 6 --seconds 245 --parameters="$wide"
+done
+PYTHONPATH="$docs" python3 - "$source" "$trial" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+from reblock_dates import verify_native_solution
+
+source, trial = map(Path, sys.argv[1:])
+for name in ('native', 'dates-cumulative'):
+    run = trial / f'{name}-wide-run'
+    result = json.loads((run / 'result.json').read_text())
+    if result['status'] in ('FEASIBLE', 'OPTIMAL'):
+        verify_native_solution(source, Path(result['instance']), run / result['response'])
+PY
+```
+
 ## neos-2746589-doon
 
 - 原模型含 50,704 个布尔选择、224 个整数时刻及 8 个连续汇总列。
