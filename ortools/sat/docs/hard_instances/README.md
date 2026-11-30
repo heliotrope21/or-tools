@@ -779,6 +779,62 @@ python3 "$docs/run_experiment.py" "$trial/original_free_20.fzn" "$trial/original
   --workers 3 --seconds 95 --parameters='extra_subsolvers:"max_lp"'
 ```
 
+## L15-T48G30L15
+
+- 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按
+  机组计价，启停有离散费用，缺电按负荷计罚。原 FlatZinc 的历史长跑
+  可行值为 26923110。6 个 worker 的 LP 对照在 360.266 秒返回
+  `FEASIBLE`，可行值 **23093675**，下界 **21183515**。从输出数组
+  回验了每台机组的初始状态、出力、爬坡、启停次数及各时段供需平衡。
+  [原模型与数据](https://github.com/MiniZinc/mzn-challenge/tree/7639931e89b6b8bba48ef129d52fba866bc36702/2023/unit-commitment)
+- 识别出 12 台可逐时独立分配的零成本机组。它们启停无成本、停机间隔
+  为零、启动限额覆盖全部时段，爬坡限额覆盖全部出力变化。首时段保留
+  初始状态，其余时段每台的整数出力域是连续的，因此只保留每时段的总
+  出力，按容量可还原到各机组。其余 18 台单独建模。
+- 用三种布尔量分别代表持续开机、启动和停机。每类转移都给出前后出力
+  的上下界及差值的上下界。将对应的不等式按转移布尔量写成线性式，使
+  爬坡约束在分数启停状态下也能参与推界。停机时间改为滑窗约束，每个
+  时段的开机量与能阻止该时段开机的停机量之和至多为一。各参数一致且
+  最多启动一次的机组按启动时段排序，保留一份对称排布。
+- 同时段各负载的缺电量只通过总量影响供需约束。保留各负载原缺电上限，
+  按单位罚价从低到高分配总缺电量，最小罚金为凸分段线性函数。每个
+  不同罚价贡献一条支撑不等式，替代逐负载的 720 个缺电变量。回验时
+  按罚价展开缺电量，再按原模型计算总成本。
+- 穷举核对了 1,174 个可测试转移状态、512 条开关机序列在五种停机窗口
+  下的等价性，以及 125 组缺电罚价函数。`unit_commitment_verify.py`
+  可从原模型的 CP-SAT 解生成压缩模型提示与成本截止，也可将改写模型
+  的输出还原为原始出力和缺电量并逐项复验。
+- 同样用 6 个 worker，改写在 360.728 秒返回 `FEASIBLE`，可行值
+  **23003760**、下界 22209679。使用原模型的 23093675 排布热启动后，
+  6 个 worker 在 240.438 秒返回 `FEASIBLE`，可行值仍为 23003760，
+  下界提高到 **22421823**。还原出的排布通过逐项计算及原 FlatZinc
+  的 CP-SAT 固定解回验，后者用 1 个 worker、0.350 秒闭合固定模型
+  的界。这三次日志分别在 `hulls`、`hulls-warm` 和 `fixed-original`。
+
+```sh
+trial=build/hard-instance-analysis/unit-commitment
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2023/unit-commitment/L15-T48G30L15.dzn"
+original=datasets/selected-cp-sat-hard/fzn/L15-T48G30L15.fzn
+sat_params='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart"'
+mkdir -p "$trial"
+python3 "$docs/run_experiment.py" "$original" "$trial/original-replay" \
+  --workers 6 --seconds 365 --parameters="$sat_params"
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/unit_hulls.fzn" "$docs/unit_commitment_hulls.mzn" "$data"
+python3 "$docs/run_experiment.py" "$trial/unit_hulls.fzn" "$trial/hulls-replay" \
+  --workers 6 --seconds 365 --parameters="$sat_params"
+python3 "$docs/unit_commitment_verify.py" verify "$data" "$trial/unit_hulls.fzn" "$trial/hulls-replay/result.json"
+python3 "$docs/unit_commitment_verify.py" warm "$data" "$trial/unit_hulls.fzn" \
+  "$trial/original-replay/result.json" "$original" "$trial/unit_hulls_warm.fzn"
+python3 "$docs/run_experiment.py" "$trial/unit_hulls_warm.fzn" "$trial/hulls-warm-replay" \
+  --workers 6 --seconds 245 --parameters="$sat_params repair_hint:true hint_conflict_limit:20000"
+python3 "$docs/unit_commitment_verify.py" verify "$data" "$trial/unit_hulls_warm.fzn" \
+  "$trial/hulls-warm-replay/result.json" --original "$original" --fixed "$trial/unit_hulls_original_fixed.fzn"
+python3 "$docs/run_experiment.py" "$trial/unit_hulls_original_fixed.fzn" "$trial/fixed-original-replay" \
+  --workers 1 --seconds 90
+```
+
 ## sp97ar 与 sp98ic
 
 - 两个模型都是带组约束的多重覆盖。`sp97ar` 有 14,101 个布尔列、
