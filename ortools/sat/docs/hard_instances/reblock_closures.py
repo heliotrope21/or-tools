@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 
-def read(path):
+def read(path, *, allow_zero_fixing=False):
     kinds = {}
     columns = defaultdict(dict)
     rhs = {}
@@ -52,8 +52,10 @@ def read(path):
                 rhs[row] = val
         elif section == 'BOUNDS':
             kind, _, column, value = words
-            if kind != 'UP' or value != '1' or column in bounded:
-                raise ValueError(f'expected one unit upper bound for {column}')
+            unit_upper_bound = (kind, value) == ('UP', '1')
+            zero_fixing = allow_zero_fixing and (kind, value) == ('FX', '0')
+            if not (unit_upper_bound or zero_fixing) or column in bounded:
+                raise ValueError(f'expected one Boolean bound for {column}')
             bounded.add(column)
     if not columns or bounded != columns.keys():
         raise ValueError('expected a unit upper bound on every column')

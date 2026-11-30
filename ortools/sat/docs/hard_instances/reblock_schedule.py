@@ -22,7 +22,7 @@ def additional_rows(strengthened):
         words = line.split()
         if not line[0].isspace():
             section = words[0]
-        elif section == 'COLUMNS' and words[1].startswith(('PREFIX_', 'COVER_')):
+        elif section == 'COLUMNS' and words[1].startswith(('PREFIX_', 'COVER_', 'COVER3_', 'LCOVER_')):
             name, row, value = words
             rows[row].append((name, int(value)))
         elif section == 'RHS' and words[1] in rows:
@@ -35,11 +35,12 @@ def additional_rows(strengthened):
     return rows, rhs, zeros
 
 
-def generate(source, output, strengthened):
+def generate(source, output, strengthened, *, reuse_strengthened=False, objective_lines=None):
     kinds, columns, rhs = read(source)
     if 'obj' in rhs:
         raise ValueError('expected zero objective offset')
-    strengthen(source, strengthened, True)
+    if not reuse_strengthened:
+        strengthen(source, strengthened, True)
     extra_rows, extra_rhs, zero = additional_rows(strengthened)
     # strengthen() validates capacity, monotonicity, and precedence rows.
     indices = {name: tuple(map(int, name.split('_')[1:])) for name in columns}
@@ -88,10 +89,15 @@ def generate(source, output, strengthened):
         for var in zero:
             b, t = indices[var]
             emit(f'constraint not mined[{b},{t}];')
-        emit(f'var int: objective = {expression(costs)};')
-        emit('solve minimize objective;')
+        if objective_lines is None:
+            emit(f'var int: objective = {expression(costs)};')
+            emit('solve minimize objective;')
+        else:
+            for line in objective_lines:
+                emit(line)
         emit('output [show(start)];')
-    print(f'Objective weights rounded downward at scale {SCALE}')
+    if objective_lines is None:
+        print(f'Objective weights rounded downward at scale {SCALE}')
 
 
 def verify(source, solution, is_csv):
@@ -125,6 +131,7 @@ def verify(source, solution, is_csv):
         if kind == 'L' and totals[row] > Decimal(rhs.get(row, 0)):
             raise ValueError(f'violated row {row}')
     print(f'Original MPS objective {totals["obj"]}')
+    return totals['obj']
 
 
 def main():

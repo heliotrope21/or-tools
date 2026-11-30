@@ -1077,7 +1077,7 @@ python3 "$docs/grouped_cover.py" "$trial/sp98ic_residual.mps" \
   的下界约为 −37066815.7，双元覆盖的对照约为 −37078294.4。
   用 595.240 秒得到 `FEASIBLE`，回验原目标为 −36800603.2331617371863，
   CP-SAT 下界为 −37022407.40328456。对照在相近时间的下界约为
-  −37029680.9，先前 1796.197 秒的 CP-SAT 下界仍是本例最好下界。
+  −37029680.9，当时先前 1796.197 秒的 CP-SAT 下界仍较强。
   日志目录为 `reblock-closures/115-cp-sat-lifted`。
 - 双元覆盖模型通过 OR-Tools 的 SCIP 入口进行对照，4 个 worker 返回
   `FEASIBLE`，目标 −36446087.82573549、下界 −37065316.93052816。
@@ -1153,6 +1153,219 @@ build/bin/solve --solver=highs --time_limit=600s \
   --output_csv="$trial/115-highs.csv"
 python3 "$docs/reblock_schedule.py" datasets/selected-cp-sat-hard/mps/reblock115.mps \
   "$trial/115-highs.csv" --verify-csv
+```
+
+### reblock115 的精确目标截止
+
+用已回验的 CP-SAT 排布热启动 74 条提升覆盖不等式的 MPS 模型。
+6 个 worker、600.233 秒后返回 `FEASIBLE`。逐行回验原 MPS，目标为
+−36800603.2331617371863。CP-SAT 的 MPS 下界提高到 −36935574.63203278，
+比此前提高 53287.91735126，剩余差距为 134971.40（约 0.367%）。
+该下界来自 MPS 的浮点目标回报。这次用 `max_lp`、
+`lb_tree_search`、`objective_lb_search_max_lp` 和 `quick_restart`
+组成组合。此前最好下界来自 4 个 worker 的双元覆盖长跑。
+
+原始目标系数保留到 13 位小数。令 `c[b,s]` 为区块 `b` 在周期 `s`
+开采时激活的全部原始目标项之和，未开采的成本为零。
+将 `10^13 * c[b,s]` 唯一拆成 `10^9 * q[b,s] + r[b,s]`，
+其中余数在 `[0, 10^9-1]` 内。相邻开采时刻的系数差乘对应的
+`X[b,t]`，求和后保留选中时刻的成本。对所有区块的余数求和并进位，
+于是原目标的整数高位等于 `sum(q) + carry`，低位为余数总和减去
+`10^9 * carry`。严格改进等价于目标不大于已回验目标减 `10^-13`。
+该截止写成高位不超过 `-368006032332`，并在高位取等时令低位
+不超过 `382628136`。用 1 个 worker 固定全部开采时刻进行回验，
+允许等于当前目标的模型在 0.247 秒返回 `OPTIMAL`，严格改进模型
+在 0.185 秒返回 `INFEASIBLE`。
+
+GLOP 只为提升覆盖模型的行提供候选价格。对 `A x <= b` 每行将
+价格 `λ` 截在非正区间后，以十进制重算 `c-Aᵀλ` 和 `λᵀb`。
+每个区块按准许的开采时刻求调整成本的最小值。将 `λᵀb` 加上这些
+最小值得到 −37491212.2460482515463380。任意可行排布的原成本
+等于该常量、各区块超出自身最小值的成本与非负的 `λᵀ(Ax-b)`
+之和。保留前两项给出对所有可能改进解都有效的预算。逐块残差乘
+`10^4` 向下取整，残差和不超过 `6906090128`，额外排除 10 个开采
+时刻。生成器会从原模型重建提升覆盖 MPS 并逐字节核对，再回验传入
+的可行解。将较早的原生模型整数下界 `-370586744533` 用作精确高位
+的下界。逐个原始 MPS 列向下取整的总和不超过逐区块向下取整的总和，
+后者又不超过原目标的整数高位。
+
+另一条路径保留 MPS 几何结构和全部提升覆盖行。将每个区块开采时刻
+的成本乘 `10^4` 后向下取整，用相邻时刻差重新生成整数目标及截止行
+`ROUNDED_COST_LIMIT <= -368006032332`。对每个排布，这个目标
+除以 `10^4` 是原目标的下界，误差小于 `115 / 10^4`。每个可行解
+仍按原始系数回验。MPS 版本保留线性目标，精确原生版本保留进位和
+低位截止，二者均由 CP-SAT 求解。逐块舍入的 MPS 用 6 个 worker、
+360.275 秒返回 `FEASIBLE`，回验得到相同原目标。舍入模型的
+CP-SAT 下界折回原单位是 −36966794.0202。日志中的目标与约束系数
+转换误差均为零，缩放因子为 1。
+
+完整的精确截止模型用 6 个 worker、480.278 秒返回 `UNKNOWN`，
+高位下界仍为 `-370586744533`。再限制与当前排布不同的开采时刻数，
+用同一个精确截止检查指定范围内是否存在改进。最多更改 4、6、8 个区块
+时，6 个 worker 分别在 1.433、9.336、33.368 秒证明 `INFEASIBLE`。
+任何更优排布至少要改变 9 个区块的开采时刻。最多更改 12 和 16 个区块
+的检查分别在 85.214、80.157 秒返回 `UNKNOWN`，高位下界分别为
+`-369218877002` 和 `-369755790572`，仅适用于各自范围。本例的
+全局最优性仍待证明。各次限域检查均用 `max_lp`、`no_lp`、
+`quick_restart` 和 `objective_lb_search_max_lp`。本轮 CP-SAT
+求解累计墙钟为 1790.5 秒，并行最多使用 12 个 worker。
+
+日志和结果位于 `reblock-cost-window`。`lifted-control` 为热启动
+对照，`exact-window` 为完整精确截止，`exact-radius*` 为限制改动
+区块数的检查，`rounded-lifted` 为逐块舍入 MPS。
+早期把高位限制放在析取条件中的精确版本在 139.745 秒主动结束，
+返回 `UNKNOWN`，日志在 `exact-priced`。
+
+使用前一节生成的 `reblock115_lifted.mps`、`115_lp.csv` 和
+`115-native/result.json`。下面的开采时刻取自
+`115-cp-sat-lifted/solution.csv`，可独立恢复同一份热启动排布。
+重放历史下界时可读取前一节 `115-native-replay` 的结果。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+previous=build/hard-instance-analysis/reblock-closures
+trial=build/hard-instance-analysis/reblock-cost-window-replay
+source=datasets/selected-cp-sat-hard/mps/reblock115.mps
+incumbent="$trial/incumbent.csv"
+lifted="$previous/reblock115_lifted.mps"
+portfolio='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart"'
+cumulative='use_overload_checker_in_cumulative:true use_timetable_edge_finding_in_cumulative:true'
+mkdir -p "$trial"
+PYTHONPATH="$docs" python3 - "$source" "$incumbent" <<'PY'
+import csv
+from pathlib import Path
+import sys
+
+from reblock_closures import read
+
+starts = [
+    5, 6, 7, 6, 5, 0, 6, 7, 7, 4, 6, 3, 4, 0, 2, 7, 8, 7, 6, 8,
+    7, 6, 4, 7, 6, 4, 0, 7, 4, 0, 0, 2, 2, 0, 1, 9, 9, 6, 9, 9,
+    6, 4, 9, 9, 6, 4, 2, 9, 9, 6, 4, 2, 2, 7, 4, 2, 2, 0, 3, 2,
+    1, 0, 1, 0, 1, 8, 8, 8, 5, 8, 8, 5, 3, 8, 8, 5, 3, 1, 8, 8,
+    5, 3, 1, 1, 3, 1, 1, 0, 1, 1, 0, 6, 7, 3, 7, 5, 3, 7, 5, 3,
+    0, 5, 3, 0, 0, 3, 0, 2, 5, 2, 5, 3, 3, 0, 2,
+]
+_, columns, _ = read(Path(sys.argv[1]))
+with open(sys.argv[2], 'w', newline='') as file:
+    writer = csv.writer(file)
+    for var in columns:
+        _, block, period = var.split('_')
+        writer.writerow((var, int(starts[int(block)] <= int(period))))
+PY
+python3 "$docs/reblock_schedule.py" "$source" "$incumbent" --verify-csv
+awk -F, 'BEGIN {print "=obj= -36800603.2331617371863"} {sub(/\r$/, ""); print $1,$2}' \
+  "$incumbent" > "$trial/incumbent.sol"
+python3 "$docs/run_experiment.py" "$lifted" "$trial/lifted-control" \
+  --seconds 605 --workers 6 --save-solution --mps-hint "$trial/incumbent.sol" \
+  --parameters="$portfolio"
+build/bin/solve --solver=glop --num_threads=1 --time_limit=45s --input="$lifted" \
+  --dump_response="$trial/115_closure_lp" --dump_format=json
+python3 "$docs/reblock_cost_window.py" "$source" "$lifted" "$previous/115_lp.csv" \
+  "$incumbent" "$trial/reblock115_exact_window.mzn" \
+  --prices "$trial/115_closure_lp.json" --strict
+python3 "$docs/reblock_cost_window.py" "$source" "$lifted" "$previous/115_lp.csv" \
+  "$incumbent" "$trial/reblock115_rounded.mps" --rounded-mps
+lower=$(python3 - "$trial" "$previous" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+trial, previous = map(Path, sys.argv[1:])
+result = json.loads((previous / '115-native/result.json').read_text())
+assert Path(result['instance']).resolve() == (previous / 'reblock115_native.fzn').resolve()
+assert result['status'] == 'FEASIBLE' and result['returncode'] == 0
+lower = int(result['bound'])
+model = trial / 'reblock115_exact_window.mzn'
+solve = 'solve minimize objective;'
+model.write_text(model.read_text().replace(solve, f'constraint objective >= {lower};\n{solve}'))
+print(lower)
+PY
+)
+minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+  --output-fzn-to-file "$trial/reblock115_exact_window.fzn" "$trial/reblock115_exact_window.mzn"
+PYTHONPATH="$docs" python3 - "$trial" "$lower" "$incumbent" <<'PY'
+import csv
+from decimal import Decimal
+from pathlib import Path
+import sys
+
+from doon_objective_ranges import OBJECTIVE_DOMAIN, with_domain
+from reblock_closures import read
+
+trial, incumbent = Path(sys.argv[1]), Path(sys.argv[3])
+lower = int(sys.argv[2])
+upper = -368006032332
+flat = (trial / 'reblock115_exact_window.fzn').read_text()
+domain = OBJECTIVE_DOMAIN.search(flat)
+assert domain and int(domain[1]) <= lower <= upper <= int(domain[2])
+(trial / 'reblock115_exact_typed.fzn').write_text(with_domain(flat, domain, lower, upper))
+_, columns, _ = read(trial / 'reblock115_rounded.mps', allow_zero_fixing=True)
+with incumbent.open() as file:
+    assigned = list(csv.reader(file))
+objective = sum(int(columns[var]['obj']) for var, value in assigned if Decimal(value))
+with (trial / 'rounded_hint.sol').open('w') as hint:
+    print(f'=obj= {objective}', file=hint)
+    for var, value in assigned:
+        print(var, value, file=hint)
+PY
+python3 "$docs/run_experiment.py" "$trial/reblock115_exact_typed.fzn" "$trial/exact-window" \
+  --seconds 485 --workers 6 --parameters="$portfolio $cumulative"
+python3 "$docs/run_experiment.py" "$trial/reblock115_rounded.mps" "$trial/rounded-lifted" \
+  --seconds 365 --workers 6 --save-solution --mps-hint "$trial/rounded_hint.sol" \
+  --parameters="$portfolio"
+python3 "$docs/reblock_schedule.py" "$source" "$trial/rounded-lifted/solution.csv" --verify-csv
+```
+
+下面的命令继续使用上面的变量，检查开采时刻变动受限时是否存在改进。
+
+```sh
+portfolio='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"no_lp" subsolvers:"quick_restart" subsolvers:"objective_lb_search_max_lp"'
+for radius in 4 6 8 12 16; do
+  base="$trial/reblock115_radius$radius"
+  python3 - "$trial/reblock115_exact_window.mzn" "$base.mzn" "$incumbent" "$radius" <<'PY'
+import csv
+from decimal import Decimal
+from pathlib import Path
+import sys
+
+model, output, incumbent = map(Path, sys.argv[1:4])
+radius = int(sys.argv[4])
+starts = [10] * 115
+with incumbent.open() as file:
+    for var, value in csv.reader(file):
+        if Decimal(value):
+            _, block, period = var.split('_')
+            b = int(block)
+            starts[b] = min(starts[b], int(period))
+changes = ', '.join(f'bool2int(start[{b}] != {s})' for b, s in enumerate(starts))
+solve = 'solve minimize objective;'
+output.write_text(model.read_text().replace(solve, f'constraint sum([{changes}]) <= {radius};\n{solve}'))
+PY
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    --output-fzn-to-file "$base.fzn" "$base.mzn"
+  PYTHONPATH="$docs" python3 - "$base" "$lower" <<'PY'
+from pathlib import Path
+import sys
+
+from doon_objective_ranges import OBJECTIVE_DOMAIN, with_domain
+
+base = sys.argv[1]
+flat = Path(f'{base}.fzn').read_text()
+domain = OBJECTIVE_DOMAIN.search(flat)
+lower, upper = int(sys.argv[2]), -368006032332
+assert domain and int(domain[1]) <= lower <= upper <= int(domain[2])
+Path(f'{base}_typed.fzn').write_text(with_domain(flat, domain, lower, upper))
+PY
+  case "$radius" in
+    4) seconds=135 ;;
+    12) seconds=90 ;;
+    16) seconds=85 ;;
+    *) seconds=55 ;;
+  esac
+  python3 "$docs/run_experiment.py" "$base"_typed.fzn "$trial/exact-radius$radius" \
+    --seconds "$seconds" --workers 6 --parameters="$portfolio $cumulative"
+done
 ```
 
 ## neos-2746589-doon
