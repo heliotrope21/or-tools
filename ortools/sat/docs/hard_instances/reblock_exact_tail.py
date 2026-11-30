@@ -10,7 +10,7 @@ import re
 import shlex
 
 from reblock_closures import read
-from reblock_cost_window import by_time, floor_scaled, incumbent_dates
+from reblock_cost_window import by_time, column_weights, floor_scaled, incumbent_dates
 from reblock_dates import checked_hint, date_domains, row_tables
 from reblock_discount import verified_integer_bound
 from reblock_prefix import linear_constraint
@@ -87,6 +87,64 @@ def minimum_remainder(target, residual):
                              additional_rows(target)[2], blocks, periods)
     costs = by_time(residual, blocks, periods)
     return sum(min(row[t] for t in allowed) for row, allowed in zip(costs, schedules, strict=True))
+
+
+def write_centered(source, target, model, incumbent, output):
+    """Round date-cost differences so the integer lower estimator touches the witness."""
+    _, columns, rhs = read(target, allow_zero_fixing=True)
+    _, raw, _ = read(source)
+    values, dates = checked_hint(target, incumbent)
+    cutoff = verify(source, incumbent, True)
+    blocks = max(int(v.split('_')[1]) for v in columns) + 1
+    periods = max(int(v.rsplit('_', 1)[1]) for v in columns) + 1
+    if dates.keys() != {str(b) for b in range(blocks)}:
+        raise ValueError('the reference must mine every block')
+    date_domains(columns, row_tables(columns, periods), rhs,
+                 additional_rows(target)[2], blocks, periods)
+    text = model.read_text()
+    names = re.findall(r'^variables \{ name: "([^"]+)" domain:', text, re.M)
+    objective, factors = parse_factor_objective(text, names, columns)
+    residual, _, _ = exact_remainders(source, columns, cutoff)
+    digits = by_time(residual, blocks, periods)
+    # The last entry is the unused "never mined" sentinel. Full extraction
+    # was proved upstream; keep the sentinel at zero for column_weights().
+    penalties = [[int(value < row[dates[str(b)]]) for value in row[:-1]] + [0]
+                 for b, row in enumerate(digits)]
+    changes = column_weights(penalties)
+    adjusted = {v: int(c['obj']) - changes[v] for v, c in columns.items()}
+    exact = by_time({v: Decimal(c['obj']) for v, c in raw.items()}, blocks, periods)
+    for b, row in enumerate(by_time(adjusted, blocks, periods)):
+        s = dates[str(b)]
+        for t in range(periods):
+            if row[t] - row[s] != floor_scaled(exact[b][t] - exact[b][s]):
+                raise ValueError('centered coefficients must round each date difference down')
+    anchor = sum(int(values[v]) * a for v, a in adjusted.items())
+    if anchor != sum(int(values[v]) * int(c['obj']) for v, c in columns.items()):
+        raise ValueError('the correction must vanish on the reference schedule')
+    i = names.index('discount_residual')
+    if factors[i] != 1:
+        raise ValueError('the discount residual must have unit objective weight')
+    domain = re.compile(r'^variables \{ name: "discount_residual" domain: \[(-?\d+), (-?\d+)\] \}$', re.M)
+    definition = re.compile(r'^constraints \{ name: "DISCOUNT_RESIDUAL" linear \{ vars: (\[[^\]]*\]) '
+                            r'coeffs: (\[[^\]]*\]) domain: \[0, 0\] \} \}$', re.M)
+    bound, row = domain.search(text), definition.search(text)
+    terms = dict(zip(json.loads(row[1]), json.loads(row[2]), strict=True))
+    for j, v in enumerate(columns):
+        terms[j] = terms.get(j, 0) - changes[v]
+    new_row = linear_constraint('DISCOUNT_RESIDUAL', {j: a for j, a in terms.items() if a}, 0, 0)
+    text = definition.sub(new_row, text)
+    maximum_penalty = sum(max(row) for row in penalties)
+    bounds = [int(bound[1]) - maximum_penalty, int(bound[2])]
+    text = domain.sub(f'variables {{ name: "discount_residual" domain: {bounds} }}', text)
+    lower = int(objective[3]) - maximum_penalty
+    if not int(objective[3]) <= anchor <= int(objective[4]):
+        raise ValueError('the witness must lie inside the original rounded objective interval')
+    replacement = (f'objective {{ vars: {objective[1]} coeffs: {objective[2]} '
+                   f'domain: [{lower}, {anchor}] }}')
+    text = OBJECTIVE.sub(replacement, text)
+    parse_factor_objective(text, names, {v: {'obj': a} for v, a in adjusted.items()})
+    output.write_text(text)
+    print(f'Centered objective at witness {anchor}, exact cost {cutoff}, maximum penalty {maximum_penalty}')
 
 
 def proven_distance_cut(source, reference, proof_file, index, base, exact_cutoff, cutoff):
@@ -235,16 +293,27 @@ def combined_exact_lower(models, logs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('source', 'target', 'optimum_result', 'incumbent', 'output'):
+    for name in ('source', 'target'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('factor_input', type=Path,
+                        help='Rounded solve result.json, or the factor .pbtxt for --centered')
+    for name in ('incumbent', 'output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--reference', type=Path)
     parser.add_argument('--radius-proof', type=Path)
     parser.add_argument('--split-residual', action='store_true')
+    parser.add_argument('--centered', action='store_true',
+                        help='Write one factor model rounding costs relative to the reference dates')
     args = parser.parse_args()
     if (args.reference is None) != (args.radius_proof is None):
         parser.error('a neighborhood proof needs both the reference assignment and result')
     with localcontext(prec=60):
-        remainder = prepare(args.source, args.target, args.optimum_result, args.incumbent, args.output,
+        if args.centered:
+            if args.reference or args.split_residual:
+                parser.error('the centered objective uses its own reference and a single model')
+            write_centered(args.source, args.target, args.factor_input, args.incumbent, args.output)
+            return
+        remainder = prepare(args.source, args.target, args.factor_input, args.incumbent, args.output,
                             args.reference, args.radius_proof)
         if args.split_residual:
             name = 'strict-distance.pbtxt' if args.reference is not None else 'strict.pbtxt'
