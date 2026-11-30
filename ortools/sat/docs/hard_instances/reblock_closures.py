@@ -125,6 +125,22 @@ def separate_lifted_covers(values, closures, period, first_period):
     return violations
 
 
+def close_requirements(requirements):
+    for middle in range(len(requirements)):
+        for i, required in enumerate(requirements):
+            if required & (1 << middle):
+                requirements[i] |= requirements[middle]
+
+
+def required_loads(mask, demand):
+    required = []
+    while mask:
+        bit = mask & -mask
+        required.append(bit.bit_length() - 1)
+        mask ^= bit
+    return [sum(resource[b] for b in required) for resource in demand]
+
+
 def strengthen(source, output, add_pairs, lp_values=None, lifted_covers=False):
     kinds, columns, rhs = read(source)
     indices = {}
@@ -191,22 +207,12 @@ def strengthen(source, output, add_pairs, lp_values=None, lifted_covers=False):
     if any(kinds.get(f'CAP_{r}_{t}') != 'L' for r in range(2) for t in range(periods)):
         raise ValueError('missing capacity row')
     # A bit set includes the block itself and every required predecessor.
-    for m in range(blocks):
-        for i in range(blocks):
-            if requirements[i] & (1 << m):
-                requirements[i] |= requirements[m]
+    close_requirements(requirements)
     cumulative = [[sum(series[:t + 1]) for t in range(periods)] for series in caps]
-
-    def jobs(mask):
-        while mask:
-            bit = mask & -mask
-            yield bit.bit_length() - 1
-            mask ^= bit
 
     @lru_cache(maxsize=32768)
     def first_period(mask):
-        required = tuple(jobs(mask))
-        minimum_loads = [sum(resource[j] for j in required) for resource in demand]
+        minimum_loads = required_loads(mask, demand)
         for t in range(periods):
             if all(load <= cumulative[r][t] for r, load in enumerate(minimum_loads)):
                 return t

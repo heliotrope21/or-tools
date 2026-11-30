@@ -1539,6 +1539,126 @@ python3 "$docs/run_experiment.py" "$trial/priced.mps" "$trial/priced-mps-run" \
 python3 "$docs/reblock_schedule.py" "$source" "$trial/priced-mps-run/solution.csv" --verify-csv
 ```
 
+### reblock115 的期末分支与后继闭包
+
+任意全局最优排布都必须开采全部 115 个区块。证明使用当前已回验的
+原目标 −36800603.2331617371863 作为截止，并沿用上一节的定价预算。
+先对 6 个可不采区块的期末状态枚举。64 种组合中有 24 种违反期末
+前置关系。对其余组合，分别将区块的候选时刻限制为真实开采期或
+不采，逐块取最小整数成本残差，再计入必然发生的前置松弛。
+在布尔模型中直接表达这个下界，并要求选中预算排除的 12 种组合
+之一。CP-SAT 用 1 个 worker、0.237 秒返回 `INFEASIBLE`。
+保留全部日期变量、对同一个组合析取式求解的对照在 23.420 秒
+返回 `UNKNOWN`。两份模型分别为 `excluded-projected.mzn` 和
+`excluded.mzn`。
+
+将其余 28 种组合按第一个不采的区块划分。第一个按区块编号判断。
+全部开采对应一个独立分支。模型保留原 MPS 的约束、逐区块向下取整
+的整数目标、定价预算，以及原目标截止推出的整数上界 −368006032332。
+整数下界 −369667940202 来自上轮未分支的逐区块舍入模型。生成器
+从原 MPS 重建该模型并与下界来源逐字节核对。独立检查了满足期末
+前置关系的 40 种组合，验证了每种保留组合恰好落在一个分支。
+
+| 分支 | 保留组合数 | CP-SAT 状态 | 墙钟秒 |
+| --- | ---: | --- | ---: |
+| 全部开采 | 1 | `FEASIBLE` | 240.226 |
+| 第一个不采区块是 0 | 10 | `INFEASIBLE` | 7.034 |
+| 第一个不采区块是 35 | 9 | `UNKNOWN` | 180.212 |
+| 第一个不采区块是 42 | 1 | `INFEASIBLE` | 0.456 |
+| 第一个不采区块是 47 | 4 | `INFEASIBLE` | 5.006 |
+| 第一个不采区块是 78 | 2 | `INFEASIBLE` | 65.109 |
+| 第一个不采区块是 101 | 1 | `INFEASIBLE` | 19.758 |
+
+区块 35 无前置约束，在最后一个周期加入它会使原目标降低
+13382.0193860236，并额外消耗两项资源 339 和 283。若省略区块 35
+的排布是全局最优，最后一个周期必然无法加入它，否则就有严格改进。
+据此只需检查两个互斥分支。第一支的资源 0 负载至少为 17662。
+第二支的资源 0 负载至多为 17661，资源 1 负载至少为 16218。
+CP-SAT 分别在 0.634 秒和 74.198 秒返回 `INFEASIBLE`。结合其他
+省略分支，原问题的全局最优排布必须开采全部区块。
+
+全部开采后，若区块 `b` 在周期 `t` 结束时还未开采，它和所有传递
+后继都必须放进 `t` 之后的周期。将两个后继闭包取并集时，共享的
+后继只计一次。容量不足时可推出一个区块的最晚时刻，或推出两个
+区块至少有一个在指定周期内开采。比较两项资源的整数负载和后缀容量，
+得到 76 条最晚时刻与 1923 条双元不等式。再将后续各期的容量行求和，
+得到 18 条累计开采量下界。独立按原 MPS 核算了所有闭包超载，
+已回验排布满足全部 2017 条新增约束。
+
+两种 4-worker 全部开采模型均复现原始可行目标。加后继闭包后，
+预处理变量从 804 个减到 785 个。无后继闭包的模型在第 240 秒
+下界约为 −36935579，后继闭包模型同时间点约为 −36945520。
+后继闭包模型在 380.259 秒返回 `FEASIBLE`，整数下界折回原单位为
+−36939381.0125。本轮这组新增约束未推进最强下界。
+
+将全部开采对照的整数下界 −369355789773 安全带入同一模型，再用
+8 个 worker 运行 730.220 秒，返回 `FEASIBLE`，整数下界为
+−369138578463。日志记录的约束与目标缩放误差均为零。逐区块舍入
+目标除以 `10^4` 不超过原目标，加之全局最优排布必须开采所有区块，
+因此 **−36913857.8463** 是原问题的全局下界，比此前提高
+21716.78573278。按原 MPS 回验的可行值为 −36800603.2331617371863，
+剩余差距 113254.61（约 0.308%）。全局最优目标仍待证明。
+本轮 13 次 CP-SAT 求解累计墙钟为 1726.769 秒，并行最多 12 个 worker。
+
+日志和结果位于 `build/hard-instance-analysis/reblock-terminal`。
+使用前文的 lifted 筛选点、已回验排布及未分支整数下界。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+previous=build/hard-instance-analysis/reblock-closures
+window=build/hard-instance-analysis/reblock-cost-window
+trial=build/hard-instance-analysis/reblock-terminal-replay
+source=datasets/selected-cp-sat-hard/mps/reblock115.mps
+portfolio='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp"'
+python3 "$docs/reblock_terminal.py" "$source" "$previous/115_lp.csv" \
+  "$window/lifted-control/solution.csv" "$window/115_closure_lp.json" \
+  "$window/rounded-lifted/result.json" "$trial/models" --insertion-splits 35 --reverse-covers
+for name in excluded excluded-projected; do
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    --output-fzn-to-file "$trial/$name.fzn" "$trial/models/$name.mzn"
+done
+python3 "$docs/run_experiment.py" "$trial/excluded.fzn" "$trial/excluded-run" \
+  --workers 1 --seconds 30 --parameters='linearization_level:2'
+python3 "$docs/run_experiment.py" "$trial/excluded-projected.fzn" "$trial/excluded-projected-run" \
+  --workers 1 --seconds 20
+for block in 0 35 42 47 78 101; do
+  python3 "$docs/run_experiment.py" "$trial/models/omit-$block.mps" "$trial/omit-$block-run" \
+    --workers 4 --seconds 185 --save-solution --parameters="$portfolio"
+done
+for resource in 0 1; do
+  branch="omit-35-blocked-$resource"
+  python3 "$docs/run_experiment.py" "$trial/models/$branch.mps" "$trial/$branch-run" \
+    --workers 4 --seconds 245 --save-solution --parameters="$portfolio"
+done
+python3 "$docs/run_experiment.py" "$trial/models/all-mined.mps" "$trial/all-mined-run" \
+  --workers 4 --seconds 245 --save-solution --mps-hint "$window/rounded_hint.sol" \
+  --parameters="$portfolio"
+python3 "$docs/run_experiment.py" "$trial/models/all-mined-reverse.mps" \
+  "$trial/all-mined-reverse-run" --workers 4 --seconds 385 --save-solution \
+  --mps-hint "$window/rounded_hint.sol" --parameters="$portfolio"
+PYTHONPATH="$docs" python3 - "$trial" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+from reblock_terminal import verified_bound
+
+trial = Path(sys.argv[1])
+source = trial / 'models/all-mined.mps'
+bound = verified_bound(source, trial / 'all-mined-run/result.json')
+model = source.read_text()
+old = re.search(r'^    rhs TERMINAL_OBJECTIVE_LOWER (\d+)$', model, re.M)
+assert old and bound >= -int(old[1])
+(trial / 'all-mined-tight.mps').write_text(model[:old.start(1)] + str(-bound) + model[old.end(1):])
+PY
+python3 "$docs/run_experiment.py" "$trial/all-mined-tight.mps" "$trial/all-mined-tight-run" \
+  --workers 8 --seconds 735 --save-solution --mps-hint "$window/rounded_hint.sol" \
+  --parameters='num_full_subsolvers:6 subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"max_lp" subsolvers:"quick_restart" subsolvers:"probing_max_lp" subsolvers:"no_lp"'
+for name in all-mined all-mined-reverse all-mined-tight; do
+  python3 "$docs/reblock_schedule.py" "$source" "$trial/$name-run/solution.csv" --verify-csv
+done
+```
+
 ## neos-2746589-doon
 
 - 原模型含 50,704 个布尔选择、224 个整数时刻及 8 个连续汇总列。
