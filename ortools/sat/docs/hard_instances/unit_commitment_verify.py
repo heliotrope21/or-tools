@@ -41,6 +41,11 @@ def matrix(values, rows, hours):
 
 def verify(data, active, power, shed):
     h = data.time_horizon
+    for field, rows in ((active, data.num_of_generators), (power, data.num_of_generators),
+                        (shed, data.num_of_loads)):
+        if len(field) != rows or any(len(row) != h or any(type(x) is not int for x in row)
+                                    for row in field):
+            raise ValueError('expected one integer schedule value per hour and row')
     cost = 0
     for g in range(data.num_of_generators):
         if active[g][0] != data.init_commitment[g] or set(active[g]) - {0, 1}:
@@ -121,10 +126,9 @@ def solution(result_path, names):
     return int(result['objective']), values
 
 
-def warm(data, original, original_result, hulls):
-    reported, (a, p, s) = solution(original_result, original_arrays(original))
+def warm_schedule(data, hulls, schedule, reported):
     n, h = data.num_of_generators, data.time_horizon
-    active, power, shed = matrix(a, n, h), matrix(p, n, h), matrix(s, data.num_of_loads, h)
+    active, power, shed = schedule
     cost = verify(data, active, power, shed)
     if cost != reported:
         raise ValueError('original schedule does not match the reported objective')
@@ -156,6 +160,13 @@ def warm(data, original, original_result, hulls):
     if count != 1:
         raise ValueError('expected one solve statement minimizing the reformulated objective')
     return model
+
+
+def warm(data, original, original_result, hulls):
+    reported, (a, p, s) = solution(original_result, original_arrays(original))
+    n, h = data.num_of_generators, data.time_horizon
+    schedule = matrix(a, n, h), matrix(p, n, h), matrix(s, data.num_of_loads, h)
+    return warm_schedule(data, hulls, schedule, reported)
 
 
 def recover(data, hulls, hulls_result):
@@ -208,28 +219,44 @@ def fix_original(original, schedule):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('warm', 'verify'):
+    for name in ('warm', 'seed', 'verify'):
         mode = sub.add_parser(name)
         mode.add_argument('data', type=Path)
         mode.add_argument('model', type=Path, help='Reformulated FlatZinc model')
-        mode.add_argument('result', type=Path)
-        if name == 'warm':
-            mode.add_argument('original', type=Path)
+        if name == 'seed':
+            mode.add_argument('schedule', type=Path)
             mode.add_argument('output', type=Path)
         else:
-            mode.add_argument('--original', type=Path)
-            mode.add_argument('--fixed', type=Path)
+            mode.add_argument('result', type=Path)
+            if name == 'warm':
+                mode.add_argument('original', type=Path)
+                mode.add_argument('output', type=Path)
+            else:
+                mode.add_argument('--original', type=Path)
+                mode.add_argument('--fixed', type=Path)
+                mode.add_argument('--save-schedule', type=Path)
     args = parser.parse_args()
     data = data_from(args.data)
     hulls = args.model.read_text()
     if args.command == 'warm':
         args.output.write_text(warm(data, args.original.read_text(), args.result, hulls), encoding='ascii')
+    elif args.command == 'seed':
+        saved = json.loads(args.schedule.read_text())
+        schedule = saved['commitment'], saved['generation'], saved['loss_of_load']
+        args.output.write_text(warm_schedule(data, hulls, schedule, saved['objective']), encoding='ascii')
     else:
         if (args.original is None) != (args.fixed is None):
             parser.error('--original and --fixed must be supplied together')
         schedule = recover(data, hulls, args.result)
         if args.fixed is not None:
             args.fixed.write_text(fix_original(args.original.read_text(), schedule), encoding='ascii')
+        if args.save_schedule is not None:
+            # Keep one period-by-period row per line in the saved schedule.
+            fields = [f'  "objective": {verify(data, *schedule)}']
+            for name, matrix_values in zip(('commitment', 'generation', 'loss_of_load'), schedule, strict=True):
+                rows = ',\n'.join('    ' + json.dumps(row) for row in matrix_values)
+                fields.append(f'  "{name}": [\n{rows}\n  ]')
+            args.save_schedule.write_text('{\n' + ',\n'.join(fields) + '\n}\n', encoding='ascii')
 
 
 if __name__ == '__main__':

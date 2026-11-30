@@ -18,7 +18,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 的本地检出目录。FlatZinc 改写使用 MiniZinc 2.9.7 和本仓库的
 `ortools/flatzinc/mznlib` 编译。
 
-本地 26 个算例中，以下 12 个已证明最优。其余 14 个的初筛和长跑
+本地 26 个算例中，以下 13 个已证明最优。其余 13 个的初筛和长跑
 状态保留在结果表中。用户清单中的另 6 个算例缺少本地模型。
 
 | 算例 | 原目标最优值 |
@@ -35,6 +35,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 | `reblock420` | −517792519.4177461 |
 | `supportcase6` | 51906.4773702517833695 |
 | `cgt_12_h27_r0.05_s0.5_3` | −182012 |
+| `L15-T48G30L15` | 23003760 |
 
 ## n20w180.004
 
@@ -810,6 +811,22 @@ python3 "$docs/run_experiment.py" "$trial/original_free_20.fzn" "$trial/original
   下界提高到 **22421823**。还原出的排布通过逐项计算及原 FlatZinc
   的 CP-SAT 固定解回验，后者用 1 个 worker、0.350 秒闭合固定模型
   的界。这三次日志分别在 `hulls`、`hulls-warm` 和 `fixed-original`。
+- 以回验过的 23003760 和已证明下界 22421823 为端点重建目标域，
+  保留了原问题的全部可能改进。CP-SAT 用 6 个 worker、**317.243 秒**
+  返回 `OPTIMAL`，目标等于下界 **23003760**。将此解还原后，原 FlatZinc
+  的固定解回验用 1 个 worker、0.400 秒重得相同目标。求解端点、整模证明
+  和两次固定解回验合计使用 918.697 秒。保存的
+  `unit_commitment_optimal_schedule.json` 包含该区间求解所用的原排布，
+  重建的带提示模型与当次试验逐字节一致。日志在 `certified-range`
+  和 `certified-original-check`。
+- 独立搜索 `[22421823,22700000]`，6 个 worker 在 280.730 秒返回
+  `INFEASIBLE`，单独排除了这段目标区间。日志在 `low-range`。
+- `unit_commitment_balance_cuts.mzn` 将各台机组的出力上下界代入
+  每小时的供需平衡，直接把开机量与缺电量相连。对每个最低出力门槛，
+  相应开机量的整数上限为可用负荷除以该门槛后向下取整。得到 48 条
+  非平凡计数约束，其中 8 条为至多一台。6 个 worker 的对照在整模
+  闭合后主动结束，84.518 秒返回 `FEASIBLE`，目标回验为 23003760、
+  下界 22421869。日志在 `balance-range`。
 
 ```sh
 trial=build/hard-instance-analysis/unit-commitment
@@ -833,6 +850,42 @@ python3 "$docs/unit_commitment_verify.py" verify "$data" "$trial/unit_hulls_warm
   "$trial/hulls-warm-replay/result.json" --original "$original" --fixed "$trial/unit_hulls_original_fixed.fzn"
 python3 "$docs/run_experiment.py" "$trial/unit_hulls_original_fixed.fzn" "$trial/fixed-original-replay" \
   --workers 1 --seconds 90
+```
+
+以下命令重放已经核验过端点的目标区间，并能重复检查功率平衡推论。
+
+```sh
+for model in hulls balance_cuts; do
+  minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
+    --output-fzn-to-file "$trial/unit_$model.fzn" "$docs/unit_commitment_$model.mzn" "$data"
+  python3 "$docs/unit_commitment_verify.py" seed "$data" "$trial/unit_$model.fzn" \
+    "$docs/unit_commitment_optimal_schedule.json" "$trial/unit_${model}_seed.fzn"
+done
+python3 - "$trial" <<'PY'
+import re, sys
+from pathlib import Path
+trial = Path(sys.argv[1])
+for model, name, upper in [('hulls', 'certified', 23003760), ('hulls', 'low', 22700000),
+                            ('balance_cuts', 'balance', 23003760)]:
+    source = (trial / f'unit_{model}_seed.fzn').read_text()
+    clipped, count = re.subn(r'^var 0\.\.2147483646(: objective\b)',
+                             rf'var 22421823..{upper}\1', source, flags=re.M)
+    assert count == 1
+    (trial / f'{name}_range.fzn').write_text(clipped)
+PY
+hint_params='repair_hint:true hint_conflict_limit:20000'
+python3 "$docs/run_experiment.py" "$trial/certified_range.fzn" "$trial/certified-range-replay" \
+  --workers 6 --seconds 485 --parameters="$sat_params $hint_params"
+python3 "$docs/unit_commitment_verify.py" verify "$data" "$trial/certified_range.fzn" \
+  "$trial/certified-range-replay/result.json" --original "$original" \
+  --fixed "$trial/unit_certified_original_fixed.fzn"
+python3 "$docs/run_experiment.py" "$trial/unit_certified_original_fixed.fzn" "$trial/certified-check-replay" \
+  --workers 1 --seconds 90
+python3 "$docs/run_experiment.py" "$trial/low_range.fzn" "$trial/low-range-replay" \
+  --workers 6 --seconds 305 \
+  --parameters='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"objective_shaving_max_lp" repair_hint:true hint_conflict_limit:20000'
+python3 "$docs/run_experiment.py" "$trial/balance_range.fzn" "$trial/balance-range-replay" \
+  --workers 6 --seconds 305 --parameters="$sat_params $hint_params"
 ```
 
 ## sp97ar 与 sp98ic
