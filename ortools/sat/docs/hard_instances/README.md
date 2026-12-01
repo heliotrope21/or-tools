@@ -1211,6 +1211,134 @@ python3 "$docs/run_experiment.py" "$trial/endpoint.fzn" "$trial/endpoint-run" \
   --workers 6 --seconds 175 --parameters="$profile"
 ```
 
+### 分开计分负载与超载负载
+
+设 `A[h,t]` 为手机连接到基站的布尔量，`S[h,t]` 为通过该站计分
+的布尔量，`G[t]` 表示该站未超载。保留原有的
+`S[h,t] = A[h,t] and G[t]`，并把容量判定写成两条无条件整数行：
+
+```text
+sum_h demand[h] * S[h,t]                 <= capacity[t] * G[t]
+sum_h demand[h] * (A[h,t] - S[h,t])      >= (capacity[t]+1) * (1-G[t])
+```
+
+在整数解上，每部连接的手机恰好计入一侧。当 `G[t] = 1` 时，
+第一条限制全站负载。当 `G[t] = 0` 时，第二条要求全站负载至少
+为容量加一。另一项改写将同一手机的全部计分选择合并为单个布尔量，
+把 3180 个按连接计分的目标项合为 300 个按手机计分的目标项。
+固定参考功率的 CP-SAT 对照用 1 个 worker、0.513 秒重得 213。
+同一初始功率和 6-worker 组合下，两种目标写法分别在 450.835
+和 450.803 秒返回 `FEASIBLE`。两份功率经独立回算均为 213，
+上界都为 217。两份功率分别改动了参考排布中的 7 座和 11 座基站，
+计分手机集合与参考排布相同。
+把两份功率固定回原始 FlatZinc，单 worker 分别用 0.508 和
+0.510 秒复验为 213。
+
+扫描每座基站的 10 个功率档。固定主基站最低功率，把所有竞争基站
+放到最高档，可以求出必然连接的手机。有些手机只需再限制一座竞争
+基站的最高功率，即可推出必然连接。用最坏的竞争功率核验这些条件
+后，可加入必然连接和最低覆盖子句。若由同一组功率条件推出的手机
+需求总和超过容量，就直接推出主基站不能计分。此次生成 1370 条
+必然连接、13 条覆盖、102 条超载子句。例如 2 号基站达到
+第 2 档时，即使其它基站全部开到第 10 档，也有 8 部手机必然
+连接到它，需求合计 526。第 1 档的有效功率为零，因此 2 号
+基站本身没有可计分的功率档。
+逐条在主基站取最低功率、竞争基站取允许的最高功率时核算了
+1485 条新增子句。加上这些子句后，固定参考功率用 0.460 秒再次
+回验得分 213。
+
+最后按原来 213 部计分手机中有多少部掉出计分集合分支。各基站仍
+可取完整功率域，保留计分的手机也可换到其它基站。
+
+| 原计分手机掉分数 | CP-SAT 状态 | 上界 | 墙钟秒 |
+| --- | --- | ---: | ---: |
+| 0 | `INFEASIBLE` | — | 3.942 |
+| 1–2 | `INFEASIBLE` | — | 5.819 |
+| 3–6 | `INFEASIBLE` | — | 17.935 |
+| 7–12 | `UNKNOWN` | 217 | 114.403 |
+| 13–20 | `UNKNOWN` | 217 | 100.715 |
+
+表中均用 3 个 worker 检查得分 214 至 217。已有全局上界排除
+218 或更高，因此严格改进至少要让原计分集合中的 **7 部**手机掉分，
+同时让原不计分集合中的 **8 部**手机得分。生成补集时核对三份
+CP-SAT 响应，并确认三个输入与整模逐行一致，差异只在保留计分
+手机数的约束。三个区间连续覆盖 0–6，补集保留所有剩余改进方案。
+
+含必然连接子句的整模在 405.883 秒返回 `FEASIBLE`，得分
+213、上界 217。补集在 237.660 秒返回 `UNKNOWN`，上界仍为 217。
+两次各使用 6 个 worker。全局区间保持 **[213, 217]**。
+本轮 13 次 CP-SAT 运行累计墙钟 1789.986 秒，并行最多
+12 个 worker。日志位于 `build/hard-instance-analysis/tower-load-bounds`。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2025/tower/tower_500_500_50_300-05.dzn"
+ref="$docs/tower_incumbent_213.dzn"
+trial=build/hard-instance-analysis/tower-load-replay
+profile='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:2'
+branch='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:2'
+mkdir -p "$trial"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/load.pbtxt" \
+  --exact --balanced-load --direct --lower 213 --upper 217 --reference "$ref"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/handset.pbtxt" \
+  --exact --balanced-load --handset-score --direct --lower 213 --upper 217 --reference "$ref"
+for name in load handset; do
+  python3 "$docs/run_experiment.py" "$trial/$name.pbtxt" "$trial/$name-run" \
+    --workers 6 --seconds 455 --parameters="$profile" &
+done
+wait
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/forced.pbtxt" \
+  --exact --balanced-load --handset-score --direct --forced-winners --lower 213 --upper 217 --reference "$ref"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/no-loss.pbtxt" \
+  --exact --balanced-load --handset-score --direct --forced-winners --lower 214 --upper 217 \
+  --reference "$ref" --lost-reference 0 0
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/one-two-loss.pbtxt" \
+  --exact --balanced-load --handset-score --direct --forced-winners --lower 214 --upper 217 \
+  --reference "$ref" --lost-reference 1 2
+python3 "$docs/run_experiment.py" "$trial/forced.pbtxt" "$trial/forced-run" \
+  --workers 6 --seconds 410 --parameters="$profile" &
+for name in no-loss one-two-loss; do
+  python3 "$docs/run_experiment.py" "$trial/$name.pbtxt" "$trial/$name-run" \
+    --workers 3 --seconds 165 --parameters="$branch" &
+done
+wait
+```
+
+```sh
+for entry in 3:6:118 7:12:118 13:20:105; do
+  first="${entry%%:*}"
+  rest="${entry#*:}"
+  last="${rest%%:*}"
+  limit="${rest#*:}"
+  name="loss-$first-$last"
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" \
+    --exact --balanced-load --handset-score --direct --forced-winners --lower 214 --upper 217 \
+    --reference "$ref" --lost-reference "$first" "$last"
+  python3 "$docs/run_experiment.py" "$trial/$name.pbtxt" "$trial/$name-run" \
+    --workers 3 --seconds "$limit" --parameters="$branch"
+done
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/outside.pbtxt" \
+  --exact --balanced-load --handset-score --direct --forced-winners --lower 214 --upper 217 \
+  --reference "$ref" --outside-loss-proofs \
+  "$trial/no-loss-run/result.json" "$trial/one-two-loss-run/result.json" "$trial/loss-3-6-run/result.json"
+python3 "$docs/run_experiment.py" "$trial/outside.pbtxt" "$trial/outside-run" \
+  --workers 6 --seconds 242 --parameters="$profile"
+```
+
+用整模响应中的功率固定原始 FlatZinc，复验两份不同的 213 分排布。
+
+```sh
+source=datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn
+for name in load handset; do
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name-power.json" \
+    --refine "$trial/$name-run/result.json"
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/original-$name.fzn" \
+    --original "$source" --lower 213 --upper 213 --reference "$trial/$name-power.dzn"
+  python3 "$docs/run_experiment.py" "$trial/original-$name.fzn" "$trial/original-$name-run" \
+    --workers 1 --seconds 5
+done
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按

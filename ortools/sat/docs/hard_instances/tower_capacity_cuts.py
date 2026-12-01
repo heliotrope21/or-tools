@@ -100,14 +100,90 @@ class NativeModel:
         else:
             self.rows.append(linear_constraint(name, terms, low, high, guard))
 
-    def write(self, path, objective, hint):
-        lines = [f'name: "{path.stem}"', *self.variables, *self.rows, objective]
+    def body(self, objective, hint):
+        lines = [*self.variables, *self.rows, objective]
         if hint:
             lines.append(f'solution_hint {{ vars: {list(hint)} values: {list(hint.values())} }}')
-        path.write_text('\n'.join(lines) + '\n')
+        return lines
+
+    def write(self, path, objective, hint):
+        path.write_text('\n'.join([f'name: "{path.stem}"', *self.body(objective, hint)]) + '\n')
 
 
-def write_model(data, output, lower, upper, exact, cuts, reference=None, shared=False, direct=False):
+def add_forced_winners(data, model, at_least, loads, good):
+    """Use load that is unavoidable when at most one rival power is limited."""
+    attachments, coverage, overloads = {}, {}, {}
+    for t in data.towers:
+        attach_by_phone = dict(loads[t])
+        for p in range(data.lower[t], MAX_POWER + 1):
+            unavoidable = 0
+            by_rival = defaultdict(list)
+            for h, weight in enumerate(data.demand):
+                limits = data.winner_limits(h, t, p)
+                rivals = tuple((q, cap) for q, cap in enumerate(limits) if cap < MAX_POWER)
+                if len(rivals) > 1 or any(cap < data.lower[q] for q, cap in rivals):
+                    continue
+                minimum = data.min_cover[h][t]
+                if p < minimum:
+                    coverage.setdefault((t, minimum, rivals), p)
+                else:
+                    attachments.setdefault((t, attach_by_phone[h], rivals), p)
+                if not rivals:
+                    unavoidable += weight
+                else:
+                    q, cap = rivals[0]
+                    by_rival[q].append((cap, weight))
+            if unavoidable > data.capacity[t]:
+                overloads.setdefault((t, ()), p)
+                continue
+            for q, demands in by_rival.items():
+                total = unavoidable
+                # At P[q] <= cap, all earlier entries also force attachment.
+                for cap, weight in sorted(demands, reverse=True):
+                    total += weight
+                    if total > data.capacity[t]:
+                        overloads.setdefault((t, ((q, cap),)), p)
+                        break
+    for (t, attach, rivals), p in attachments.items():
+        model.disjunction([attach, negative(at_least(t, p)),
+                           *(at_least(q, cap + 1) for q, cap in rivals)])
+    for (t, minimum, rivals), p in coverage.items():
+        model.disjunction([at_least(t, minimum), negative(at_least(t, p)),
+                           *(at_least(q, cap + 1) for q, cap in rivals)])
+    for (t, rivals), p in overloads.items():
+        model.disjunction([negative(good[t]), negative(at_least(t, p)),
+                           *(at_least(q, cap + 1) for q, cap in rivals)])
+    print(f'{len(attachments)} forced attachment clauses, {len(coverage)} coverage clauses, '
+          f'{len(overloads)} overload clauses')
+
+
+def verified_loss_lower(body, retained, reports):
+    lower = 0
+    for report in reports:
+        result = json.loads(report.read_text())
+        if result['status'] != 'INFEASIBLE' or result['returncode'] != 20:
+            raise ValueError('every loss branch must have a completed CP-SAT infeasibility result')
+        response = (report.parent / result['response']).read_text()
+        if not re.search(r'^status: INFEASIBLE$', response, re.M):
+            raise ValueError('the native response must certify infeasibility')
+        lines = Path(result['instance']).read_text().splitlines()
+        branches = [line for line in lines if line.startswith('constraints { name: "retained_reference_handsets"')]
+        if len(branches) != 1 or not lines[0].startswith('name:') or [
+            line for line in lines[1:] if line != branches[0]
+        ] != body:
+            raise ValueError('the loss branch must differ only in its retained-handset constraint')
+        domain = re.search(r'domain: \[(\d+), (\d+)\]', branches[0])
+        low, high = map(int, domain.groups())
+        if (not 0 <= low <= high <= len(retained) or len(retained) - high != lower
+                or branches[0] != linear_constraint('retained_reference_handsets', retained, low, high)):
+            raise ValueError('loss branches must cover consecutive intervals starting at zero')
+        lower = len(retained) - low + 1
+    return lower
+
+
+def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shared=False, direct=False,
+                balanced_load=False, handset_score=False, lost_reference=None, forced_winners=False,
+                loss_proofs=()):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -139,10 +215,12 @@ def write_model(data, output, lower, upper, exact, cuts, reference=None, shared=
     good = [model.var(f'good_{t}') for t in data.towers]
     served = [[] for t in data.towers]
     loads = [[] for t in data.towers]
+    scoring = []
     forced_load = [0] * len(good)
     unique = set()
     for h, choices in enumerate(data.candidates):
         attachments = []
+        service_choices = []
         if not exact:
             model.disjunction([at_least(t, p) for t, p in choices.items()])
             if len(choices) == 1:
@@ -169,7 +247,12 @@ def write_model(data, output, lower, upper, exact, cuts, reference=None, shared=
                 model.disjunction([negative(attach), negative(good[t]), service])
             served[t].append((h, service))
             loads[t].append((h, attach))
+            service_choices.append(service)
         model.cardinality(attachments, exact)
+        if handset_score:
+            connected = model.var(f'connected_{h}')
+            model.cardinality([*service_choices, negative(connected)], True)
+            scoring.append(connected)
     shared_profiles = 0
     for (t, q, limits), watchers in profiles.items():
         if len(watchers) == 1:
@@ -184,11 +267,24 @@ def write_model(data, output, lower, upper, exact, cuts, reference=None, shared=
             model.disjunction([negative(lit), test])
     for t in data.towers:
         terms = {v: data.demand[h] for h, v in loads[t] if h not in unique}
-        model.linear(f'capacity_{t}', terms, 0, data.capacity[t] - forced_load[t], good[t])
-        if exact:
-            model.linear(f'overloaded_{t}', terms, data.capacity[t] + 1, sum(terms.values()), negative(good[t]))
+        if balanced_load:
+            # A selected attachment contributes to exactly one of the two
+            # loads. The score gates already enforce service <= attachment.
+            serviced_load = {v: data.demand[h] for h, v in served[t]}
+            model.linear(f'good_load_{t}', {**serviced_load, good[t]: -data.capacity[t]},
+                         -data.capacity[t], 0)
+            rejected_load = {**terms, **{v: -w for v, w in serviced_load.items()}}
+            model.linear(f'overloaded_load_{t}', {**rejected_load, good[t]: data.capacity[t] + 1},
+                         data.capacity[t] + 1, sum(terms.values()) + data.capacity[t] + 1)
         else:
+            model.linear(f'capacity_{t}', terms, 0, data.capacity[t] - forced_load[t], good[t])
+        if exact and not balanced_load:
+            model.linear(f'overloaded_{t}', terms, data.capacity[t] + 1, sum(terms.values()), negative(good[t]))
+        if not exact:
             model.disjunction([negative(good[t]), *(lit for _, lit in served[t])])
+
+    if forced_winners:
+        add_forced_winners(data, model, at_least, loads, good)
 
     for entry in cuts:
         t, p, phones = entry['tower'], entry['power'], entry['phones']
@@ -209,15 +305,30 @@ def write_model(data, output, lower, upper, exact, cuts, reference=None, shared=
             raise ValueError('invalid coverage cut')
 
     score = model.var('score', lower, upper)
-    terms = {lit: 1 for group in served for _, lit in group}
+    objective_vars = scoring if handset_score else [lit for group in served for _, lit in group]
+    terms = dict.fromkeys(objective_vars, 1)
     terms[score] = -1
     model.linear('score', terms, 0, 0)
+    retained = {}
+    if lost_reference is not None or loss_proofs:
+        attached, load, invalid = data.evaluate(reference)
+        if invalid:
+            raise ValueError('a covered reference assignment is required')
+        retained = {scoring[h]: 1 for t in data.towers if load[t] <= data.capacity[t] for h in attached[t]}
+    if lost_reference is not None:
+        lost_min, lost_max = lost_reference
+        if not 0 <= lost_min <= lost_max <= len(retained):
+            raise ValueError('invalid range of lost reference handsets')
+        model.linear('retained_reference_handsets', retained, len(retained) - lost_max, len(retained) - lost_min)
     if direct:
-        objective_vars = [lit for group in served for _, lit in group]
         objective = (f'objective {{ vars: {objective_vars} coeffs: {[-1] * len(objective_vars)} '
                      f'domain: [{-upper}, {-lower}] scaling_factor: -1 }}')
     else:
         objective = f'objective {{ vars: [{score}] coeffs: [-1] scaling_factor: -1 }}'
+    if loss_proofs:
+        lost_min = verified_loss_lower(model.body(objective, hint), retained, loss_proofs)
+        model.linear('retained_reference_handsets', retained, 0, len(retained) - lost_min)
+        print(f'Minimum loss after verifying closed branches: {lost_min}')
     model.write(output, objective, hint)
     print(f'{len(model.variables)} variables, {len(model.rows)} rows, '
           f'{sum(map(len, data.candidates))} candidate attachments, '
@@ -351,6 +462,15 @@ def main():
     parser.add_argument('--cuts', type=Path)
     parser.add_argument('--shared', action='store_true', help='Factor identical monotone power comparisons')
     parser.add_argument('--direct', action='store_true', help='Put scoring literals directly in the objective')
+    parser.add_argument('--balanced-load', action='store_true',
+                        help='Model capacity separately for scoring and overloaded attachments')
+    parser.add_argument('--handset-score', action='store_true', help='Use one scoring literal per handset')
+    parser.add_argument('--lost-reference', type=int, nargs=2, metavar=('MIN', 'MAX'),
+                        help='Restrict the count of previously scoring handsets that stop scoring')
+    parser.add_argument('--outside-loss-proofs', nargs='+', type=Path, metavar='RESULT',
+                        help='Exclude initial loss intervals after verifying their ordered proof results')
+    parser.add_argument('--forced-winners', action='store_true',
+                        help='Add forced attachments and overload clauses from one rival power')
     parser.add_argument('--mask', type=Path, help='Use the reference overload flags when branching')
     parser.add_argument('--mask-changes', type=int, nargs=2, default=(0, 0),
                         metavar=('RECOVER', 'NEW'), help='Exact overload changes relative to --mask')
@@ -361,6 +481,16 @@ def main():
     modes.add_argument('--original', type=Path)
     modes.add_argument('--refine', type=Path)
     args = parser.parse_args()
+    if args.balanced_load and not args.exact:
+        parser.error('--balanced-load requires a complete attachment model')
+    if args.forced_winners and not args.exact:
+        parser.error('--forced-winners requires a complete attachment model')
+    if (args.lost_reference or args.outside_loss_proofs) and not (
+        args.reference and args.exact and args.handset_score
+    ):
+        parser.error('loss ranges and proof complements require --reference, --exact and --handset-score')
+    if args.lost_reference and args.outside_loss_proofs:
+        parser.error('choose a loss interval or its verified complement')
     if (args.mask and not args.original) or (any(args.mask_changes) and not args.mask):
         parser.error('the overload mask requires --original, and mask changes require --mask')
     if args.outside_mask_proofs and (not args.mask or any(args.mask_changes)
@@ -391,7 +521,10 @@ def main():
         original_model(args.original, args.output, args.lower, args.upper, reference, overloaded,
                        args.mask_changes, outside=bool(args.outside_mask_proofs))
     else:
-        write_model(data, args.output, args.lower, args.upper, args.exact, cuts, reference, args.shared, args.direct)
+        write_model(data, args.output, args.lower, args.upper, args.exact, cuts, reference=reference,
+                    shared=args.shared, direct=args.direct, balanced_load=args.balanced_load,
+                    handset_score=args.handset_score, lost_reference=args.lost_reference,
+                    forced_winners=args.forced_winners, loss_proofs=args.outside_loss_proofs or ())
 
 
 if __name__ == '__main__':
