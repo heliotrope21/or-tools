@@ -18,7 +18,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 的本地检出目录。FlatZinc 改写使用 MiniZinc 2.9.7 和本仓库的
 `ortools/flatzinc/mznlib` 编译。
 
-本地 26 个算例中，以下 15 个已证明最优。其余 11 个的初筛和长跑
+本地 26 个算例中，以下 16 个已证明最优。其余 10 个的初筛和长跑
 状态保留在结果表中。用户清单中的另 6 个算例缺少本地模型。
 
 | 算例 | 原目标最优值 |
@@ -38,6 +38,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 | `cgt_12_h27_r0.05_s0.5_3` | −182012 |
 | `L15-T48G30L15` | 23003760 |
 | `foxgeesecorn_19` | 702 |
+| `Kongu_run_code_of_0_block_240_0_input` | 50 |
 
 ## n20w180.004
 
@@ -419,6 +420,80 @@ python3 "$docs/fox_suffix.py" "$source" "$trial/rounds-17" --rounds 17 --tail 4 
   --recover "$trial/rounds-17-run/result.json" "$trial/route.json"
 python3 "$docs/fox_route.py" "$source" "$trial/route.json" "$trial/verified.fzn"
 python3 "$docs/run_experiment.py" "$trial/verified.fzn" "$trial/verified-run" --workers 2 --seconds 16
+```
+
+## Kongu_run_code_of_0_block_240_0_input
+
+原模型把指令顺序与每一步的栈状态一起建模，最多 57 条指令，
+栈深上限为 16。目标是最小化指令条数。`NOP` 只用于在有效指令后
+补足长度。原始 FlatZinc 的 4-worker 长跑在 1795 秒时给出解长
+50、下界 37。日志位于 `baseline-1800s`。
+
+### 用栈高度和键值顺序证明最优
+
+原 FlatZinc 的出现次数约束要求 30 条指令各至少执行一次，并禁止
+`POP`。其中 12 条将新值压栈，11 条二元指令净减少一项，6 条
+存储指令净减少两项，1 条一元指令保持栈高度。因此各执行一次
+净减少 11 项。初始栈有 3 项，目标栈有 11 项，恰好需要
+19 条额外的压栈或 `DUP`。其余有效指令只有保持高度的 `SWAP`，
+故任何可行序列的长度都等于 **49 加上交换次数**。
+
+模型中的指令依赖构成以下链。每条指令都必须恰好执行一次：
+
+```text
+KECCAK256_0   生成键 s21
+SLOAD_0       消耗键 s21，生成中间值 s25
+ADD_1         消耗 s25 和另一项，生成值 s22
+SSTORE_0      消耗栈顶的键 s21 和其下方的值 s22
+```
+
+初始栈和目标栈均没有 `s21` 或 `s22`。键只被 `SLOAD_0`
+和 `SSTORE_0` 消耗，值只被 `SSTORE_0` 消耗。生成值后，
+恰好有一份键和一份值必须一直保留到存储，模型没有其它指令
+可以消耗它们。此时值刚被压入栈顶，位于键上方。`SSTORE_0`
+则要求键在值上方。无交换时，其余指令只替换栈顶的未跟踪项，
+或压入额外副本。副本无法在目标栈前消去，持续保留的键和值
+也无法改变相对顺序。
+
+`kongu_stack.py` 从原 FlatZinc 核对栈端点、指令出现次数、输入
+和产生值，自动识别这条链。将完整栈投影成只含键和值的栈，用
+`automaton` 保留四条指令的先后、键值的压入与取出，以及
+与这两项无关的步骤。任一原模型的无交换序列都映射到这个模型。
+CP-SAT 关闭线性松弛后，单 worker 用 0.195 秒证明投影不可行。
+直接在原始 FlatZinc 固定长度 49 并禁用交换，6 个 worker
+用 90.434 秒独立返回 `INFEASIBLE`。
+
+为求可行解，在原始模型上固定长度 50，限制唯一一次 `SWAP`
+发生于 `ADD_1` 与 `SSTORE_0` 之间。6 个 worker 未读入历史
+解，在 10.087 秒找到一份序列。该序列在第 37 步生成值，
+第 38 步执行 `SWAP(1)`，第 39 步完成存储。逐步模拟全部
+50 条指令后，固定同一序列在原始 FlatZinc 上用 0.313 秒回验
+通过。允许一次交换的投影也通过了可行性检查。生成模型、证明
+下界、寻找解及回验的冷启动流程合计 **11.169 秒**。
+原模型全局最优值为 **50**。[指令序列](kongu_opcodes_50.json)
+
+```sh
+docs=ortools/sat/docs/hard_instances
+source=datasets/selected-cp-sat-hard/fzn/Kongu_run_code_of_0_block_240_0_input.fzn
+trial=build/hard-instance-analysis/kongu-replay
+sat_params='extra_subsolvers:"max_lp" cp_model_probing_level:2'
+python3 "$docs/kongu_stack.py" "$source" "$trial/models"
+python3 "$docs/run_experiment.py" "$trial/models/projected-no-swap.pbtxt" "$trial/proof" \
+  --workers 1 --seconds 25 --parameters='linearization_level:0'
+python3 "$docs/run_experiment.py" "$trial/models/one-swap.fzn" "$trial/search" \
+  --workers 6 --seconds 345 --parameters="$sat_params"
+python3 "$docs/kongu_stack.py" "$source" "$trial/verify" --solution-log "$trial/search/one-swap.fzn.log"
+python3 "$docs/run_experiment.py" "$trial/verify/projected-one-swap.pbtxt" "$trial/control" \
+  --workers 1 --seconds 25 --parameters='linearization_level:0'
+python3 "$docs/run_experiment.py" "$trial/verify/fixed.fzn" "$trial/original" \
+  --workers 1 --seconds 25 --parameters='linearization_level:0'
+```
+
+若要在原模型中直接复证长度 49 不可行，可额外运行以下命令。
+
+```sh
+python3 "$docs/run_experiment.py" "$trial/models/no-swap.fzn" "$trial/no-swap" \
+  --workers 6 --seconds 335 --parameters="$sat_params"
 ```
 
 ## square41
