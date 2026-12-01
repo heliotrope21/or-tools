@@ -313,6 +313,50 @@ minizinc --solver com.google.ortools.sat --compile --no-output-ozn \
 python3 "$docs/run_experiment.py" "$trial/foxgeesecorn_19.fzn" "$trial/replay" --workers 4
 ```
 
+### 两岸货物守恒与 693 分排布
+
+初始西岸有 36 只狐、37 只鹅、40 份玉米，每船最多运输 6 个单位，
+三种货物分别值 9、10、8 分。分开处理东西两岸时，每条真实航线
+在两岸产生同一批货物的支出和收入。在每个单岸模型里逐趟枚举可达
+库存，保留每组权重下走到该库存的最小捕食损失。对每条真实航线，
+两岸库存与累计损失之和等于初始库存。两岸各自的损失下界相加，
+就得到共同航线必须满足的线性不等式。
+
+把每一物种的库存按宽度 4 分组。CP-SAT 为每岸选择一组，同时满足
+10 组库存不等式，再最大化东岸得分。每组都用对所有成员有效的界。
+西行末航不会增加得分，只需枚举最后一趟向东的情况。至多 11 次东行
+时，即使每个载运单位都值 10 分，得分也至多为 660。
+
+| 东行次数 | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 期末库存松弛的上界 | 618 | 656 | 695 | 736 | 780 | 820 | 835 |
+
+七个期末松弛都由 CP-SAT 求到最优。另在第 16 趟后切开：对余下
+每个载运单位，给两岸记一正一负的同价收入，真实航线上的这两项抵消。
+单岸分别最大化剩余收入，再加上东岸终点得分，给出每对库存的未来
+得分上界。将这些界加入库存匹配模型，18 次东行的 CP-SAT 上界
+降至 828。与其余各期的上界合并，原问题全局上界从 918 降到 828。
+
+按未来得分上界排序的束搜索给出一份 35 趟的候选航线。逐步模拟船上
+货物、两岸库存和捕食后，终点东岸为 19 只狐、21 只鹅、39 份玉米。
+把各趟载荷固定在原始 FlatZinc 后，CP-SAT 返回 693 分，耗时
+0.305 秒。分别放开第 1–7、10–18、25–35 趟的载荷，三个邻域的
+CP-SAT 最优值也都是 693。航线保存在 [fox_route_693.json](fox_route_693.json)。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+source=datasets/selected-cp-sat-hard/fzn/foxgeesecorn_19.fzn
+trial=build/hard-instance-analysis/fox-bank-replay
+python3 "$docs/fox_bank_projection.py" "$source" "$trial/terminal"
+python3 "$docs/fox_bank_projection.py" "$source" "$trial/midpoints" --prefix 16
+for model in "$trial"/terminal/*.pbtxt "$trial/midpoints/mid-16-18.pbtxt"; do
+  python3 "$docs/run_experiment.py" "$model" "${model%.pbtxt}-run" \
+    --workers 2 --seconds 20 --parameters='linearization_level:2'
+done
+python3 "$docs/fox_route.py" "$source" "$docs/fox_route_693.json" "$trial/reference.fzn"
+python3 "$docs/run_experiment.py" "$trial/reference.fzn" "$trial/reference-run" --workers 2 --seconds 16
+```
+
 ## square41
 
 - 原 MPS 的每个 `x_r_c_s` 表示在整数坐标 `(r,c)` 放置边长 `s` 的
