@@ -18,7 +18,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 的本地检出目录。FlatZinc 改写使用 MiniZinc 2.9.7 和本仓库的
 `ortools/flatzinc/mznlib` 编译。
 
-本地 26 个算例中，以下 14 个已证明最优。其余 12 个的初筛和长跑
+本地 26 个算例中，以下 15 个已证明最优。其余 11 个的初筛和长跑
 状态保留在结果表中。用户清单中的另 6 个算例缺少本地模型。
 
 | 算例 | 原目标最优值 |
@@ -37,6 +37,7 @@ worker 和 1800 秒总墙钟时间。初筛使用 OR-Tools `777f666402`、
 | `supportcase6` | 51906.4773702517833695 |
 | `cgt_12_h27_r0.05_s0.5_3` | −182012 |
 | `L15-T48G30L15` | 23003760 |
+| `foxgeesecorn_19` | 702 |
 
 ## n20w180.004
 
@@ -355,6 +356,69 @@ for model in "$trial"/terminal/*.pbtxt "$trial/midpoints/mid-16-18.pbtxt"; do
 done
 python3 "$docs/fox_route.py" "$source" "$docs/fox_route_693.json" "$trial/reference.fzn"
 python3 "$docs/run_experiment.py" "$trial/reference.fzn" "$trial/reference-run" --workers 2 --seconds 16
+```
+
+### 702 分的全局最优性证明
+
+保留共同载荷，将前缀按实际航次逐层展开。状态包含东西两岸的六个库存
+计数。对每个状态遍历所有总量不超过 6 的非负载荷，按原规则更新出发岸
+的剩余库存和捕食、到达岸的新增库存，再将相同的两岸状态合并。因为之后
+的约束只读取当前库存和航次，保留一个相同状态即可代表到达它的所有
+前缀。两岸分别最大化带符号货运收入，得到每个状态的剩余得分上界。
+两个岸在同一航次使用同一批货物时，收入恰好抵消。因此上界低于截止分数
+的状态可以安全删去。
+
+CP-SAT 为两岸选择一对可达的前缀库存，再求最后若干航次。相同西岸库存
+对应一组东岸库存，用整数域和选择文字编码。每一趟通过同三个载荷变量
+连接两岸，保留总量上限和六个库存的演化。捕食按原模型的分支条件编码。
+最后一趟向东，按分值从高到低装载即可，因为西岸在这趟之后的损失不计分。
+允许空船，且可用 0 趟。任何以西行为末航的航线都可以删去该航次，东岸
+得分不会下降，故只需覆盖各个以东行为末航的长度。
+
+第一组用得分截止 693，将最后六趟交给 CP-SAT。15 和 16 次东行的
+分支不可行，17 和 18 次东行的最优值分别为 702 和 693。17 次东行
+的分支用 4 个 worker、25.879 秒求到 702。
+
+第二组将截止提高到 702，最后四趟用 CP-SAT 求解，未传入候选航线。
+较短航程用上面的期末库存松弛或船容量排除。下表的状态数为去重后的
+两岸库存对数，保留到进入最后四趟的时点。
+
+| 东行次数 | 前缀状态数 | CP-SAT 状态与上界 | 墙钟秒 |
+| --- | ---: | --- | ---: |
+| 0–11 | — | 船容量给出上界 660 | — |
+| 12 | — | 期末库存松弛上界 618 | 0.513 |
+| 13 | — | 期末库存松弛上界 656 | 0.511 |
+| 14 | — | 期末库存松弛上界 695 | 0.350 |
+| 15 | 107 | `INFEASIBLE`，上界 701 | 0.131 |
+| 16 | 396 | `INFEASIBLE`，上界 701 | 0.187 |
+| 17 | 585 | `OPTIMAL`，目标和上界均为 702 | 0.187 |
+| 18 | 643 | `INFEASIBLE`，上界 701 | 0.186 |
+
+从 17 次东行模型的 CP-SAT 响应沿状态层反推完整航线，逐趟回验
+起点库存、装载及捕食。最终东岸有 18 只狐、22 只鹅、40 份玉米，
+总分 702。固定同一航线，原始 FlatZinc 用 2 个 worker、0.240 秒
+复现 702。结合所有航程上界，原模型全局最优值为 **702**。
+完整航线见 [fox_route_702.json](fox_route_702.json)。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+source=datasets/selected-cp-sat-hard/fzn/foxgeesecorn_19.fzn
+trial=build/hard-instance-analysis/fox-proof-replay
+python3 "$docs/fox_bank_projection.py" "$source" "$trial/terminal"
+for rounds in 12 13 14; do
+  python3 "$docs/run_experiment.py" "$trial/terminal/bank-$rounds.pbtxt" \
+    "$trial/terminal-$rounds-run" --workers 2 --seconds 15
+done
+for rounds in 15 16 17 18; do
+  python3 "$docs/fox_suffix.py" "$source" "$trial/rounds-$rounds" \
+    --rounds "$rounds" --tail 4 --cutoff 702
+  python3 "$docs/run_experiment.py" "$trial/rounds-$rounds/suffix.pbtxt" \
+    "$trial/rounds-$rounds-run" --workers 4 --seconds 145
+done
+python3 "$docs/fox_suffix.py" "$source" "$trial/rounds-17" --rounds 17 --tail 4 --cutoff 702 \
+  --recover "$trial/rounds-17-run/result.json" "$trial/route.json"
+python3 "$docs/fox_route.py" "$source" "$trial/route.json" "$trial/verified.fzn"
+python3 "$docs/run_experiment.py" "$trial/verified.fzn" "$trial/verified-run" --workers 2 --seconds 16
 ```
 
 ## square41
@@ -2206,6 +2270,15 @@ python3 ortools/sat/docs/hard_instances/reblock115_proof.py \
 选择原始得分最低者。后续各阶段依次运行，最终搜索最多使用 12 个
 worker，全部步骤共享 1800 秒。可用 `--reference` 传入
 [已验证开采日期](reblock115_dates.json) 单独复现热启动证明流程。
+
+三个种子的冷启动运行中，种子 2 在 150.270 秒结束时导出的排布
+回验为 −36800603.2331617371863，另两组各得到
+−36788946.5008031851863。7 个省略区块的分支均返回
+`INFEASIBLE`，9 个单期和 8 个相邻两期前缀子问题均返回
+`OPTIMAL`。最终相对成本模型用 12 个 worker、669.432 秒
+返回 `OPTIMAL`，目标和下界都为 −368006032383。整条流程从原始
+MPS 到原目标回验共 **1009.999 秒**。原始最优目标为
+**−36800603.2331617371863**。日志位于 `reblock115-cold-portfolio`。
 
 ## neos-2746589-doon
 
