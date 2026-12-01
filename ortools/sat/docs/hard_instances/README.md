@@ -721,6 +721,71 @@ python3 "$docs/run_experiment.py" "$peak/branch-64-255-peak-search.fzn" "$peak/p
   --parameters='num_full_subsolvers:2 subsolvers:"fixed" subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true use_optimization_hints:false'
 ```
 
+### 柜台占用与航司局部位置表
+
+比较 64、65 柜台两个改进分支。加上原有截止 `objective < 257` 后，
+64 柜台分支覆盖目标 255 和 256，65 柜台分支只覆盖目标 256。
+两个分支都保留原来的航司跨度、柜台不交叠和对称性约束。
+
+柜台占用模型将同一航班使用某个柜台的状态共享给所有包含该航班的
+时段。每个极大同时活跃集合内，每个柜台至多被一个航班使用。
+若该集合的总需求等于柜台数，则每个柜台恰用一次。对航司再用
+柜台占用约束其跨度的起点和终点。全量模型覆盖 96 个极大同时活跃
+集合，峰值模型只覆盖需求至少为 58 的 4 个集合，涉及 31 个航班。
+
+局部位置表模型把同一航司内的航班按时间重叠图分成连通分量。
+对每个非单点分量，分别枚举航司达到最小跨度、以及增加一个柜台时的
+相对起始位置。任何更宽的航司范围都会使目标达到 257 或以上。
+枚举完全结束的 53 个分量生成 7200 个位置元组，将航司跨度与该分量
+的所有偏移量放入同一个 CP-SAT 表约束。原模型继续约束不同航司
+以及不同分量之间共享的柜台位置。
+
+独立遍历了 53 张表的全部候选局部排布，核对元组集合完全一致。
+以下每次运行用 3 个 worker。同一批并行最多 12 个 worker，8 次
+求解的进程墙钟时间之和为 1723.331 秒。
+
+| 模型 | 64 柜台搜索变量数 | 墙钟秒 | 65 柜台搜索变量数 | 墙钟秒 |
+| --- | ---: | ---: | ---: | ---: |
+| 原分支对照 | 5899 | 300.217 | 1288 | 300.163 |
+| 全量柜台占用 | 40887 | 300.762 | 38760 | 300.928 |
+| 峰值柜台占用 | 8339 | 130.342 | 6099 | 130.339 |
+| 航司局部位置表 | 8871 | 130.363 | 2495 | 130.217 |
+
+8 次均返回 `UNKNOWN`，64 和 65 柜台的分支下界分别为 255 和
+256，均未找到低于 257 的可行排布。全量占用明显增大了预处理后
+进入搜索的模型。峰值占用减少了额外变量，在 130 秒预算内同样没有
+收紧目标界。日志位于 `build/hard-instance-analysis/accap-occupancy`。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+trial=build/hard-instance-analysis/accap-occupancy-replay
+data="$challenge/2024/accap/accap_a30_f300_t120.json"
+mkdir -p "$trial"
+python3 "$docs/accap_band_projection.py" "$data" "$trial/airline_pairs.dzn"
+python3 "$docs/accap_offset_tables.py" "$data" "$trial/offset-tables.mzn"
+sat_params='extra_subsolvers:"max_lp" use_strong_propagation_in_disjunctive:true use_optimization_hints:false'
+for group in control:occupancy focused:tables; do
+  for variant in "${group%:*}" "${group#*:}"; do
+    for extra in 0 1; do
+      fields="extra_counters=$extra;"
+      case "$variant" in
+        control) model="$docs/accap_counter_branch.mzn"; budget=305 ;;
+        occupancy) model="$docs/accap_counter_occupancy.mzn"; fields="$fields minimum_occupancy_load=0;"; budget=305 ;;
+        focused) model="$docs/accap_counter_occupancy.mzn"; fields="$fields minimum_occupancy_load=58;"; budget=135 ;;
+        tables) model="$trial/offset-tables.mzn"; budget=135 ;;
+      esac
+      label="$variant-$extra"
+      minizinc --solver com.google.ortools.sat --compile --no-output-ozn -I "$docs" \
+        --output-fzn-to-file "$trial/$label.fzn" -D "$fields" \
+        "$model" "$data" "$docs/accap_incumbent_257.dzn" "$trial/airline_pairs.dzn"
+      python3 "$docs/run_experiment.py" "$trial/$label.fzn" "$trial/$label-run" \
+        --workers 3 --seconds "$budget" --parameters="$sat_params" &
+    done
+  done
+  wait
+done
+```
+
 ## traininstance2
 
 - 原 MPS 把每辆列车的末站人数乘以到达时间，展开为 501 个载客量取值
