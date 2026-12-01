@@ -1065,6 +1065,152 @@ python3 "$docs/run_experiment.py" "$trial/original_free_20.fzn" "$trial/original
   --workers 3 --seconds 95 --parameters='extra_subsolvers:"max_lp"'
 ```
 
+### 强信号阈值与超载分支
+
+令 `G[t,p]` 表示基站 `t` 的功率至少为 `p`。若手机 `h`
+连接到 `t`，当 `t` 的功率不超过 `p` 时，任一竞争基站 `q`
+的功率都不能超过一个由信号比较决定的阈值 `b`。这条条件可以写成
+三个文字的子句：
+
+```text
+not connect[h,t] OR G[t,p+1] OR not G[q,b+1]
+```
+
+竞争基站编号较小时，比较必须严格大于其信号。每对基站的阈值随
+主基站功率单调变化，相邻功率给出相同阈值时只需保留较高功率对应的
+子句。逐一穷举了 1352 种不同衰减系数、覆盖门槛和并列规则组合下的
+全部功率对，子句与直接比较完全一致。
+
+完整原生模型要求每部手机恰选一个满足最强信号和覆盖门槛的基站。
+每座基站的负载是所有连接手机需求之和，超过容量时该站的全部手机
+均不计分。固定参考功率后，1 个 worker 用 2.089 秒重得 213。
+共享版将多个连接共用的同一对基站的相同阈值比较提出来，只建一次。
+
+| 允许得分 214–219 的模型 | 变量数 | 约束数 | CP-SAT 上界 | 墙钟秒 |
+| --- | ---: | ---: | ---: | ---: |
+| 原 FlatZinc | — | — | 219 | 390.589 |
+| 完整阈值 | 6862 | 208998 | **217** | 391.460 |
+| 共享 5943 组比较的完整阈值 | 12805 | 100026 | 218 | 240.662 |
+
+表中原生变量和约束数在预处理之前统计。三次均用 6 个 worker，
+返回 `UNKNOWN`，未找到得分超过 213 的排布。完整阈值模型的
+`bool_core` 先后排除了 219 和 218，最终响应中的上界也是 217。
+由于原可行排布在该模型中有相同得分，原问题全局上界缩到 **217**。
+
+另一个松弛只给计分手机分配最强基站，暂时漏计同站未计分手机的需求。
+对已经超载的候选基站，取一组需求超过容量的手机，从最强信号比较
+推出让这些手机必然连接到该站的功率条件。只要这些条件同时成立，
+该基站就不能计分。每条子句都重新核对手机需求和所有竞争基站阈值。
+若最强基站的信号达不到原覆盖门槛，也可用相同的比较条件排除该组合。
+
+| 松弛加入的子句数 | CP-SAT 松弛目标 | 按原模型回算 | 生成的新子句数 | 墙钟秒 |
+| ---: | ---: | --- | ---: | ---: |
+| 0 | 219 | 75 | 27 | 6.358 |
+| 27 | 219 | 12 部手机不满足覆盖门槛 | 40 | 8.033 |
+| 67 | 219 | 65 | 25 | 15.276 |
+| 92 | 219 | 11 部手机不满足覆盖门槛 | 39 | 8.086 |
+
+四轮的松弛目标均碰到输入上界 219，产生的 131 条子句未闭合该松弛。
+将第一轮功率固定回原始 FlatZinc，CP-SAT 用 1.426 秒复验为 75。
+
+继续在原 FlatZinc 上按超载状态分支，所有功率仍可在原域自由取值。
+参考排布中的超载基站为 2、13、28、38、45、50。固定同一组超载
+标记时，6 个 worker 用 23.172 秒排除所有得分 214 至 219 的排布。
+只允许这六座中恰好一座恢复、其余基站保持状态时，3 个 worker 用
+34.007 秒返回 `INFEASIBLE`。这些限制针对的是负载状态，因此
+即使某组功率与参考排布相距很远，也包括在相应证明里。
+只新增一座超载基站且原六座维持超载的分支，3 个 worker 用
+200.844 秒返回 `UNKNOWN`，保留输入上界 219。记恢复数为
+`R`、新增超载数为 `N`，两个已关分支合起来给出
+`R + 2N >= 2`。生成端点模型时，从原 FlatZinc 重建两个分支并逐字节
+核对输入，检查两份 CP-SAT 不可行日志后才加入该约束。
+
+以下命令使用上面已核验的参考功率与全局上界 219。各求解命令
+按顺序运行即可复现，两个长跑对照均使用相同的 worker 组合与随机种子。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2025/tower/tower_500_500_50_300-05.dzn"
+source=datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn
+trial=build/hard-instance-analysis/tower-capacity-replay
+ref="$docs/tower_incumbent_213.dzn"
+profile='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"core" subsolvers:"quick_restart" subsolvers:"objective_lb_search_max_lp" random_seed:2'
+mkdir -p "$trial"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/control.fzn" --original "$source"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/exact.pbtxt" --exact
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/shared.pbtxt" --exact --shared
+for model in control.fzn exact.pbtxt shared.pbtxt; do
+  limit=395
+  if [ "$model" = shared.pbtxt ]; then limit=245; fi
+  python3 "$docs/run_experiment.py" "$trial/$model" "$trial/${model%.*}-run" \
+    --workers 6 --seconds "$limit" --parameters="$profile"
+done
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/fixed.pbtxt" \
+  --exact --lower 213 --upper 213 --reference "$ref"
+python3 "$docs/run_experiment.py" "$trial/fixed.pbtxt" "$trial/fixed-run" \
+  --workers 1 --seconds 35 --parameters='fix_variables_to_their_hinted_value:true'
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/mask.fzn" --original "$source" --mask "$ref"
+python3 "$docs/run_experiment.py" "$trial/mask.fzn" "$trial/mask-run" \
+  --workers 6 --seconds 195 --parameters="$profile"
+branch_profile='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:2'
+for branch in recovery new; do
+  recover=0
+  newly_overloaded=0
+  if [ "$branch" = recovery ]; then recover=1; else newly_overloaded=1; fi
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/mask-$branch.fzn" \
+    --original "$source" --mask "$ref" --mask-changes "$recover" "$newly_overloaded"
+  python3 "$docs/run_experiment.py" "$trial/mask-$branch.fzn" "$trial/mask-$branch-run" \
+    --workers 3 --seconds 205 --parameters="$branch_profile"
+done
+```
+
+用 CP-SAT 的松弛解生成容量和覆盖子句，再把这些子句加回下一次求解。
+
+```sh
+relax_profile='extra_subsolvers:"max_lp" random_seed:2'
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/relaxed.pbtxt" --lower 210
+python3 "$docs/run_experiment.py" "$trial/relaxed.pbtxt" "$trial/relaxed-run" \
+  --workers 6 --seconds 75 --parameters="$relax_profile"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/cuts-0.json" \
+  --refine "$trial/relaxed-run/result.json"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/fixed-75.fzn" \
+  --original "$source" --lower 0 --upper 300 --reference "$trial/cuts-0.dzn"
+python3 "$docs/run_experiment.py" "$trial/fixed-75.fzn" "$trial/original-75-run" \
+  --workers 1 --seconds 25
+for iteration in 1 2 3; do
+  previous="$trial/cuts-$((iteration - 1)).json"
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/relaxed-$iteration.pbtxt" \
+    --lower 210 --cuts "$previous"
+  python3 "$docs/run_experiment.py" "$trial/relaxed-$iteration.pbtxt" "$trial/relaxed-$iteration-run" \
+    --workers 6 --seconds 40 --parameters="$relax_profile"
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/cuts-$iteration.json" \
+    --refine "$trial/relaxed-$iteration-run/result.json" --cuts "$previous"
+done
+```
+
+将完整阈值模型已得上界 217 带入后续搜索。第一组直接以计分文字之和
+作为目标，仍检查 214 至 217。第二组在原始 FlatZinc 上单查得分
+217，使用上述两个超载分支的证据排除已证明不可行的区域。
+两组各用 6 个 worker，分别在 280.808 和 170.778 秒返回
+`UNKNOWN`，上界均为 217。
+
+最终已回验可行值为 **213**，全局上界为 **217**。本轮 14 次
+CP-SAT 求解的进程墙钟时间之和为 1773.588 秒，并行最多 12 个
+worker。原始日志和结果位于
+`build/hard-instance-analysis/tower-capacity-cuts`。
+
+```sh
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/direct.pbtxt" \
+  --exact --direct --lower 214 --upper 217
+python3 "$docs/run_experiment.py" "$trial/direct.pbtxt" "$trial/direct-run" \
+  --workers 6 --seconds 285 --parameters="$profile"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/endpoint.fzn" \
+  --original "$source" --lower 217 --upper 217 --mask "$ref" \
+  --outside-mask-proofs "$trial/mask-run/result.json" "$trial/mask-recovery-run/result.json"
+python3 "$docs/run_experiment.py" "$trial/endpoint.fzn" "$trial/endpoint-run" \
+  --workers 6 --seconds 175 --parameters="$profile"
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按
