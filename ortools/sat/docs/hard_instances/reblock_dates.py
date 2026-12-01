@@ -235,7 +235,7 @@ def add_hint(model, values, dates):
     model.write_text(text + f'solution_hint {{ vars: {list(range(len(names)))} values: {assignment} }}\n')
 
 
-def verify_native_solution(original, model, response):
+def verify_native_solution(original, model, response, *, output=None):
     names = re.findall(r'^variables \{ name: "([^"]+)" domain:', model.read_text(), re.M)
     solution = list(map(int, re.findall(r'^solution:\s*(-?\d+)$', response.read_text(), re.M)))
     if len(names) != len(solution) or not names:
@@ -259,7 +259,10 @@ def verify_native_solution(original, model, response):
         csv_path = Path(folder) / 'solution.csv'
         with csv_path.open('w', newline='') as stream:
             csv.writer(stream).writerows((v, values[v]) for v in columns)
-        return verify(original, csv_path, True)
+        cost = verify(original, csv_path, True)
+        if output is not None:
+            output.write_bytes(csv_path.read_bytes())
+        return cost
 
 
 def main():

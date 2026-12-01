@@ -15,6 +15,7 @@ from doon_components import write_augmented_mps
 from reblock_closures import close_requirements, read, required_loads, strengthen
 from reblock_cost_window import (
     by_time,
+    floor_scaled,
     price_constraints,
     priced_budget,
     timeline_expression,
@@ -208,12 +209,17 @@ def verified_bound(model, result_file):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('source', 'cover_point', 'incumbent', 'prices', 'lower_result', 'output'):
+    for name in ('source', 'cover_point', 'incumbent', 'prices'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('lower_result', type=Path, nargs='?',
+                        help='Prior rounded solve; omit to derive a lower bound directly from date costs')
+    parser.add_argument('output', type=Path)
     parser.add_argument('--insertion-splits', type=int, nargs='+', default=[],
                         help='Split these omission cases by which resource blocks insertion at the last period')
     parser.add_argument('--reverse-covers', action='store_true',
                         help='Strengthen the all-mined branch using successor closure and suffix capacity')
+    parser.add_argument('--all-omissions', action='store_true',
+                        help='Cover every first omission without removing masks by enumeration')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     with localcontext(prec=60), TemporaryDirectory() as directory:
@@ -225,9 +231,12 @@ def main():
         periods = max(t for _, t in indices) + 1
         cutoff = verify(args.source, args.incumbent, True)
         costs = by_time({v: Decimal(co.get('obj', 0)) for v, co in columns.items()}, blocks, periods)
-        plain = Path(directory) / 'plain.mps'
-        write_rounded_mps(lifted, plain, costs, cutoff)
-        lower = verified_bound(plain, args.lower_result)
+        if args.lower_result is None:
+            lower = sum(min(map(floor_scaled, row)) for row in costs)
+        else:
+            plain = Path(directory) / 'plain.mps'
+            write_rounded_mps(lifted, plain, costs, cutoff)
+            lower = verified_bound(plain, args.lower_result)
         priced = priced_budget(lifted, args.prices, cutoff, blocks, periods, True)
         base = Path(directory) / 'priced.mps'
         write_rounded_mps(lifted, base, costs, cutoff, priced)
@@ -236,18 +245,24 @@ def main():
         optional, domains = terminal_domains(blocks, periods, priced, fixed)
         precedences = [tuple(map(int, row.split('_')[1:3]))
                        for row in rows if row.startswith('PREC_') and row.endswith('_0')]
-        accepted, rejected = terminal_patterns(periods, priced, optional, domains, precedences)
-        if any(not any(mask and min(mask) == b for mask in accepted) for b in args.insertion_splits):
+        if args.all_omissions:
+            all_mined = True
+            first_omissions, rejected = set(optional), []
+        else:
+            accepted, rejected = terminal_patterns(periods, priced, optional, domains, precedences)
+            all_mined = frozenset() in accepted
+            first_omissions = {min(mask) for mask in accepted if mask}
+            print(f'{len(optional)} optional blocks, {len(accepted)} retained patterns, '
+                  f'{len(rejected)} patterns rejected by the priced bound')
+        if not set(args.insertion_splits) <= first_omissions:
             parser.error('every insertion split needs a retained first-omitted branch')
-        print(f'{len(optional)} optional blocks, {len(accepted)} retained patterns, '
-              f'{len(rejected)} patterns rejected by the priced bound')
         if rejected:
             write_exclusion_check(args.source, lifted, args.output / 'excluded.mzn',
                                   periods - 1, optional, rejected, priced)
             write_projected_exclusion(args.output / 'excluded-projected.mzn', periods, priced,
                                       optional, domains, precedences, rejected)
 
-        if frozenset() in accepted:
+        if all_mined:
             branch = args.output / 'all-mined.mps'
             write_branch(base, branch, rounded, periods - 1,
                          lower, optional, optional, None, [])
@@ -255,14 +270,13 @@ def main():
                 write_reverse_covers(branch, args.output / 'all-mined-reverse.mps',
                                      blocks, periods, precedences)
         for i, block in enumerate(optional):
-            remaining = [mask for mask in accepted if mask and min(mask) == block]
-            if not remaining:
+            if block not in first_omissions:
                 continue
             excluded = [mask for mask in rejected if mask and min(mask) == block]
             branch = args.output / f'omit-{block}.mps'
             write_branch(base, branch, rounded, periods - 1,
                          lower, optional, optional[:i], block, excluded)
-            print(f'First omitted {block}: {len(remaining)} retained patterns')
+            print(f'First omitted block {block}')
             if block in args.insertion_splits:
                 if costs[block][periods - 1] >= 0:
                     raise ValueError(f'last-period insertion does not improve the original cost for block {block}')
