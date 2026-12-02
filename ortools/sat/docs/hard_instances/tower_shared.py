@@ -36,7 +36,7 @@ def read_power(log):
     return list(map(int, (matches[-1][0] or matches[-1][1]).split(',')))
 
 
-def verify_power(attenuation, rounded, capacity, demand, signal, power):
+def evaluate_power(attenuation, rounded, capacity, demand, signal, power):
     if len(power) != len(capacity) or any(not 1 <= p <= 10 for p in power):
         raise ValueError('invalid power assignment')
     load = [0] * len(capacity)
@@ -47,6 +47,11 @@ def verify_power(attenuation, rounded, capacity, demand, signal, power):
             raise ValueError(f'handset {h + 1} violates coverage')
         load[t] += demand[h]
         assignment.append(t)
+    return assignment, load
+
+
+def verify_power(attenuation, rounded, capacity, demand, signal, power):
+    assignment, load = evaluate_power(attenuation, rounded, capacity, demand, signal, power)
     return sum(load[t] <= capacity[t] for t in assignment)
 
 

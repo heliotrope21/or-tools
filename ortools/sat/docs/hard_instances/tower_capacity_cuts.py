@@ -4,7 +4,7 @@ import argparse
 from bisect import bisect_right
 from collections import defaultdict
 import hashlib
-from itertools import accumulate
+from itertools import accumulate, groupby
 import json
 from pathlib import Path
 import re
@@ -323,6 +323,111 @@ def add_power_window(model, at_least, reference, radius, unrestricted, outside):
             model.disjunction([negative(lit)])
 
 
+def add_one_far_tower(data, model, at_least, reference, radius, unrestricted, escapes, loads,
+                      *, good=None, served=None):
+    """Keep exactly one window violation and prune attachments by its possible directions."""
+    lower = [max(data.lower[t], p - radius) if t + 1 not in unrestricted else data.lower[t]
+             for t, p in enumerate(reference)]
+    upper = [min(MAX_POWER, p + radius) if t + 1 not in unrestricted else MAX_POWER
+             for t, p in enumerate(reference)]
+    violations = []
+    scenarios = []
+    for t in data.towers:
+        if t + 1 in unrestricted:
+            continue
+        for lit, down in [(negative(at_least(t, lower[t])), True), (at_least(t, upper[t] + 1), False)]:
+            if lit == -1:
+                continue
+            violations.append(lit)
+            if escapes and t + 1 not in escapes:
+                model.disjunction([negative(lit)])
+                continue
+            lo, hi = lower.copy(), upper.copy()
+            if down:
+                lo[t], hi[t] = data.lower[t], lower[t] - 1
+            else:
+                lo[t], hi[t] = upper[t] + 1, MAX_POWER
+            scenarios.append((lit, lo, hi))
+    model.cardinality(violations, True)
+
+    possible = defaultdict(lambda: defaultdict(list))
+    for t in data.towers:
+        for h, attach in loads[t]:
+            supporting = []
+            for lit, lo, hi in scenarios:
+                p = hi[t]
+                if p < data.candidates[h][t]:
+                    continue
+                limits = data.winner_limits(h, t, p)
+                if all(limit >= bound for limit, bound in zip(limits, lo, strict=True)):
+                    supporting.append(lit)
+                    if good is not None:
+                        possible[lit][h].append(t)
+            if len(supporting) < len(scenarios):
+                model.disjunction([negative(attach), *supporting])
+
+    if good is not None:
+        for lit, _, _ in scenarios:
+            add_scenario_load_bounds(data, model, lit, possible[lit], good, served)
+
+
+def add_scenario_load_bounds(data, model, guard, possible, good, served):
+    if len(possible) != len(data.demand):
+        model.disjunction([negative(guard)])
+        return
+    candidates = defaultdict(set)
+    mandatory = defaultdict(set)
+    for h, towers in possible.items():
+        for t in towers:
+            candidates[t].add(h)
+        if len(towers) == 1:
+            mandatory[towers[0]].add(h)
+    for t in data.towers:
+        capacity = data.capacity[t]
+        required = sum(data.demand[h] for h in mandatory[t])
+        if required > capacity:
+            model.disjunction([negative(guard), negative(good[t])])
+        elif sum(data.demand[h] for h in candidates[t]) <= capacity:
+            model.disjunction([negative(guard), good[t]])
+        elif mandatory[t]:
+            optional = sorted(data.demand[h] for h in candidates[t] - mandatory[t])
+            count = len(mandatory[t]) + bisect_right(list(accumulate(optional)), capacity - required)
+            terms = {v: 1 for h, v in served[t] if h in candidates[t]}
+            model.linear(f'conditional_served_{t}', {**terms, good[t]: -count}, -count, 0, guard)
+
+
+def add_exact_far_count(data, model, at_least, reference, radius, unrestricted, count, required, loads):
+    lower = [max(data.lower[t], p - radius) if t + 1 not in unrestricted else data.lower[t]
+             for t, p in enumerate(reference)]
+    upper = [min(MAX_POWER, p + radius) if t + 1 not in unrestricted else MAX_POWER
+             for t, p in enumerate(reference)]
+    literals = [(t + 1, lit) for t in data.towers
+                for lit in (negative(at_least(t, lower[t])), at_least(t, upper[t] + 1)) if lit != -1]
+    offset = sum(lit < 0 for _, lit in literals)
+    terms = {negative(lit) if lit < 0 else lit: -1 if lit < 0 else 1 for _, lit in literals}
+    model.linear('far_tower_count', terms, count - offset, count - offset)
+    if required:
+        model.disjunction([lit for t, lit in literals if t in required])
+
+    for t in data.towers:
+        for h, attach in loads[t]:
+            impossible = []
+            for p in range(data.candidates[h][t], MAX_POWER + 1):
+                limits = data.winner_limits(h, t, p)
+                # A rival unable to stay in its window must move down.
+                needed = {q + 1 for q, limit in enumerate(limits) if limit < lower[q]}
+                if not lower[t] <= p <= upper[t]:
+                    needed.add(t + 1)
+                if (any(limit < minimum for limit, minimum in zip(limits, data.lower, strict=True))
+                        or len(needed) > count
+                        or (required and len(needed) == count and needed.isdisjoint(required))):
+                    impossible.append(p)
+            for _, block in groupby(enumerate(impossible), key=lambda item: item[1] - item[0]):
+                levels = [p for _, p in block]
+                model.disjunction([negative(attach), negative(at_least(t, levels[0])),
+                                   at_least(t, levels[-1] + 1)])
+
+
 def add_capacity_count_bounds(data, model, at_least, good, served, loads, scoring, retained):
     previously_unscored = {h for h, literal in enumerate(scoring) if literal not in retained}
     for t in data.towers:
@@ -360,7 +465,8 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
                 balanced_load=False, handset_score=False, lost_reference=None, forced_winners=False,
                 loss_proofs=(), metric='score', minimal_power=False, gain_proofs=(),
                 overload_mask=None, new_overloads=None, new_overload_proofs=(),
-                score_counts=False, target_score=None, power_window=None, capacity_counts=False):
+                score_counts=False, target_score=None, power_window=None, capacity_counts=False,
+                escape_towers=None, far_load_bounds=False, exact_far_count=None, required_far=()):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -547,7 +653,15 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
         add_handset_counts(model, scoring, retained, score,
                            lower if target_score is None else target_score,
                            upper if target_score is None else target_score, lost_min, lost_max)
-    if power_window is not None:
+    if escape_towers is not None:
+        radius, unrestricted, _ = power_window
+        add_one_far_tower(data, model, at_least, reference, radius, unrestricted, escape_towers, loads,
+                          good=good if far_load_bounds else None, served=served)
+    elif exact_far_count is not None:
+        radius, unrestricted, _ = power_window
+        add_exact_far_count(data, model, at_least, reference, radius, unrestricted, exact_far_count,
+                            required_far, loads)
+    elif power_window is not None:
         add_power_window(model, at_least, reference, *power_window)
     if capacity_counts:
         add_capacity_count_bounds(data, model, at_least, good, served, loads, scoring, retained)
@@ -752,6 +866,15 @@ def main():
                         help='Exclude this power window after checking its FlatZinc optimum')
     window.add_argument('--outside-native-power-window', type=Path, metavar='RESULT',
                         help='Exclude a window proved infeasible by the same native model over the full score interval')
+    far = parser.add_mutually_exclusive_group()
+    far.add_argument('--one-far-tower', action='store_true', help='Require exactly one tower outside the window')
+    far.add_argument('--exact-far-towers', type=int, help='Require this many towers outside the window')
+    parser.add_argument('--require-far-from', type=int, nargs='+', default=[], metavar='TOWER',
+                        help='With --exact-far-towers, require a deviation among these tower IDs')
+    parser.add_argument('--escape-towers', type=int, nargs='+', default=[], metavar='TOWER',
+                        help='Restrict which tower may be outside the window in the one-far-tower branch')
+    parser.add_argument('--far-load-bounds', action='store_true',
+                        help='Use the possible and mandatory attachments in each one-far scenario to bound loads')
     parser.add_argument('--window-radius', type=int, default=1, help='Power radius around the reference solution')
     parser.add_argument('--window-unrestricted', type=int, nargs='+', default=[], metavar='TOWER',
                         help='One-based tower IDs with unrestricted power inside the window')
@@ -779,6 +902,14 @@ def main():
         parser.error('a native power window requires --exact and --reference')
     if args.inside_power_window and args.minimal_power:
         parser.error('power normalization can change membership in the restricted window')
+    if (args.one_far_tower or args.exact_far_towers is not None) and not (
+        args.outside_power_window or args.outside_native_power_window
+    ):
+        parser.error('a deviation count requires an outside-window model')
+    if (args.escape_towers or args.far_load_bounds) and not args.one_far_tower:
+        parser.error('--escape-towers and --far-load-bounds require --one-far-tower')
+    if args.require_far_from and args.exact_far_towers is None:
+        parser.error('--require-far-from requires --exact-far-towers')
     if args.objective == 'gain' and (not args.lost_reference or args.lost_reference[0] != args.lost_reference[1]):
         parser.error('--objective gain needs one exact loss count')
     if args.lost_reference and (args.outside_loss_proofs or args.outside_gain_proofs):
@@ -802,6 +933,14 @@ def main():
     unrestricted = set(args.window_unrestricted)
     if args.window_radius < 0 or any(t < 1 or t > len(data.towers) for t in unrestricted):
         parser.error('a power window needs a nonnegative radius and valid unrestricted tower IDs')
+    escapes = set(args.escape_towers)
+    if any(t < 1 or t > len(data.towers) or t in unrestricted for t in escapes):
+        parser.error('escape tower IDs must be among the towers restricted by the window')
+    required_far = set(args.require_far_from)
+    if any(t < 1 or t > len(data.towers) or t in unrestricted for t in required_far):
+        parser.error('required tower IDs must be among the towers restricted by the window')
+    if args.exact_far_towers is not None and not 2 <= args.exact_far_towers <= len(data.towers) - len(unrestricted):
+        parser.error('--exact-far-towers must be between 2 and the number of restricted towers')
     reference = read_power(args.reference) if args.reference else None
     if reference is not None:
         score = verify_power(data.attenuation, data.rounded, data.capacity, data.demand, data.signal, reference)
@@ -859,7 +998,9 @@ def main():
                     raise ValueError('the power-window proof must use the same full-interval model inside the window')
             print('Verified the native power-window infeasibility proof')
         write_model(data, args.output, args.lower, args.upper, args.exact, cuts, **options,
-                    target_score=args.target_score, power_window=power_window)
+                    target_score=args.target_score, power_window=power_window,
+                    escape_towers=escapes if args.one_far_tower else None, far_load_bounds=args.far_load_bounds,
+                    exact_far_count=args.exact_far_towers, required_far=required_far)
 
 
 if __name__ == '__main__':

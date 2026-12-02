@@ -1741,6 +1741,147 @@ solve audit-capacity-213 1 7 'fix_variables_to_their_hinted_value:true'
 wait "$capacity_pid"
 ```
 
+### 按单座基站偏离方向分支
+
+记 `F` 为那 23 座基站中偏离参考功率至少 2 档的数量。此前
+排除了 `F = 0`，本轮在完整的 214–217 分区间上检查 `F = 1`，
+保留 `L >= 13` 和 `N >= 2`。原生模型有 42 个可能的偏离方向，
+每座基站的上调和下调阈值互斥。因此对所有方向文字施加
+`exactly_one`，即可表示恰好一座偏离。分组试验把候选范围之外
+的方向文字固定为假。
+
+每个方向对应一个功率盒。偏离基站只能向指定方向越过窗口，其余
+22 座在参考功率上下 1 档内，旧窗口原已放开的 27 座保留原域。
+要判断手机在这个盒中能否连接到某座基站，可将该站功率取上界，
+其余基站取下界，再检查原覆盖门槛、最强信号和并列规则。若这个
+赋值都不能连到该站，整个盒中都可以排除这一连接。模型将每个
+连接文字蕴含到支持它的偏离方向的析取。三组首轮试验的预处理模型
+分别保留 4,712、4,076 和 3,466 个变量。
+
+较小的半组进一步拆为四个三站分支。给定偏离方向，若某部手机只剩
+一个候选基站，它的需求就计入该站的必需负载。必需负载已超容量时，
+该方向会固定基站超载。所有候选手机的总需求都在容量内时，基站
+一定未超载。其余有必需负载的基站先从容量扣除必需需求，再按可选
+需求从小到大计入最多能容纳的人数，得到该方向下的计分人数上界。
+穷举核对了 32,000 个小型功率赋值和 4,645 个带方向条件的负载赋值。
+
+再定义 `F_all` 为全部 50 座基站中偏离至少 2 档的数量。检查
+`F_all = 1` 时，上一轮的 `F >= 1` 保证唯一的偏离者仍在那
+23 座里，其余 49 座都必须在参考功率上下 1 档内。这个分支也用
+方向及负载筛选，并保留完整的 214–217 分区间。CP-SAT 用
+3 个 worker、7.055 秒返回 `INFEASIBLE`。因此任何超过 213 分的方案
+都必须满足 **`F_all >= 2`**，其中至少一座来自已知的 23 座。
+
+对 `F_all = 2`，把方向文字的和直接固定为 2，并加入已知 23 座
+中至少一座偏离的条件。判断一部手机能否以某个功率档连接给定
+基站时，可以数出必须偏离的基站。若该站功率本身越界，计入该站。
+若某竞争基站能允许的最高功率低于其窗口下限，就必须让该竞争
+基站向下偏离。超过两座，或恰好两座且均在那 23 座之外时，
+排除该连接与功率档的组合。对方向计数、指定基站集合与连接筛选，
+穷举核对了 23,040 个小型赋值。
+
+217 分另用信号事件编码复查。每部手机按强度和基站编号枚举功率
+阈值事件，由第一个成立的事件确定连接。按同一参考解在该模型上
+加入 `L >= 13`、`N >= 2`、`F >= 1`，并由 217 分推出
+`G >= 17`。发射事件模型时单独检查了两个计分集合、44 座原未
+超载基站和 42 个偏离方向，旧窗口的 MiniZinc 输入也可逐字节重建。
+MiniZinc 生成 FlatZinc，求解使用本地 CP-SAT。
+
+| 运行 | 偏离基站范围 | worker | CP-SAT 结果 | 得分上界 | 进程墙钟秒 |
+| --- | --- | ---: | --- | ---: | ---: |
+| `one-far` | 23 座中的一座 | 6 | `UNKNOWN` | 217 | 370.675 |
+| `one-far-first` | 1、5、6、8、11、12、15、18、20、22、23 | 3 | `UNKNOWN` | 217 | 240.545 |
+| `one-far-second` | 26、30、33、34、35、37、39、40、41、43、44、47 | 3 | `UNKNOWN` | 217 | 240.442 |
+| `one-far-small-1` | 26、30、33 | 3 | `UNKNOWN` | 217 | 95.830 |
+| `one-far-small-2` | 34、35、37 | 3 | `UNKNOWN` | 217 | 95.752 |
+| `one-far-small-3` | 39、40、41 | 3 | `UNKNOWN` | 217 | 95.752 |
+| `one-far-small-4` | 43、44、47 | 3 | `UNKNOWN` | 217 | 95.696 |
+| `one-far-all50` | 50 座中恰好一座，且在已知 23 座内 | 3 | `INFEASIBLE` | | 7.055 |
+| `two-far-all50` | 50 座中恰好两座，至少一座来自已知 23 座 | 3 | `UNKNOWN` | 217 | 35.953 |
+| `endpoint-events` | 固定 217 分，信号事件编码，`F >= 1` | 6 | `UNKNOWN` | 217 | 511.651 |
+
+全局最优值区间仍为 **[213, 217]**。尚待判定的区域满足
+`F_all >= 2`，其中 `F = 1` 的分支还需要至少一座来自其余
+27 座基站的偏离。十次 CP-SAT 运行的进程墙钟累计
+1789.351 秒，从试验目录创建到最后一份结果写入共 782.057 秒，
+并行最多 12 个 worker。日志位于
+`build/hard-instance-analysis/tower-far-branches`。
+
+复跑沿用上一节的本地路径、`free27`、`common`、`loss` 和
+`gain`。其中 `common` 使用 214–217 分区间及此前的超载证明。
+按下列命令重建的九份原生输入和信号事件 FlatZinc 正文均与求解输入
+逐字节一致。
+
+```bash
+trial=build/hard-instance-analysis/tower-far-branches-replay
+power_trials=build/hard-instance-analysis/tower-power-score
+mkdir -p "$trial"
+window=(--outside-native-power-window "$power_trials/inside-27-capacity-run/result.json"
+  --window-unrestricted "${free27[@]}")
+first=(1 5 6 8 11 12 15 18 20 22 23)
+second=(26 30 33 34 35 37 39 40 41 43 44 47)
+full='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:6'
+branch='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:6'
+compact='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"quick_restart_no_lp" random_seed:7'
+events='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"default_lp" subsolvers:"no_lp" subsolvers:"quick_restart_no_lp" subsolvers:"core" random_seed:6'
+generate() {
+  local name=$1
+  shift
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" \
+    "${common[@]}" "${loss[@]}" "${gain[@]}" "${window[@]}" \
+    --capacity-counts --one-far-tower "$@"
+}
+solve() {
+  python3 "$docs/run_experiment.py" "$trial/$1.pbtxt" "$trial/$1-run" \
+    --workers "$2" --seconds "$3" --parameters="$4"
+}
+
+generate one-far
+solve one-far 6 375 "$full" &
+all_pid=$!
+generate one-far-first --escape-towers "${first[@]}"
+solve one-far-first 3 245 "$branch" &
+first_pid=$!
+generate one-far-second --escape-towers "${second[@]}"
+solve one-far-second 3 245 "$branch" &
+second_pid=$!
+wait "$first_pid" "$second_pid"
+
+python3 "$docs/tower_event_model.py" "$data" "$trial/endpoint-events.mzn" \
+  --hint-log "$ref" --target-score 217 --min-loss 13 --min-new-overloads 2 \
+  --outside-radius 1 --min-far-towers 1 --unrestricted "${free27[@]}"
+"$dataset_root/mzn-build/minizinc" \
+  --stdlib-dir "$dataset_root/libminizinc/share/minizinc" --solver "$dataset_root/cp-sat.msc" \
+  --compile --no-output-ozn --output-fzn-to-file "$trial/endpoint-events.fzn" "$trial/endpoint-events.mzn"
+python3 "$docs/run_experiment.py" "$trial/endpoint-events.fzn" "$trial/endpoint-events-run" \
+  --workers 6 --seconds 515 --parameters="$events" &
+events_pid=$!
+
+groups=('26 30 33' '34 35 37' '39 40 41' '43 44 47')
+for i in 0 1 2 3; do
+  read -ra stations <<< "${groups[$i]}"
+  generate "one-far-small-$((i+1))" --far-load-bounds --escape-towers "${stations[@]}"
+done
+wait "$all_pid"
+for i in 1 3; do
+  solve "one-far-small-$i" 3 100 "$compact" &
+  part_pid=$!
+  solve "one-far-small-$((i+1))" 3 100 "$compact"
+  wait "$part_pid"
+done
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/one-far-all50.pbtxt" \
+  "${common[@]}" "${loss[@]}" "${gain[@]}" --capacity-counts \
+  --outside-power-window "$fzn" "$history/original-radius-one-proof/result.json" \
+  --one-far-tower --far-load-bounds --escape-towers "${first[@]}" "${second[@]}"
+solve one-far-all50 3 40 "$compact"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/two-far-all50.pbtxt" \
+  "${common[@]}" "${loss[@]}" "${gain[@]}" --capacity-counts \
+  --outside-power-window "$fzn" "$history/original-radius-one-proof/result.json" \
+  --exact-far-towers 2 --require-far-from "${first[@]}" "${second[@]}"
+solve two-far-all50 3 40 "$compact"
+wait "$events_pid"
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按
