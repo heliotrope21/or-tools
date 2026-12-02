@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shlex
 from tempfile import TemporaryDirectory
 
 from reblock_prefix import clause, linear_constraint
@@ -68,6 +69,27 @@ class TowerData:
                 invalid.append((h, t))
         loads = [sum(self.demand[h] for h in phones) for phones in attached]
         return attached, loads, invalid
+
+    def minimize_powers(self, reference):
+        attached, _, invalid = self.evaluate(reference)
+        if invalid:
+            raise ValueError('power normalization requires a covered assignment')
+        powers = self.lower.copy()
+        while True:
+            updated = powers.copy()
+            for t, phones in enumerate(attached):
+                for h in phones:
+                    rival = max(self.levels[h][q][powers[q]] + int(q < t)
+                                for q in self.towers if q != t)
+                    p = next(p for p in range(max(updated[t], self.min_cover[h][t]), reference[t] + 1)
+                             if self.levels[h][t][p] >= rival)
+                    updated[t] = p
+            if updated == powers:
+                break
+            powers = updated
+        if self.evaluate(powers)[0] != attached:
+            raise ValueError('power normalization changed attachments')
+        return powers
 
 
 def negative(lit):
@@ -157,19 +179,57 @@ def add_forced_winners(data, model, at_least, loads, good):
           f'{len(overloads)} overload clauses')
 
 
+def add_power_support(data, model, at_least, loads):
+    """Require a reason why a station cannot lower its power one level."""
+    count = 0
+    for t in data.towers:
+        reasons = []
+        if data.lower[t] == MAX_POWER:
+            continue
+        for h, attachment in loads[t]:
+            reason = model.var(f'power_support_{h}_{t}')
+            model.disjunction([negative(reason), attachment])
+            reasons.append(reason)
+            # At the first permitted power this handset always justifies
+            # the level. Above it, a rival must beat the reduced signal.
+            for p in range(data.candidates[h][t] + 1, MAX_POWER + 1):
+                before = data.winner_limits(h, t, p - 1)
+                after = data.winner_limits(h, t, p)
+                rivals = [at_least(q, old + 1) for q, (old, current) in enumerate(zip(before, after, strict=True))
+                          if old < current]
+                model.disjunction([negative(reason), negative(at_least(t, p)), at_least(t, p + 1), *rivals])
+        model.cardinality([negative(at_least(t, data.lower[t] + 1)), *reasons], True)
+        count += len(reasons)
+    print(f'{count} candidate witnesses for retaining power levels')
+
+
+def infeasible_body(report):
+    result = json.loads(report.read_text())
+    if result['status'] != 'INFEASIBLE' or result['returncode'] != 20:
+        raise ValueError('every loss branch must have a completed CP-SAT infeasibility result')
+    command = shlex.split((report.parent / 'command.txt').read_text())
+    if (not command or Path(command[0]).name != 'sat_runner'
+            or f'--input={result["instance"]}' not in command
+            or any(re.search(r'\bfix_variables_to_their_hinted_value\s*:\s*(true|1)\b', arg, re.I)
+                   for arg in command)):
+        raise ValueError('the proof must solve the complete native branch without fixing hints')
+    response = (report.parent / result['response']).read_text()
+    if not re.search(r'^status: INFEASIBLE$', response, re.M):
+        raise ValueError('the native response must certify infeasibility')
+    lines = Path(result['instance']).read_text().splitlines()
+    if not lines[0].startswith('name:'):
+        raise ValueError('expected a named native model')
+    return [line for line in lines[1:] if not line.startswith('solution_hint {')]
+
+
 def verified_loss_lower(body, retained, reports):
+    body = [line for line in body if not line.startswith('solution_hint {')]
     lower = 0
     for report in reports:
-        result = json.loads(report.read_text())
-        if result['status'] != 'INFEASIBLE' or result['returncode'] != 20:
-            raise ValueError('every loss branch must have a completed CP-SAT infeasibility result')
-        response = (report.parent / result['response']).read_text()
-        if not re.search(r'^status: INFEASIBLE$', response, re.M):
-            raise ValueError('the native response must certify infeasibility')
-        lines = Path(result['instance']).read_text().splitlines()
+        lines = infeasible_body(report)
         branches = [line for line in lines if line.startswith('constraints { name: "retained_reference_handsets"')]
-        if len(branches) != 1 or not lines[0].startswith('name:') or [
-            line for line in lines[1:] if line != branches[0]
+        if len(branches) != 1 or [
+            line for line in lines if line != branches[0]
         ] != body:
             raise ValueError('the loss branch must differ only in its retained-handset constraint')
         domain = re.search(r'domain: \[(\d+), (\d+)\]', branches[0])
@@ -181,9 +241,43 @@ def verified_loss_lower(body, retained, reports):
     return lower
 
 
+def change_objective(model, scoring, retained, score, lower, upper, lost_min, lost_max, metric):
+    gained = [lit for lit in scoring if lit not in retained]
+    lost = model.var('lost_handsets', lost_min, lost_max)
+    gain_min = max(0, lower - len(retained) + lost_min)
+    gain_max = min(len(gained), upper - len(retained) + lost_max)
+    if gain_min > gain_max:
+        model.disjunction([])
+        gain_min = gain_max = 0
+    gain = model.var('gained_handsets', gain_min, gain_max)
+    model.linear('lost_handsets', {**retained, lost: 1}, len(retained), len(retained))
+    model.linear('gained_handsets', {**dict.fromkeys(gained, 1), gain: -1}, 0, 0)
+    model.linear('score_change', {score: 1, gain: -1, lost: 1}, len(retained), len(retained))
+    if metric == 'loss':
+        return (f'objective {{ vars: {list(retained)} coeffs: {[-1] * len(retained)} '
+                f'domain: [{lost_min - len(retained)}, {lost_max - len(retained)}] '
+                f'offset: {len(retained)} scaling_factor: 1 }}')
+    return (f'objective {{ vars: {gained} coeffs: {[-1] * len(gained)} '
+            f'domain: [{-gain_max}, {-gain_min}] scaling_factor: -1 }}')
+
+
+def verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min, reports):
+    for report in reports:
+        branch = NativeModel()
+        branch.variables = model.variables.copy()
+        branch.rows = model.rows.copy()
+        kept = len(retained) - lost_min
+        branch.linear('retained_reference_handsets', retained, kept, kept)
+        objective = change_objective(branch, scoring, retained, score, lower, upper, lost_min, lost_min, 'gain')
+        if branch.body(objective, {}) != infeasible_body(report):
+            raise ValueError(f'the gain proof must match the regenerated branch losing {lost_min} handsets')
+        lost_min += 1
+    return lost_min
+
+
 def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shared=False, direct=False,
                 balanced_load=False, handset_score=False, lost_reference=None, forced_winners=False,
-                loss_proofs=()):
+                loss_proofs=(), metric='score', minimal_power=False, gain_proofs=()):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -310,11 +404,12 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
     terms[score] = -1
     model.linear('score', terms, 0, 0)
     retained = {}
-    if lost_reference is not None or loss_proofs:
+    if lost_reference is not None or loss_proofs or gain_proofs or metric != 'score':
         attached, load, invalid = data.evaluate(reference)
         if invalid:
             raise ValueError('a covered reference assignment is required')
         retained = {scoring[h]: 1 for t in data.towers if load[t] <= data.capacity[t] for h in attached[t]}
+    lost_min, lost_max = 0, len(retained)
     if lost_reference is not None:
         lost_min, lost_max = lost_reference
         if not 0 <= lost_min <= lost_max <= len(retained):
@@ -327,8 +422,15 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
         objective = f'objective {{ vars: [{score}] coeffs: [-1] scaling_factor: -1 }}'
     if loss_proofs:
         lost_min = verified_loss_lower(model.body(objective, hint), retained, loss_proofs)
+    if gain_proofs:
+        lost_min = verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min, gain_proofs)
+    if loss_proofs or gain_proofs:
         model.linear('retained_reference_handsets', retained, 0, len(retained) - lost_min)
         print(f'Minimum loss after verifying closed branches: {lost_min}')
+    if metric != 'score' and lost_min <= lost_max:
+        objective = change_objective(model, scoring, retained, score, lower, upper, lost_min, lost_max, metric)
+    if minimal_power:
+        add_power_support(data, model, at_least, loads)
     model.write(output, objective, hint)
     print(f'{len(model.variables)} variables, {len(model.rows)} rows, '
           f'{sum(map(len, data.candidates))} candidate attachments, '
@@ -469,8 +571,14 @@ def main():
                         help='Restrict the count of previously scoring handsets that stop scoring')
     parser.add_argument('--outside-loss-proofs', nargs='+', type=Path, metavar='RESULT',
                         help='Exclude initial loss intervals after verifying their ordered proof results')
+    parser.add_argument('--outside-gain-proofs', nargs='+', type=Path, metavar='RESULT',
+                        help='Continue the excluded loss prefix with exact-loss gain proofs')
+    parser.add_argument('--objective', choices=('score', 'loss', 'gain'), default='score',
+                        help='Optimize score, lost reference handsets, or newly scoring handsets')
     parser.add_argument('--forced-winners', action='store_true',
                         help='Add forced attachments and overload clauses from one rival power')
+    parser.add_argument('--minimal-power', action='store_true',
+                        help='Keep only locally minimal powers for each attachment assignment')
     parser.add_argument('--mask', type=Path, help='Use the reference overload flags when branching')
     parser.add_argument('--mask-changes', type=int, nargs=2, default=(0, 0),
                         metavar=('RECOVER', 'NEW'), help='Exact overload changes relative to --mask')
@@ -485,11 +593,15 @@ def main():
         parser.error('--balanced-load requires a complete attachment model')
     if args.forced_winners and not args.exact:
         parser.error('--forced-winners requires a complete attachment model')
-    if (args.lost_reference or args.outside_loss_proofs) and not (
+    if args.minimal_power and not args.exact:
+        parser.error('--minimal-power requires --exact')
+    if (args.lost_reference or args.outside_loss_proofs or args.outside_gain_proofs or args.objective != 'score') and not (
         args.reference and args.exact and args.handset_score
     ):
-        parser.error('loss ranges and proof complements require --reference, --exact and --handset-score')
-    if args.lost_reference and args.outside_loss_proofs:
+        parser.error('the requested service-change analysis requires --reference, --exact and --handset-score')
+    if args.objective == 'gain' and (not args.lost_reference or args.lost_reference[0] != args.lost_reference[1]):
+        parser.error('--objective gain needs one exact loss count')
+    if args.lost_reference and (args.outside_loss_proofs or args.outside_gain_proofs):
         parser.error('choose a loss interval or its verified complement')
     if (args.mask and not args.original) or (any(args.mask_changes) and not args.mask):
         parser.error('the overload mask requires --original, and mask changes require --mask')
@@ -503,6 +615,10 @@ def main():
     if reference is not None:
         score = verify_power(data.attenuation, data.rounded, data.capacity, data.demand, data.signal, reference)
         print(f'Reference score {score}')
+        if args.minimal_power:
+            normalized = data.minimize_powers(reference)
+            print(f'Normalized power on {sum(p != q for p, q in zip(reference, normalized, strict=True))} towers')
+            reference = normalized
     cuts = json.loads(args.cuts.read_text()) if args.cuts else []
     if args.refine:
         refine(data, args.refine, cuts, args.output, args.output.with_suffix('.dzn'))
@@ -524,7 +640,8 @@ def main():
         write_model(data, args.output, args.lower, args.upper, args.exact, cuts, reference=reference,
                     shared=args.shared, direct=args.direct, balanced_load=args.balanced_load,
                     handset_score=args.handset_score, lost_reference=args.lost_reference,
-                    forced_winners=args.forced_winners, loss_proofs=args.outside_loss_proofs or ())
+                    forced_winners=args.forced_winners, loss_proofs=args.outside_loss_proofs or (),
+                    metric=args.objective, minimal_power=args.minimal_power, gain_proofs=args.outside_gain_proofs or ())
 
 
 if __name__ == '__main__':

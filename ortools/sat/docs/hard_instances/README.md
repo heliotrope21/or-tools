@@ -1339,6 +1339,127 @@ for name in load handset; do
 done
 ```
 
+### 逐个检查计分集合的变化
+
+记 `L` 为原来计分、现在掉分的手机数，`G` 为原来不计分、现在
+计分的手机数。对同一参考排布，任意方案的得分满足
+`score = 213 + G - L`。因此，在得分至少 214 的模型上最小化
+`L`，CP-SAT 的下界可以直接限制任何改进方案必须更换多少部手机。
+固定 `L = k` 后，仅最大化 87 部原不计分手机中的新增计分数。
+在原全局上界 217 下，新增数必须落在 `[k+1,k+4]`。两种模型都使用
+整数变量记录 `L` 和 `G`，保留原始信号、覆盖和容量约束。
+
+| 固定掉分数 | 新增计分数范围 | CP-SAT 结果 | 进程墙钟秒 |
+| ---: | ---: | --- | ---: |
+| 7 | 8–11 | `INFEASIBLE` | 17.567 |
+| 8 | 9–12 | `INFEASIBLE` | 18.560 |
+| 9 | 10–13 | `INFEASIBLE` | 50.588 |
+| 10 | 11–14 | `INFEASIBLE` | 72.611 |
+| 11 | 12–15 | `UNKNOWN` | 49.258 |
+| 12 | 13–16 | `UNKNOWN` | 49.208 |
+
+每个固定掉分分支使用 3 个 worker。合并此前的 0–6 部证明后，
+任意严格改进必须有 `L >= 11` 且 `G >= 12`。作为对照，
+6 个 worker 在含原 0–6 部排除条件的整模上最小化掉分数，
+返回 `UNKNOWN`，只保住下界 7。该试验与掉分 11、12 部的首次
+试验的求解器时钟分别为 1151.809、934.084、934.092 秒，外层
+记录分别为 266.560、49.258、49.208 秒。三份求解器进程的时钟
+均超过配置时限，相关用时单列。
+
+换种子重跑两段后，掉分 11 部的分支用 118.359 秒返回
+`INFEASIBLE`。掉分 12 部在 125.456 秒返回 `UNKNOWN`，
+新增计分数上界仍为 16。合并已证区间 0–11 后，任意严格改进
+必须有 **`L >= 12` 且 `G >= 13`**。
+
+#### 保留连接结果的最低功率
+
+给定各手机的连接方案，若某基站降一档仍覆盖其所有手机，且仍以
+最强信号赢得这些手机，其它手机的连接也不会改变，因为该基站的
+竞争信号降低了。反复降低可降的功率总会停止。因此，可以要求每座
+高于最低档的基站选出一部阻止降档的手机，并保留每种连接方案的
+至少一组功率。若所选手机的覆盖或竞争门槛使当前档位已经是其最早
+候选档，直接接受这条理由。否则必须有一个竞争基站会在降档后抢走
+它。连接、计分、负载和掉分数均保持原义。
+
+参照排布可以从各基站最低档开始，按固定的连接关系同步抬高功率，
+直到每部手机重获已指定的连接。该过程从不超过原排布功率。原 213
+分排布只需将 3 号和 17 号基站各降低一档，全部 300 部手机的
+连接和负载都相同。对三个其他的 213 分排布也独立核对了这一过程，
+其中 0、1、4 座基站可降档。每个归一化排布逐站检查降一档都会
+改变连接或违反覆盖，完整模型还对归一化的参考功率做了固定回验。
+
+补集生成器先重建未限制功率的整模，并核对原始掉分分段及逐个
+掉分数的 CP-SAT 不可行响应。每个新增分支必须连续覆盖下一个
+掉分数，输入约束和目标逐行比对。随后用同一个已验证的补集做
+功率去重对照。最低功率限制只在这一验证之后加入。
+
+对照使用当时已证的 0–10 部排除条件，两个模型各用 6 个 worker。
+最低功率版在 320.654 秒返回 `UNKNOWN`，上界 217。原功率版在
+320.927 秒返回 `UNKNOWN`，上界同为 217。去重版预处理后
+有 9578 个变量，原功率版有 6606 个。已知最优区间仍是
+**[213, 217]**。13 次运行的包装器进程墙钟之和为 1410.711 秒，
+从试验目录创建到最后一份结果写入共 1681.338 秒，包含上述时钟
+差异期间。并行最多用 12 个 worker。日志位于
+`build/hard-instance-analysis/tower-service-change`。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2025/tower/tower_500_500_50_300-05.dzn"
+ref="$docs/tower_incumbent_213.dzn"
+previous=build/hard-instance-analysis/tower-load-bounds
+trial=build/hard-instance-analysis/tower-service-change-replay
+full='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:2'
+branch='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core"'
+mkdir -p "$trial"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/min-loss.pbtxt" \
+  --exact --balanced-load --handset-score --direct --forced-winners --reference "$ref" \
+  --lower 214 --upper 217 --objective loss --outside-loss-proofs \
+  "$previous/no-loss-run/result.json" "$previous/one-two-loss-run/result.json" \
+  "$previous/loss-3-6-run/result.json"
+python3 "$docs/run_experiment.py" "$trial/min-loss.pbtxt" "$trial/min-loss-run" \
+  --workers 6 --seconds 445 --parameters="$full" &
+for pair in 7:8 9:10 11:12; do
+  for k in "${pair%:*}" "${pair#*:}"; do
+    python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/gain-$k.pbtxt" \
+      --exact --balanced-load --handset-score --direct --forced-winners --reference "$ref" \
+      --lower 214 --upper 217 --objective gain --lost-reference "$k" "$k"
+  done
+  first_limit=115
+  if [ "$pair" = 7:8 ]; then first_limit=185; fi
+  for k in "${pair%:*}" "${pair#*:}"; do
+    python3 "$docs/run_experiment.py" "$trial/gain-$k.pbtxt" "$trial/gain-$k-run" \
+      --workers 3 --seconds "$first_limit" --parameters="$branch random_seed:2" &
+    if [ "$k" = "${pair%:*}" ]; then first_pid=$!; else second_pid=$!; fi
+  done
+  wait "$first_pid" "$second_pid"
+done
+for k in 11 12; do
+  python3 "$docs/run_experiment.py" "$trial/gain-$k.pbtxt" "$trial/gain-$k-retry-run" \
+    --workers 3 --seconds 130 --parameters="$branch random_seed:3" &
+done
+wait
+```
+
+生成证明补集时可按序追加第 11 部的已验证结果。以下对照保留
+实测的 0–10 部排除条件。
+
+```sh
+for mode in plain-complement canonical; do
+  set --
+  if [ "$mode" = canonical ]; then set -- --minimal-power; fi
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$mode.pbtxt" \
+    --exact --balanced-load --handset-score --direct --forced-winners --reference "$ref" \
+    --lower 214 --upper 217 "$@" --outside-loss-proofs \
+    "$previous/no-loss-run/result.json" "$previous/one-two-loss-run/result.json" \
+    "$previous/loss-3-6-run/result.json" --outside-gain-proofs \
+    "$trial/gain-7-run/result.json" "$trial/gain-8-run/result.json" \
+    "$trial/gain-9-run/result.json" "$trial/gain-10-run/result.json"
+  python3 "$docs/run_experiment.py" "$trial/$mode.pbtxt" "$trial/$mode-run" \
+    --workers 6 --seconds 325 --parameters="$full" &
+done
+wait
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按
