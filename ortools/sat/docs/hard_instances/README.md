@@ -1460,6 +1460,138 @@ done
 wait
 ```
 
+### 合并超载状态与计分集合证明
+
+在 214–217 分的精确原生模型中，复用原 FlatZinc 的两份超载分支
+证明。重建这两个 FlatZinc 并与已求解的输入逐字节比对，再将
+`R + 2N >= 2` 写入原生的基站状态变量。这里 `R` 是原超载基站
+中恢复的数量，`N` 是原未超载基站中变成超载的数量。44 座原未
+超载基站中仍未超载的数量为 `44 - N`，直接在这一布尔和上分支。
+
+在已经排除掉分数 0–11 的模型上，CP-SAT 分别证明 `N = 0`
+和 `N = 1` 不可行。它还在固定 `L = 12`、仅加入
+`R + 2N >= 2` 的分支中最大化新增计分数，并返回
+`INFEASIBLE`。这排除了此前两次运行均未判定的掉分数 12。
+由 `score = 213 + G - L` 得到任何严格改进必须满足
+**`L >= 13`、`G >= 14`、`N >= 2`**。
+
+将这些条件写回整模时，验证器先重建掉分 12 部的分支，核对超载
+约束和新增计分目标。随后按 `N = 0, 1` 重建基站分支。允许
+当前模型把掉分下界从 12 收紧到 13，对应原计分手机保留数量的上界
+从 201 收紧到 200。验证器逐行核对其余约束和目标，并检查保留数量
+的区间包含关系。每份证据同时核对 CP-SAT 命令、输入和不可行响应，
+提示值仅用于搜索。
+
+| 运行 | 214–217 分内的搜索范围 | worker | CP-SAT 结果 | 界 | 进程墙钟秒 |
+| --- | --- | ---: | --- | --- | ---: |
+| `joint-global` | `L >= 12` | 6 | `UNKNOWN` | 得分 ≤ 217 | 441.063 |
+| `no-new-overload` | `L >= 12, N = 0` | 3 | `INFEASIBLE` | | 5.064 |
+| `gain-12` | `L = 12`，最大化 `G` | 3 | `INFEASIBLE` | | 107.160 |
+| `one-new-overload` | `L >= 12, N = 1` | 3 | `INFEASIBLE` | | 126.535 |
+| `joint-outside` | `L >= 13, N >= 1` | 6 | `UNKNOWN` | 得分 ≤ 217 | 371.194 |
+| `gain-13` | `L = 13`，最大化 `G` | 3 | `UNKNOWN` | `G ≤ 17` | 186.220 |
+| `endpoint-217` | 得分 217，`L >= 13, N >= 1` | 3 | `UNKNOWN` | 得分 ≤ 217 | 250.898 |
+| `endpoint-217-two-new` | 得分 217，`L >= 13, N >= 2` | 6 | `UNKNOWN` | 得分 ≤ 217 | 85.907 |
+| `two-new-overload` | `L >= 13, N = 2` | 3 | `UNKNOWN` | 得分 ≤ 217 | 205.823 |
+
+最优值区间仍为 **[213, 217]**。掉分 13 部与新增两座超载
+基站的分支仍待判定。217 分端点的两份输入只在新增超载数下界上
+不同，先启动的版本保留 `N >= 1`，第二份使用已验证的 `N >= 2`。
+两次采用不同的 worker 配置与时限。9 次运行的进程墙钟累计
+1779.864 秒，从试验目录创建到最终结果写入共 842.334 秒，
+并行最多 12 个 worker。完整日志和求解器响应位于
+`build/hard-instance-analysis/tower-overload-service`。
+
+以下命令使用已有的原 FlatZinc 超载分支报告和前一轮掉分分支报告。
+所有求解都由本仓库的 CP-SAT 完成。
+
+```bash
+docs=ortools/sat/docs/hard_instances
+data="$challenge/2025/tower/tower_500_500_50_300-05.dzn"
+fzn=datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn
+old=build/hard-instance-analysis/tower-capacity-cuts
+previous=build/hard-instance-analysis/tower-load-bounds
+recent=build/hard-instance-analysis/tower-service-change
+trial=build/hard-instance-analysis/tower-overload-service-replay
+full='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:3'
+branch='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:3'
+endpoint='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"quick_restart" random_seed:4'
+mkdir -p "$trial"
+
+common=(--exact --balanced-load --handset-score --direct --forced-winners
+  --reference "$docs/tower_incumbent_213.dzn" --lower 214 --upper 217
+  --native-mask-proofs "$fzn" "$old/mask-run/result.json" "$old/mask-recovery-run/result.json")
+loss=(--outside-loss-proofs "$previous/no-loss-run/result.json"
+  "$previous/one-two-loss-run/result.json" "$previous/loss-3-6-run/result.json")
+gain=(--outside-gain-proofs "$recent/gain-7-run/result.json" "$recent/gain-8-run/result.json"
+  "$recent/gain-9-run/result.json" "$recent/gain-10-run/result.json"
+  "$recent/gain-11-retry-run/result.json")
+generate() {
+  local name=$1
+  shift
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" "${common[@]}" "$@"
+}
+solve() {
+  python3 "$docs/run_experiment.py" "$trial/$1.pbtxt" "$trial/$1-run" \
+    --workers "$2" --seconds "$3" --parameters="$4"
+}
+
+generate joint-global "${loss[@]}" "${gain[@]}"
+generate no-new-overload "${loss[@]}" "${gain[@]}" --new-overloads 0 0
+generate one-new-overload "${loss[@]}" "${gain[@]}" --new-overloads 1 1
+generate gain-12 --objective gain --lost-reference 12 12
+generate gain-13 --objective gain --lost-reference 13 13
+
+solve joint-global 6 445 "$full" &
+global_pid=$!
+solve no-new-overload 3 225 "$branch" &
+no_new_pid=$!
+solve gain-12 3 225 "$branch" &
+gain_pid=$!
+wait "$no_new_pid" "$gain_pid"
+solve one-new-overload 3 215 "$branch"
+
+gain+=("$trial/gain-12-run/result.json")
+generate joint-outside "${loss[@]}" "${gain[@]}" \
+  --outside-new-overload-proofs "$trial/no-new-overload-run/result.json"
+fix_score() {
+  python3 - "$1" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+model = (path / "joint-outside.pbtxt").read_text()
+line = 'variables { name: "score" domain: [214, 217] }'
+assert model.count(line) == 1
+(path / "endpoint-217.pbtxt").write_text(
+    model.replace(line, 'variables { name: "score" domain: [217, 217] }')
+)
+PY
+}
+fix_score "$trial"
+solve joint-outside 6 375 "$full" &
+outside_pid=$!
+wait "$global_pid"
+solve endpoint-217 3 255 "$endpoint" &
+endpoint_pid=$!
+generate two-new-overload "${loss[@]}" "${gain[@]}" --new-overloads 2 2
+(
+  solve gain-13 3 190 "$branch"
+  solve two-new-overload 3 210 "$branch"
+) &
+second_branch_pid=$!
+
+mkdir -p "$trial/two-new"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/two-new/joint-outside.pbtxt" \
+  "${common[@]}" "${loss[@]}" "${gain[@]}" --outside-new-overload-proofs \
+  "$trial/no-new-overload-run/result.json" "$trial/one-new-overload-run/result.json"
+fix_score "$trial/two-new"
+wait "$outside_pid"
+python3 "$docs/run_experiment.py" "$trial/two-new/endpoint-217.pbtxt" \
+  "$trial/endpoint-217-two-new-run" --workers 6 --seconds 90 --parameters="$full"
+wait "$endpoint_pid" "$second_branch_pid"
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按

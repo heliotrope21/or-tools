@@ -203,16 +203,19 @@ def add_power_support(data, model, at_least, loads):
     print(f'{count} candidate witnesses for retaining power levels')
 
 
+def verify_proof_command(report, binary, input_arg):
+    command = shlex.split((report.parent / 'command.txt').read_text())
+    if (not command or Path(command[0]).name != binary or input_arg not in command
+            or any(re.search(r'\bfix_variables_to_their_hinted_value\s*:\s*(true|1)\b', arg, re.I)
+                   for arg in command)):
+        raise ValueError('the proof must solve the complete branch without fixing hints')
+
+
 def infeasible_body(report):
     result = json.loads(report.read_text())
     if result['status'] != 'INFEASIBLE' or result['returncode'] != 20:
-        raise ValueError('every loss branch must have a completed CP-SAT infeasibility result')
-    command = shlex.split((report.parent / 'command.txt').read_text())
-    if (not command or Path(command[0]).name != 'sat_runner'
-            or f'--input={result["instance"]}' not in command
-            or any(re.search(r'\bfix_variables_to_their_hinted_value\s*:\s*(true|1)\b', arg, re.I)
-                   for arg in command)):
-        raise ValueError('the proof must solve the complete native branch without fixing hints')
+        raise ValueError('every branch must have a completed CP-SAT infeasibility result')
+    verify_proof_command(report, 'sat_runner', f'--input={result["instance"]}')
     response = (report.parent / result['response']).read_text()
     if not re.search(r'^status: INFEASIBLE$', response, re.M):
         raise ValueError('the native response must certify infeasibility')
@@ -261,7 +264,7 @@ def change_objective(model, scoring, retained, score, lower, upper, lost_min, lo
             f'domain: [{-gain_max}, {-gain_min}] scaling_factor: -1 }}')
 
 
-def verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min, reports):
+def verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min, reports, overload_row=None):
     for report in reports:
         branch = NativeModel()
         branch.variables = model.variables.copy()
@@ -269,15 +272,35 @@ def verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min,
         kept = len(retained) - lost_min
         branch.linear('retained_reference_handsets', retained, kept, kept)
         objective = change_objective(branch, scoring, retained, score, lower, upper, lost_min, lost_min, 'gain')
-        if branch.body(objective, {}) != infeasible_body(report):
+        solved = infeasible_body(report)
+        expected = branch.body(objective, {})
+        if expected != solved and overload_row is not None:
+            expected.insert(-1, overload_row)
+        if expected != solved:
             raise ValueError(f'the gain proof must match the regenerated branch losing {lost_min} handsets')
         lost_min += 1
     return lost_min
 
 
+def covered_by_retention_proof(expected, proved):
+    """Check that the generated model only tightens the retained-handset domain."""
+    pattern = re.compile(r'^(constraints \{ name: "retained_reference_handsets".*domain: )\[(\d+), (\d+)\] \} \}$')
+    if len(expected) != len(proved):
+        return False
+    for current, prior in zip(expected, proved, strict=True):
+        if current == prior:
+            continue
+        new, old = pattern.fullmatch(current), pattern.fullmatch(prior)
+        if (not new or not old or new[1] != old[1]
+                or not int(old[2]) <= int(new[2]) <= int(new[3]) <= int(old[3])):
+            return False
+    return True
+
+
 def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shared=False, direct=False,
                 balanced_load=False, handset_score=False, lost_reference=None, forced_winners=False,
-                loss_proofs=(), metric='score', minimal_power=False, gain_proofs=()):
+                loss_proofs=(), metric='score', minimal_power=False, gain_proofs=(),
+                overload_mask=None, new_overloads=None, new_overload_proofs=()):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -307,6 +330,14 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
 
     profiles = defaultdict(list)
     good = [model.var(f'good_{t}') for t in data.towers]
+    overload_row = None
+    if overload_mask is not None:
+        # R counts recoveries, N counts new overloads. The original
+        # FlatZinc proofs establish R + 2*N >= 2.
+        terms = {good[t]: 1 if was_bad else -2 for t, was_bad in enumerate(overload_mask)}
+        old_good = [good[t] for t, was_bad in enumerate(overload_mask) if not was_bad]
+        overload_row = linear_constraint('outside_closed_overload_masks', terms,
+                                         2 - 2 * len(old_good), sum(overload_mask))
     served = [[] for t in data.towers]
     loads = [[] for t in data.towers]
     scoring = []
@@ -423,7 +454,8 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
     if loss_proofs:
         lost_min = verified_loss_lower(model.body(objective, hint), retained, loss_proofs)
     if gain_proofs:
-        lost_min = verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min, gain_proofs)
+        lost_min = verified_gain_lower(model, scoring, retained, score, lower, upper, lost_min, gain_proofs,
+                                       overload_row)
     if loss_proofs or gain_proofs:
         model.linear('retained_reference_handsets', retained, 0, len(retained) - lost_min)
         print(f'Minimum loss after verifying closed branches: {lost_min}')
@@ -431,6 +463,24 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
         objective = change_objective(model, scoring, retained, score, lower, upper, lost_min, lost_max, metric)
     if minimal_power:
         add_power_support(data, model, at_least, loads)
+    if overload_row is not None:
+        model.rows.append(overload_row)
+        old_good_terms = dict.fromkeys(old_good, 1)
+        if new_overloads is not None:
+            min_new, max_new = new_overloads
+            if not 0 <= min_new <= max_new <= len(old_good):
+                raise ValueError('invalid interval of newly overloaded towers')
+            model.linear('still_not_overloaded', old_good_terms,
+                         len(old_good) - max_new, len(old_good) - min_new)
+        for count, report in enumerate(new_overload_proofs):
+            kept = len(old_good) - count
+            fixed = linear_constraint('still_not_overloaded', old_good_terms, kept, kept)
+            expected = model.body(objective, {})
+            expected.insert(-1, fixed)
+            if not covered_by_retention_proof(expected, infeasible_body(report)):
+                raise ValueError(f'the overload proof must solve this model with {count} new overloads')
+        if new_overload_proofs:
+            model.linear('still_not_overloaded', old_good_terms, 0, len(old_good) - len(new_overload_proofs))
     model.write(output, objective, hint)
     print(f'{len(model.variables)} variables, {len(model.rows)} rows, '
           f'{sum(map(len, data.candidates))} candidate attachments, '
@@ -549,6 +599,7 @@ def verify_closed_masks(original, overloaded, reports):
             if (result['status'] != 'INFEASIBLE' or result['returncode'] != 0
                     or Path(result['instance']).read_bytes() != model.read_bytes()):
                 raise ValueError('expected a completed proof of the regenerated overload branch')
+            verify_proof_command(report, 'fzn-cp-sat', result['instance'])
             log = (report.parent / result['log']).read_text()
             if not re.search(r'^%% status: INFEASIBLE$', log, re.M):
                 raise ValueError('the CP-SAT log must report infeasibility')
@@ -584,6 +635,12 @@ def main():
                         metavar=('RECOVER', 'NEW'), help='Exact overload changes relative to --mask')
     parser.add_argument('--outside-mask-proofs', nargs=2, type=Path, metavar=('FIXED', 'ONE_RECOVERY'),
                         help='Exclude the two overload branches after checking their proof results')
+    parser.add_argument('--native-mask-proofs', nargs=3, type=Path, metavar=('ORIGINAL', 'FIXED', 'ONE_RECOVERY'),
+                        help='Transfer the checked FlatZinc overload exclusions to the exact native model')
+    parser.add_argument('--new-overloads', type=int, nargs=2, metavar=('MIN', 'MAX'),
+                        help='Branch on how many non-overloaded reference towers become overloaded')
+    parser.add_argument('--outside-new-overload-proofs', type=Path, nargs='+', metavar='RESULT',
+                        help='Exclude consecutive checked overload branches starting at zero')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--exact', action='store_true')
     modes.add_argument('--original', type=Path)
@@ -608,6 +665,14 @@ def main():
     if args.outside_mask_proofs and (not args.mask or any(args.mask_changes)
                                       or not 214 <= args.lower <= args.upper <= 219):
         parser.error('the proof complement requires --mask and an objective interval within [214, 219]')
+    if args.native_mask_proofs and not (
+        args.exact and args.reference and 214 <= args.lower <= args.upper <= 219
+    ):
+        parser.error('native overload proofs require --exact, --reference and an interval within [214, 219]')
+    if args.new_overloads and not args.native_mask_proofs:
+        parser.error('--new-overloads requires --native-mask-proofs')
+    if args.outside_new_overload_proofs and (not args.native_mask_proofs or args.new_overloads):
+        parser.error('the new-overload complement needs native mask proofs and no new-overload interval')
     data = TowerData(args.data)
     if not 0 <= args.lower <= args.upper <= len(data.demand):
         parser.error('invalid objective interval')
@@ -637,11 +702,19 @@ def main():
         original_model(args.original, args.output, args.lower, args.upper, reference, overloaded,
                        args.mask_changes, outside=bool(args.outside_mask_proofs))
     else:
+        overload_mask = None
+        if args.native_mask_proofs:
+            original, *reports = args.native_mask_proofs
+            _, loads, _ = data.evaluate(reference)
+            overload_mask = [load > capacity for load, capacity in zip(loads, data.capacity, strict=True)]
+            verify_closed_masks(original, overload_mask, reports)
         write_model(data, args.output, args.lower, args.upper, args.exact, cuts, reference=reference,
                     shared=args.shared, direct=args.direct, balanced_load=args.balanced_load,
                     handset_score=args.handset_score, lost_reference=args.lost_reference,
                     forced_winners=args.forced_winners, loss_proofs=args.outside_loss_proofs or (),
-                    metric=args.objective, minimal_power=args.minimal_power, gain_proofs=args.outside_gain_proofs or ())
+                    metric=args.objective, minimal_power=args.minimal_power, gain_proofs=args.outside_gain_proofs or (),
+                    overload_mask=overload_mask, new_overloads=args.new_overloads,
+                    new_overload_proofs=args.outside_new_overload_proofs or ())
 
 
 if __name__ == '__main__':
