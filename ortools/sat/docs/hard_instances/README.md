@@ -1882,6 +1882,151 @@ solve two-far-all50 3 40 "$compact"
 wait "$events_pid"
 ```
 
+### 按方向拆分越界计数并复用证明
+
+沿用 `F_all` 表示全部 50 座中偏离参考功率至少 2 档的座数，
+`F` 表示已确定的 23 座中偏离的座数。记 `D` 为向下偏离的
+座数。固定 `F_all = k` 后，`D = 0, ..., k` 是完整且互斥的
+划分。模型保留 214–217 分的完整区间、`L >= 13`、`N >= 2`
+和 `F >= 1`。
+
+给定手机、拟连接基站及其功率档后，先由最强信号比较得出各竞争
+基站的最高允许功率。若最高允许功率已低于原始功率域，排除这组
+连接与功率。若只低于窗口下限，竞争基站必须向下越界。拟连接
+基站本身也可能消耗一个上调或下调名额。
+
+然后检查两个方向剩余的名额能否补齐。一座基站只能选择一个
+方向，所以两个候选集合各自必须足够大，且并集大小至少等于
+两种剩余名额之和。若已确定的偏离者中没有来自指定的 23 座，
+依次预留一座符合方向的候选，再检验剩余名额。这个检验只用
+集合位运算，避免为每个手机和功率档枚举所有基站组合。相邻的
+不可行功率档合并为一条区间子句。穷举核对了 65,536 个候选集合
+计数和 14,208 个连接与功率档组合。
+
+此前 35.953 秒未判定的两座分支，用原样输入和新的 CP-SAT
+worker 组合重跑后返回 `INFEASIBLE`。新模型按两座越界中的
+下调座数拆分，三个分支也全部返回 `INFEASIBLE`。之后直接
+检查 `F_all = 3`，用 6 个 worker、178.833 秒证为不可行。
+因此任何超过 213 分的方案必须满足 **`F_all >= 4`**，且其中
+至少一座仍来自已知的 23 座。
+
+固定 217 分的判定模型通过 `--outside-far-count-proofs` 复用
+这段连续的不可行分支。生成器先重建指定 23 座全部在窗口内的模型，
+核对 `F >= 1` 的原生证明。再按原来的 214–217 分区间重建
+恰好越界 1、2、3 座的模型，逐行核对输入，检查命令和原生不可行响应。
+全部通过后才加入 `F_all >= 4`，将得分固定为 217，并用
+`--feasibility-only` 去掉目标函数，只检查该得分能否达到。
+
+| 运行 | 检查范围 | worker | CP-SAT 结果 | 进程墙钟秒 |
+| --- | --- | ---: | --- | ---: |
+| `two-far-control` | `F_all = 2`，原样输入 | 6 | `INFEASIBLE` | 13.463 |
+| `two-far-down-0` | `F_all = 2, D = 0` | 3 | `INFEASIBLE` | 3.652 |
+| `two-far-down-1` | `F_all = 2, D = 1` | 3 | `INFEASIBLE` | 5.909 |
+| `two-far-down-2` | `F_all = 2, D = 2` | 3 | `INFEASIBLE` | 2.909 |
+| `far-exact-3` | `F_all = 3` | 6 | `INFEASIBLE` | 178.833 |
+| `far-exact-4` | `F_all = 4` | 6 | `UNKNOWN` | 290.452 |
+| `endpoint-certified` | 固定 217 分，`F_all >= 4` | 6 | `UNKNOWN` | 441.117 |
+| `four-far-down-0` | `F_all = 4, D = 0` | 3 | `INFEASIBLE` | 63.923 |
+| `four-far-down-1` | `F_all = 4, D = 1` | 3 | `UNKNOWN` | 145.766 |
+| `four-far-down-2` | `F_all = 4, D = 2` | 3 | `UNKNOWN` | 205.674 |
+| `four-far-down-3` | `F_all = 4, D = 3` | 3 | `UNKNOWN` | 145.898 |
+| `four-far-down-4` | `F_all = 4, D = 4` | 3 | `INFEASIBLE` | 87.760 |
+| `directional-complement` | 214–217 分，`F_all >= 4`，排除 `(4, 0)` 和 `(4, 4)` | 6 | `UNKNOWN` | 188.272 |
+
+四座越界的全量模型预处理后有 4,612 个变量。固定 `D = 0, 1, 2, 3, 4`
+后分别有 2,269、3,227、3,910、4,271 和 3,682 个。全上调和全下调
+均被排除，因此恰好四座越界的更优方案至少有一座上调、至少一座下调。
+
+部分方向已证不可行时，可将每份 `--far-direction-proof k d REPORT`
+与 `F_all = k, D = d` 的完整模型比对，再把这对计数加入禁止表。
+同一个总数的所有下调计数都通过校验时，可以直接提高全局
+`F_all` 下界。这样即使某个总数的全量模型超时，已关闭的方向
+仍可用于整模。
+最后的原生优化模型保留 214–217 分，将 `(4, 0)` 和 `(4, 4)`
+写入禁止表。带符号的计数等式和禁止表在 81 个小型功率方向赋值上逐一核对。
+以下命令生成的 12 个新输入均与实际求解输入逐字节一致。证明
+校验拒绝了反序的计数报告、只覆盖一个方向的报告、方向标记错误的
+报告和 `UNKNOWN` 结果。
+
+最优值区间仍为 **[213, 217]**。恰好四座越界时的三个混合方向
+以及 217 分仍待判定。13 次主试验的进程墙钟共 1773.628 秒。
+重建模型的检查中，另外触发了两座越界三个方向的短复跑，三次
+分别用 5.520、4.024 和 11.733 秒再次返回 `INFEASIBLE`。
+这 21.277 秒一并计入预算，最后一组在 188.272 秒正常停止并输出
+结果。总计 **1794.905 秒**，并行最多 12 个 worker。主试验目录
+创建到最终结果写入共 1121.785 秒，日志位于
+`build/hard-instance-analysis/tower-paired-powers`。复跑命令将
+最后一组直接设为 188 秒的内部时限。
+
+以下命令沿用上面的 `docs`、`data`、`fzn`、`history`、
+`common`、`loss` 和 `gain`，以及对应的 CP-SAT 报告。
+
+```bash
+trial=build/hard-instance-analysis/tower-paired-powers-replay
+far=build/hard-instance-analysis/tower-far-branches
+power_trials=build/hard-instance-analysis/tower-power-score
+mkdir -p "$trial"
+required=(1 5 6 8 11 12 15 18 20 22 23 26 30 33 34 35 37 39 40 41 43 44 47)
+scope=(--outside-power-window "$fzn" "$history/original-radius-one-proof/result.json"
+  --require-far-from "${required[@]}")
+full='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:8'
+branch='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:8'
+direction='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:9'
+decide='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"default_lp" subsolvers:"no_lp" subsolvers:"quick_restart_no_lp" random_seed:8'
+generate() {
+  local name=$1
+  shift
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" \
+    "${common[@]}" "${loss[@]}" "${gain[@]}" --capacity-counts "${scope[@]}" "$@"
+}
+solve() {
+  python3 "$docs/run_experiment.py" "$trial/$1.pbtxt" "$trial/$1-run" \
+    --workers "$2" --seconds "$3" --parameters="$4"
+}
+
+python3 "$docs/run_experiment.py" "$far/two-far-all50.pbtxt" "$trial/two-far-control-run" \
+  --workers 6 --seconds 455 --parameters="$full"
+for down in 0 2 1; do
+  generate "two-far-down-$down" --exact-far-towers 2 --far-down-count "$down"
+  solve "two-far-down-$down" 3 265 "$branch"
+done
+
+generate far-exact-3 --exact-far-towers 3
+solve far-exact-3 6 265 "$full" &
+three_pid=$!
+generate far-exact-4 --exact-far-towers 4
+solve far-exact-4 6 295 "$full" &
+four_pid=$!
+wait "$three_pid"
+proofs=(--outside-far-count-proofs "$far/one-far-all50-run/result.json"
+  "$trial/two-far-control-run/result.json" "$trial/far-exact-3-run/result.json"
+  --far-required-window-proof "$power_trials/inside-27-capacity-run/result.json")
+generate endpoint-certified "${proofs[@]}" --target-score 217 --feasibility-only
+solve endpoint-certified 6 445 "$decide" &
+endpoint_pid=$!
+for down in 0 4 1 3 2; do
+  generate "four-far-down-$down" --exact-far-towers 4 --far-down-count "$down"
+done
+
+wait "$four_pid"
+solve four-far-down-0 3 130 "$direction" &
+part_pid=$!
+solve four-far-down-4 3 130 "$direction"
+wait "$part_pid"
+solve four-far-down-1 3 150 "$direction" &
+part_pid=$!
+solve four-far-down-3 3 150 "$direction"
+wait "$part_pid"
+solve four-far-down-2 3 210 "$direction"
+wait "$endpoint_pid"
+
+complement='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_no_lp" subsolvers:"quick_restart" random_seed:10'
+generate directional-complement "${proofs[@]}" \
+  --far-direction-proof 4 0 "$trial/four-far-down-0-run/result.json" \
+  --far-direction-proof 4 4 "$trial/four-far-down-4-run/result.json"
+solve directional-complement 6 193 "$complement"
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按
