@@ -1592,6 +1592,155 @@ python3 "$docs/run_experiment.py" "$trial/two-new/endpoint-217.pbtxt" \
 wait "$endpoint_pid" "$second_branch_pid"
 ```
 
+### 合并功率窗口与容量人数界
+
+参考功率记作 `p_ref`。此前原 FlatZinc 已证明，当 13 座基站的
+功率放开、其余 37 座限制在 `p_ref ± 1` 时，最优值为 213。
+在精确原生模型中，窗口补集是一条析取。对每座仍有限制的基站，
+功率低于窗口下限或高于窗口上限的阈值文字各贡献一项。生成器只在
+原 FlatZinc 窗口重新生成并与求解输入相符、CP-SAT 最优值和上界
+均低于搜索分数下限时加入这条子句。
+
+另外复查了此前放开 20 座基站的事件模型。从同一份数据和参考功率
+重建 MiniZinc，再用 MiniZinc 2.9.7 编译。去掉记载编译环境的文件头后，
+FlatZinc 与 CP-SAT 的历史输入逐字节相同。该运行用 3 个 worker、
+63.252 秒返回 `OPTIMAL`，目标与上界均为 213。事件模型包含所有
+满足该窗口且得分高于 212 的原始方案，因此任何超过 213 分的方案，
+在其余 **30 座基站** 中至少有一座需要偏离参考功率 2 档或更多。
+原生生成器校验编译模型正文、参考功率、半径与放开集合的指纹，
+并核对命令及最优响应。由此可在原生模型中排除这个更大的窗口。
+
+计分模型先按先前已证的完整区间核对掉分与超载分支。之后才固定
+目标分数，并显式保留 `L` 和 `G` 的域与等式
+`score = 213 + G - L`。搜索 217 分时，`L >= 13` 推出
+`G >= 17`。固定掉分 13 部、搜索 214–217 分时，新增计分数为
+14–17。
+
+容量人数界对每座基站分别处理全体可计分手机和原来未计分的手机。
+给定一个功率档，只使用能够在该档位连接到本站的候选手机。按需求
+从小到大取前缀，容量可容纳的最长前缀是计分人数上界。这个上界
+随功率档单调递增，相邻档上界的增量写成阈值文字的系数。按需求
+从大到小取前缀，首个累计需求超容量的位置给出超载基站的连接人数
+下界。如果当前功率档的候选总需求仍小于等于容量，本站也一定
+未超载。加强模型共加入 231 条人数不等式和 50 条超载功率子句。
+逐一穷举核对了 2,400 个窗口赋值和 3,817 个小型基站容量赋值。
+
+最后把窗口扩大到放开 27 座基站。该窗口同时保留完整的 214–217 分
+区间，以及已证的 `L >= 13` 和 `N >= 2`。容量人数界只由原始
+连接和容量约束推出。因此任何超过 213 分的方案只要落在这一区域，
+就会被该模型覆盖。CP-SAT 用 3 个 worker、111.099 秒返回
+`INFEASIBLE`，证明任何更高分方案都必须在其余 **23 座基站**
+中至少有一座偏离参考功率 2 档或更多。这 23 座的编号是
+1、5、6、8、11、12、15、18、20、22、23、26、30、33、34、35、
+37、39、40、41、43、44、47。
+
+生成最后一份 217 分模型时，`--outside-native-power-window` 先按
+完整的 214–217 分区间重建窗口内模型，逐行核对与不可行响应关联的
+求解输入。随后把窗口内的各个限制换成一条窗口外析取，再固定 217 分。
+
+| 运行 | 目标与范围 | worker | CP-SAT 结果 | 上界 | 进程墙钟秒 |
+| --- | --- | ---: | --- | ---: | ---: |
+| `endpoint-217-window` | 217 分，排除放开 13 座基站的窗口 | 6 | `UNKNOWN` | 217 | 535.489 |
+| `loss-13-window` | 214–217 分，掉分恰好 13 部，排除放开 13 座基站的窗口 | 3 | `UNKNOWN` | 217 | 440.691 |
+| `inside-20` | 214–217 分，放开 20 座基站的窗口 | 3 | `UNKNOWN` | 217 | 115.435 |
+| `inside-27-capacity` | 214–217 分，放开 27 座基站的窗口，加容量人数界 | 3 | `INFEASIBLE` | | 111.099 |
+| `endpoint-217-capacity` | 217 分，排除放开 20 座基站的窗口，加容量人数界 | 6 | `UNKNOWN` | 217 | 405.996 |
+| `endpoint-217-outside27` | 217 分，排除放开 27 座基站的窗口，加容量人数界 | 6 | `UNKNOWN` | 217 | 171.384 |
+| `audit-capacity-213` | 固定原参考功率，用加强模型复验 213 分 | 1 | `OPTIMAL` | 213 | 1.065 |
+
+全局区间仍为 **[213, 217]**，得分 217 和掉分恰好 13 部的分支
+仍待判定。七次运行均使用本地 CP-SAT v9.15.0，进程墙钟累计
+1781.159 秒，从试验目录建立至最终结果写入共 852.883 秒，并行
+最多 12 个 worker。日志和响应位于
+`build/hard-instance-analysis/tower-power-score`。
+
+复验解的 50 个功率与原参考排布逐项相同，并按原信号、覆盖和容量
+规则独立回算为 213 分。七份输入均按下列命令重建并逐字节核对。
+用相同的原生不可行报告请求半径 0 的窗口时，校验器拒绝复用。
+
+以下复跑命令以工作区根目录为当前目录，并使用前几轮已生成的
+CP-SAT 报告。`dataset_root` 是本地 MiniZinc、挑战数据与 CP-SAT
+MiniZinc 配置所在目录。
+
+```bash
+docs=ortools/sat/docs/hard_instances
+data="$dataset_root/mzn-challenge/2025/tower/tower_500_500_50_300-05.dzn"
+ref="$docs/tower_incumbent_213.dzn"
+fzn=datasets/selected-cp-sat-hard/fzn/tower_500_500_50_300-05.fzn
+history=build/hard-instance-analysis/tower-thresholds
+masks=build/hard-instance-analysis/tower-capacity-cuts
+previous=build/hard-instance-analysis/tower-load-bounds
+recent=build/hard-instance-analysis/tower-service-change
+last=build/hard-instance-analysis/tower-overload-service
+trial=build/hard-instance-analysis/tower-power-score-replay
+mkdir -p "$trial"
+free13=(2 9 13 14 21 24 28 38 42 45 46 48 50)
+free20=(2 3 4 7 9 13 14 16 21 24 25 28 31 38 42 45 46 48 49 50)
+free27=(2 3 4 7 9 10 13 14 16 17 19 21 24 25 27 28 29 31 32 36 38 42 45 46 48 49 50)
+
+python3 "$docs/tower_event_model.py" "$data" "$trial/tower_free_20.mzn" \
+  --hint-log "$ref" --radius 1 --unrestricted "${free20[@]}" --above 212
+"$dataset_root/mzn-build/minizinc" \
+  --stdlib-dir "$dataset_root/libminizinc/share/minizinc" --solver "$dataset_root/cp-sat.msc" \
+  --compile --no-output-ozn --output-fzn-to-file "$trial/tower_free_20.fzn" "$trial/tower_free_20.mzn"
+
+common=(--exact --balanced-load --handset-score --direct --forced-winners --reference "$ref"
+  --lower 214 --upper 217 --score-counts --native-mask-proofs "$fzn"
+  "$masks/mask-run/result.json" "$masks/mask-recovery-run/result.json"
+  --outside-new-overload-proofs "$last/no-new-overload-run/result.json" "$last/one-new-overload-run/result.json")
+loss=(--outside-loss-proofs "$previous/no-loss-run/result.json"
+  "$previous/one-two-loss-run/result.json" "$previous/loss-3-6-run/result.json")
+gain=(--outside-gain-proofs "$recent/gain-7-run/result.json" "$recent/gain-8-run/result.json"
+  "$recent/gain-9-run/result.json" "$recent/gain-10-run/result.json"
+  "$recent/gain-11-retry-run/result.json" "$last/gain-12-run/result.json")
+outside13=(--outside-power-window "$fzn" "$history/original-free-thirteen/result.json"
+  --window-unrestricted "${free13[@]}")
+outside20=(--outside-power-window "$trial/tower_free_20.fzn" "$history/events-free-20/result.json"
+  --window-unrestricted "${free20[@]}")
+full='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:5'
+quick='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"quick_restart" random_seed:5'
+core='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:5'
+generate() {
+  local name=$1
+  shift
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" "${common[@]}" "$@"
+}
+solve() {
+  python3 "$docs/run_experiment.py" "$trial/$1.pbtxt" "$trial/$1-run" \
+    --workers "$2" --seconds "$3" --parameters="$4"
+}
+
+generate endpoint-217-window "${loss[@]}" "${gain[@]}" "${outside13[@]}" --target-score 217
+solve endpoint-217-window 6 540 "$full" &
+endpoint_pid=$!
+generate loss-13-window "${outside13[@]}" --lost-reference 13 13
+solve loss-13-window 3 445 "$quick" &
+loss_pid=$!
+generate inside-20 "${loss[@]}" "${gain[@]}" --inside-power-window --window-unrestricted "${free20[@]}"
+solve inside-20 3 120 "$quick"
+generate inside-27-capacity "${loss[@]}" "${gain[@]}" --capacity-counts \
+  --inside-power-window --window-unrestricted "${free27[@]}"
+solve inside-27-capacity 3 275 "$core" &
+inside_pid=$!
+generate endpoint-217-capacity "${loss[@]}" "${gain[@]}" "${outside20[@]}" \
+  --capacity-counts --target-score 217
+wait "$loss_pid" "$inside_pid"
+solve endpoint-217-capacity 6 410 "$full" &
+capacity_pid=$!
+mkdir -p "$trial/outside27"
+generate outside27/endpoint-217-capacity "${loss[@]}" "${gain[@]}" --capacity-counts --target-score 217 \
+  --outside-native-power-window "$trial/inside-27-capacity-run/result.json" \
+  --window-unrestricted "${free27[@]}"
+wait "$endpoint_pid"
+python3 "$docs/run_experiment.py" "$trial/outside27/endpoint-217-capacity.pbtxt" \
+  "$trial/endpoint-217-outside27-run" --workers 6 --seconds 175 --parameters="$full"
+python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/audit-capacity-213.pbtxt" \
+  --exact --balanced-load --handset-score --direct --forced-winners --reference "$ref" \
+  --score-counts --capacity-counts --lower 213 --upper 213
+solve audit-capacity-213 1 7 'fix_variables_to_their_hinted_value:true'
+wait "$capacity_pid"
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按

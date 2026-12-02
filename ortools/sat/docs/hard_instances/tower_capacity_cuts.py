@@ -4,6 +4,7 @@ import argparse
 from bisect import bisect_right
 from collections import defaultdict
 import hashlib
+from itertools import accumulate
 import json
 from pathlib import Path
 import re
@@ -11,11 +12,16 @@ import shlex
 from tempfile import TemporaryDirectory
 
 from reblock_prefix import clause, linear_constraint
+from tower_fzn_window import with_window
 from tower_shared import EFFECTIVE, load_data, read_power, verify_power
 
 
 DATA_HASH = 'a1bd43990b806559dade3072cff67fc064eeea5485c4d3c632410690da0b363e'
 ORIGINAL_HASH = '6dc0b8a346f83f667acb76f8e313e52873e8305a220504aa7271f3919bd902d3'
+# The event-model proof with 20 unrestricted towers was rebuilt from
+# tower_event_model.py. Ignore the compiler's path-dependent banner.
+EVENT_WINDOW_FZN_HASH = '6b50909e04ae7715ff5e2254db3202d91868e4bc219cf441d89cc2c3c7233055'
+EVENT_WINDOW_SPEC_HASH = '48f9693830fe3b587509e0a9b0a5dee8ba02f71b7beec2bedcfe0c85e8067211'
 MAX_POWER = 10
 
 
@@ -244,7 +250,7 @@ def verified_loss_lower(body, retained, reports):
     return lower
 
 
-def change_objective(model, scoring, retained, score, lower, upper, lost_min, lost_max, metric):
+def add_handset_counts(model, scoring, retained, score, lower, upper, lost_min, lost_max):
     gained = [lit for lit in scoring if lit not in retained]
     lost = model.var('lost_handsets', lost_min, lost_max)
     gain_min = max(0, lower - len(retained) + lost_min)
@@ -256,6 +262,12 @@ def change_objective(model, scoring, retained, score, lower, upper, lost_min, lo
     model.linear('lost_handsets', {**retained, lost: 1}, len(retained), len(retained))
     model.linear('gained_handsets', {**dict.fromkeys(gained, 1), gain: -1}, 0, 0)
     model.linear('score_change', {score: 1, gain: -1, lost: 1}, len(retained), len(retained))
+    return gained, gain_min, gain_max
+
+
+def change_objective(model, scoring, retained, score, lower, upper, lost_min, lost_max, metric):
+    gained, gain_min, gain_max = add_handset_counts(
+        model, scoring, retained, score, lower, upper, lost_min, lost_max)
     if metric == 'loss':
         return (f'objective {{ vars: {list(retained)} coeffs: {[-1] * len(retained)} '
                 f'domain: [{lost_min - len(retained)}, {lost_max - len(retained)}] '
@@ -297,10 +309,58 @@ def covered_by_retention_proof(expected, proved):
     return True
 
 
+def add_power_window(model, at_least, reference, radius, unrestricted, outside):
+    violations = [
+        lit
+        for t, p in enumerate(reference)
+        if t + 1 not in unrestricted
+        for lit in (negative(at_least(t, p - radius)), at_least(t, p + radius + 1))
+    ]
+    if outside:
+        model.disjunction(violations)
+    else:
+        for lit in violations:
+            model.disjunction([negative(lit)])
+
+
+def add_capacity_count_bounds(data, model, at_least, good, served, loads, scoring, retained):
+    previously_unscored = {h for h, literal in enumerate(scoring) if literal not in retained}
+    for t in data.towers:
+        capacity = data.capacity[t]
+        powers = range(data.lower[t], MAX_POWER + 1)
+        gained = [(h, v) for h, v in served[t] if h in previously_unscored]
+        groups = [('served', served[t]), ('gained', gained)]
+        for name, group in groups:
+            terms = {v: 1 for _, v in group}
+            counts = [
+                bisect_right(list(accumulate(sorted(
+                    data.demand[h] for h, _ in group if data.candidates[h][t] <= p
+                ))), capacity)
+                for p in powers
+            ]
+            if counts[-1] < len(group):
+                model.linear(f'{name}_count_{t}', {**terms, good[t]: -counts[-1]}, -counts[-1], 0)
+            if counts[0] < counts[-1]:
+                # Each threshold contributes the increase in the count bound.
+                levels = {at_least(t, p): before - after for p, before, after
+                          in zip(range(data.lower[t] + 1, MAX_POWER + 1), counts[:-1], counts[1:], strict=True)
+                          if before != after}
+                model.linear(f'{name}_count_by_power_{t}', {**terms, good[t]: -counts[0], **levels}, -counts[-1], 0)
+        rejected = {**{v: 1 for _, v in loads[t]}, **{v: -1 for _, v in served[t]}}
+        weights = sorted((data.demand[h] for h, _ in loads[t]), reverse=True)
+        min_overloaded = bisect_right(list(accumulate(weights)), capacity) + 1
+        model.linear(f'overload_count_{t}', {**rejected, good[t]: min_overloaded},
+                     min_overloaded, len(weights) + min_overloaded)
+        first_overload = next((p for p in powers if sum(data.demand[h] for h, _ in loads[t]
+                                                       if data.candidates[h][t] <= p) > capacity), MAX_POWER + 1)
+        model.disjunction([good[t], at_least(t, first_overload)])
+
+
 def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shared=False, direct=False,
                 balanced_load=False, handset_score=False, lost_reference=None, forced_winners=False,
                 loss_proofs=(), metric='score', minimal_power=False, gain_proofs=(),
-                overload_mask=None, new_overloads=None, new_overload_proofs=()):
+                overload_mask=None, new_overloads=None, new_overload_proofs=(),
+                score_counts=False, target_score=None, power_window=None, capacity_counts=False):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -435,7 +495,7 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
     terms[score] = -1
     model.linear('score', terms, 0, 0)
     retained = {}
-    if lost_reference is not None or loss_proofs or gain_proofs or metric != 'score':
+    if lost_reference is not None or loss_proofs or gain_proofs or metric != 'score' or score_counts or capacity_counts:
         attached, load, invalid = data.evaluate(reference)
         if invalid:
             raise ValueError('a covered reference assignment is required')
@@ -481,6 +541,16 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
                 raise ValueError(f'the overload proof must solve this model with {count} new overloads')
         if new_overload_proofs:
             model.linear('still_not_overloaded', old_good_terms, 0, len(old_good) - len(new_overload_proofs))
+    if target_score is not None:
+        model.linear('target_score', {score: 1}, target_score, target_score)
+    if score_counts and lost_min <= lost_max:
+        add_handset_counts(model, scoring, retained, score,
+                           lower if target_score is None else target_score,
+                           upper if target_score is None else target_score, lost_min, lost_max)
+    if power_window is not None:
+        add_power_window(model, at_least, reference, *power_window)
+    if capacity_counts:
+        add_capacity_count_bounds(data, model, at_least, good, served, loads, scoring, retained)
     model.write(output, objective, hint)
     print(f'{len(model.variables)} variables, {len(model.rows)} rows, '
           f'{sum(map(len, data.candidates))} candidate attachments, '
@@ -605,6 +675,36 @@ def verify_closed_masks(original, overloaded, reports):
                 raise ValueError('the CP-SAT log must report infeasibility')
 
 
+def flatzinc_body(contents):
+    return re.sub(rb'\A(?:%[^\n]*\n)*\n?', b'', contents)
+
+
+def verify_power_window(source, report, reference, radius, unrestricted, lower):
+    contents = source.read_bytes()
+    result = json.loads(report.read_text())
+    if (result['status'] != 'OPTIMAL' or result['returncode'] != 0
+            or result['objective'] != result['bound'] or not result['objective']
+            or not re.fullmatch(r'\d+', result['objective']) or int(result['objective']) >= lower):
+        raise ValueError('the CP-SAT report must prove the optimum of this exact power window below the cutoff')
+    recorded = Path(result['instance']).read_bytes()
+    if hashlib.sha256(contents).hexdigest() == ORIGINAL_HASH:
+        expected = with_window(contents.decode(), reference, radius, unrestricted).encode()
+    else:
+        spec = repr((reference, radius, sorted(unrestricted))).encode()
+        expected = flatzinc_body(contents)
+        if (hashlib.sha256(spec).hexdigest() != EVENT_WINDOW_SPEC_HASH
+                or hashlib.sha256(expected).hexdigest() != EVENT_WINDOW_FZN_HASH):
+            raise ValueError('expected the known event FlatZinc and its certified power window')
+        recorded = flatzinc_body(recorded)
+    if recorded != expected:
+        raise ValueError('the CP-SAT proof must use the regenerated window instance')
+    verify_proof_command(report, 'fzn-cp-sat', result['instance'])
+    log = (report.parent / result['log']).read_text()
+    for key, value in [('status', 'OPTIMAL'), ('objective', result['objective']), ('best_bound', result['bound'])]:
+        if not re.search(rf'^%% {key}: {value}$', log, re.M):
+            raise ValueError('the CP-SAT window log does not match the reported optimum')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('data', type=Path)
@@ -641,6 +741,20 @@ def main():
                         help='Branch on how many non-overloaded reference towers become overloaded')
     parser.add_argument('--outside-new-overload-proofs', type=Path, nargs='+', metavar='RESULT',
                         help='Exclude consecutive checked overload branches starting at zero')
+    parser.add_argument('--score-counts', action='store_true',
+                        help='Keep explicit lost and gained handset counts with the score objective')
+    parser.add_argument('--capacity-counts', action='store_true',
+                        help='Add capacity-derived handset counts per tower and power level')
+    parser.add_argument('--target-score', type=int, help='Fix the score after verifying the full-interval proofs')
+    window = parser.add_mutually_exclusive_group()
+    window.add_argument('--inside-power-window', action='store_true', help='Search only the specified power window')
+    window.add_argument('--outside-power-window', type=Path, nargs=2, metavar=('FLATZINC', 'RESULT'),
+                        help='Exclude this power window after checking its FlatZinc optimum')
+    window.add_argument('--outside-native-power-window', type=Path, metavar='RESULT',
+                        help='Exclude a window proved infeasible by the same native model over the full score interval')
+    parser.add_argument('--window-radius', type=int, default=1, help='Power radius around the reference solution')
+    parser.add_argument('--window-unrestricted', type=int, nargs='+', default=[], metavar='TOWER',
+                        help='One-based tower IDs with unrestricted power inside the window')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--exact', action='store_true')
     modes.add_argument('--original', type=Path)
@@ -652,10 +766,19 @@ def main():
         parser.error('--forced-winners requires a complete attachment model')
     if args.minimal_power and not args.exact:
         parser.error('--minimal-power requires --exact')
-    if (args.lost_reference or args.outside_loss_proofs or args.outside_gain_proofs or args.objective != 'score') and not (
-        args.reference and args.exact and args.handset_score
-    ):
+    service_change = (args.lost_reference or args.outside_loss_proofs or args.outside_gain_proofs
+                      or args.objective != 'score' or args.score_counts or args.capacity_counts)
+    if service_change and not (args.reference and args.exact and args.handset_score):
         parser.error('the requested service-change analysis requires --reference, --exact and --handset-score')
+    if args.score_counts and args.objective != 'score':
+        parser.error('--score-counts is for the score objective')
+    if args.target_score is not None and not (args.exact and args.lower <= args.target_score <= args.upper):
+        parser.error('--target-score requires an exact native model and a score in the objective interval')
+    window_requested = args.inside_power_window or args.outside_power_window or args.outside_native_power_window
+    if window_requested and not (args.exact and args.reference):
+        parser.error('a native power window requires --exact and --reference')
+    if args.inside_power_window and args.minimal_power:
+        parser.error('power normalization can change membership in the restricted window')
     if args.objective == 'gain' and (not args.lost_reference or args.lost_reference[0] != args.lost_reference[1]):
         parser.error('--objective gain needs one exact loss count')
     if args.lost_reference and (args.outside_loss_proofs or args.outside_gain_proofs):
@@ -676,6 +799,9 @@ def main():
     data = TowerData(args.data)
     if not 0 <= args.lower <= args.upper <= len(data.demand):
         parser.error('invalid objective interval')
+    unrestricted = set(args.window_unrestricted)
+    if args.window_radius < 0 or any(t < 1 or t > len(data.towers) for t in unrestricted):
+        parser.error('a power window needs a nonnegative radius and valid unrestricted tower IDs')
     reference = read_power(args.reference) if args.reference else None
     if reference is not None:
         score = verify_power(data.attenuation, data.rounded, data.capacity, data.demand, data.signal, reference)
@@ -702,19 +828,38 @@ def main():
         original_model(args.original, args.output, args.lower, args.upper, reference, overloaded,
                        args.mask_changes, outside=bool(args.outside_mask_proofs))
     else:
+        power_window = None
+        if window_requested:
+            if args.outside_power_window:
+                source, report = args.outside_power_window
+                cutoff = args.lower if args.target_score is None else args.target_score
+                verify_power_window(source, report, reference, args.window_radius, unrestricted, cutoff)
+            power_window = (args.window_radius, unrestricted, not args.inside_power_window)
         overload_mask = None
         if args.native_mask_proofs:
             original, *reports = args.native_mask_proofs
             _, loads, _ = data.evaluate(reference)
             overload_mask = [load > capacity for load, capacity in zip(loads, data.capacity, strict=True)]
             verify_closed_masks(original, overload_mask, reports)
-        write_model(data, args.output, args.lower, args.upper, args.exact, cuts, reference=reference,
-                    shared=args.shared, direct=args.direct, balanced_load=args.balanced_load,
-                    handset_score=args.handset_score, lost_reference=args.lost_reference,
-                    forced_winners=args.forced_winners, loss_proofs=args.outside_loss_proofs or (),
-                    metric=args.objective, minimal_power=args.minimal_power, gain_proofs=args.outside_gain_proofs or (),
-                    overload_mask=overload_mask, new_overloads=args.new_overloads,
-                    new_overload_proofs=args.outside_new_overload_proofs or ())
+        options = dict(reference=reference, shared=args.shared, direct=args.direct, balanced_load=args.balanced_load,
+                       handset_score=args.handset_score, lost_reference=args.lost_reference,
+                       forced_winners=args.forced_winners, loss_proofs=args.outside_loss_proofs or (),
+                       metric=args.objective, minimal_power=args.minimal_power, gain_proofs=args.outside_gain_proofs or (),
+                       overload_mask=overload_mask, new_overloads=args.new_overloads,
+                       new_overload_proofs=args.outside_new_overload_proofs or (), score_counts=args.score_counts,
+                       capacity_counts=args.capacity_counts)
+        if args.outside_native_power_window:
+            with TemporaryDirectory() as folder:
+                witness = Path(folder) / 'window.pbtxt'
+                write_model(data, witness, args.lower, args.upper, args.exact, cuts, **options,
+                            power_window=(args.window_radius, unrestricted, False))
+                expected = [line for line in witness.read_text().splitlines()[1:]
+                            if not line.startswith('solution_hint {')]
+                if expected != infeasible_body(args.outside_native_power_window):
+                    raise ValueError('the power-window proof must use the same full-interval model inside the window')
+            print('Verified the native power-window infeasibility proof')
+        write_model(data, args.output, args.lower, args.upper, args.exact, cuts, **options,
+                    target_score=args.target_score, power_window=power_window)
 
 
 if __name__ == '__main__':
