@@ -2027,6 +2027,130 @@ generate directional-complement "${proofs[@]}" \
 solve directional-complement 6 193 "$complement"
 ```
 
+### 按两组基站的越界座数细分
+
+上一轮证明 `F_all >= 4` 且 `F >= 1`。在恰好四座越界时，
+`D = 1, 2, 3` 和 `F = 1, 2, 3, 4` 给出 12 个互斥分支。
+这里 `F` 仍只数预先证明确实至少要动一座的那 23 座，`D`
+数全场向下越界的基站。其余 27 座的越界数为 `F_all - F`。
+
+筛选手机与基站的连接时，先扣除按信号比较已经确定必须越界的基站，
+再枚举指定组中剩余下调名额的分配。每一种分配分别在两组内用候选
+集合的大小与并集大小检查上调、下调能否同时补齐。两组互不重叠，
+所以只要有一种分配通过，两组的可行选择就能合并。没有分配通过
+时，排除相应的连接与功率组合。若四座全部来自指定组，直接把
+其余 27 座的越界文字固定为假。穷举核对了 307,200 个集合计数和
+95,904 个最强连接查询。
+
+固定四座全部来自指定组时，三个混合方向均在 4 秒内返回
+`INFEASIBLE`。指定组只有一座越界的三个混合方向也全部关闭。
+结合上一轮全上调和全下调的证明，恰好四座越界的更优方案必须在
+指定组中有 **两座或三座** 越界，并同时包含上调和下调。
+
+`--far-group-proof TOTAL DOWN GROUP RESULT` 会用完整分数区间
+重建每个报告对应的分支。校验通过后三个计数写入禁止表；一个方向
+的全部组内计数都排除时，合并为二维禁止项；最小总数下的全部
+方向都排除时，提高全局越界下界。
+
+固定目标分数时，已核对的 CP-SAT 上界也可排除分支。校验器要求
+重建原优化模型，检查原生命令和响应，并验证响应中的上界严格
+小于目标。全场四座越界、只有一座下调时，`F = 2` 的局部上界
+是 216，`F = 3` 的局部上界是 215。因此 217 分模型可以整体
+排除 `F_all = 4, D = 1`，并在这一总数上要求至少两座下调。
+
+此外，在当前最小总数 `m` 上枚举仍保留的计数对。若某个计数
+`X` 在该层至少为 `b`，其全局显然下界为 `a`，则有
+`X + (b-a) * F_all >= b + (b-a) * m`。对上调、下调、组内和组外
+四个计数及其两项和应用这个规则。仅当两项和的下界强于各项
+下界相加时保留该组合。逐一核对了 20,455 个由禁止表保留的计数
+赋值。
+
+| 指定组中越界数 `F` | 下调 1 座 | 下调 2 座 | 下调 3 座 |
+| ---: | --- | --- | --- |
+| 1 | `INFEASIBLE`，78.841 秒 | `INFEASIBLE`，159.147 秒 | `INFEASIBLE`，158.552 秒 |
+| 2 | `UNKNOWN`，上界 216，145.920 秒 | `UNKNOWN`，上界 217，145.764 秒 | `UNKNOWN`，上界 217，146.391 秒 |
+| 3 | `UNKNOWN`，上界 215，125.534 秒 | `UNKNOWN`，上界 217，125.508 秒 | `UNKNOWN`，上界 217，125.725 秒 |
+| 4 | `INFEASIBLE`，3.628 秒 | `INFEASIBLE`，3.305 秒 | `INFEASIBLE`，2.464 秒 |
+
+优先复跑预处理后变量最少的未判定分支 `F = 3, D = 1`。原样
+输入换成 6 个 worker 后，用 30.152 秒返回 `INFEASIBLE`。
+随后复跑 `F = 2, D = 1`，用 97.911 秒返回 `INFEASIBLE`。
+因此对全部 214–217 分，恰好四座越界时只剩
+**`F ∈ {2, 3}` 且 `D ∈ {2, 3}`** 的四个分支。
+先启动的整模复用的是 12 个分组搜索的六份不可行响应。
+固定 217 分的模型随后还复用了两份局部上界。两次复跑的结果
+可直接用于整个 214–217 分补集，最后一条生成命令核对了这一范围。
+
+| 整模检查 | worker | CP-SAT 结果 | 进程墙钟秒 |
+| --- | ---: | --- | ---: |
+| `group-complement`，214–217 分 | 6 | `UNKNOWN`，上界 217 | 279.496 |
+| `endpoint-217-group-bounds`，固定 217 分 | 6 | `UNKNOWN` | 153.552 |
+
+最优值区间仍为 **[213, 217]**。16 次 CP-SAT 运行的进程墙钟合计
+1781.890 秒，从试验目录创建到最后一次结果写入共 803.953 秒，
+并行最多 12 个 worker。日志位于
+`build/hard-instance-analysis/tower-mixed-groups`。12 个分组输入
+和两份整模输入均由下列命令重建并逐字节核对。固定分数与上界相等时，
+校验器拒绝使用该上界排除目标。
+
+以下命令沿用上一节的 `generate`、`solve`、`scope`、`docs`、
+`far` 和 `power_trials`。
+
+```bash
+trial=build/hard-instance-analysis/tower-mixed-groups-replay
+paired=build/hard-instance-analysis/tower-paired-powers
+mkdir -p "$trial"
+group_profile='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"core" random_seed:11'
+retry_profile='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"no_lp" subsolvers:"core" subsolvers:"objective_lb_search_max_lp" subsolvers:"quick_restart" random_seed:12'
+global_profile='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"default_lp" subsolvers:"quick_restart_no_lp" subsolvers:"lb_tree_search" random_seed:12'
+endpoint_profile='num_full_subsolvers:4 subsolvers:"max_lp" subsolvers:"core_default_lp" subsolvers:"no_lp" subsolvers:"quick_restart_no_lp" random_seed:12'
+limits=(0 165 150 130 110)
+pids=()
+for f in 4 3 2 1; do
+  for d in 1 3 2; do
+    (
+      name="four-g$f-d$d"
+      generate "$name" --exact-far-towers 4 --far-down-count "$d" --required-far-count "$f"
+      solve "$name" 3 "${limits[$f]}" "$group_profile"
+    ) &
+    pids+=("$!")
+    if [ "${#pids[@]}" -eq 4 ]; then
+      wait "${pids[0]}"
+      pids=("${pids[@]:1}")
+    fi
+  done
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+
+certificates=(--outside-far-count-proofs "$far/one-far-all50-run/result.json"
+  "$paired/two-far-control-run/result.json" "$paired/far-exact-3-run/result.json"
+  --far-required-window-proof "$power_trials/inside-27-capacity-run/result.json"
+  --far-direction-proof 4 0 "$paired/four-far-down-0-run/result.json"
+  --far-direction-proof 4 4 "$paired/four-far-down-4-run/result.json")
+for f in 1 4; do
+  for d in 1 2 3; do
+    certificates+=(--far-group-proof 4 "$d" "$f" "$trial/four-g$f-d$d-run/result.json")
+  done
+done
+generate group-complement "${certificates[@]}"
+solve group-complement 6 284 "$global_profile" &
+global_pid=$!
+python3 "$docs/run_experiment.py" "$trial/four-g3-d1.pbtxt" "$trial/four-g3-d1-retry-run" \
+  --workers 6 --seconds 283 --parameters="$retry_profile"
+python3 "$docs/run_experiment.py" "$trial/four-g2-d1.pbtxt" "$trial/four-g2-d1-retry-run" \
+  --workers 6 --seconds 105 --parameters="$retry_profile"
+
+generate endpoint-217-group-bounds "${certificates[@]}" \
+  --far-group-proof 4 1 2 "$trial/four-g2-d1-run/result.json" \
+  --far-group-proof 4 1 3 "$trial/four-g3-d1-run/result.json" \
+  --target-score 217 --feasibility-only
+solve endpoint-217-group-bounds 6 157 "$endpoint_profile"
+wait "$global_pid"
+generate group-complement-with-downward-proof "${certificates[@]}" \
+  --far-group-proof 4 1 2 "$trial/four-g2-d1-retry-run/result.json" \
+  --far-group-proof 4 1 3 "$trial/four-g3-d1-retry-run/result.json"
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按

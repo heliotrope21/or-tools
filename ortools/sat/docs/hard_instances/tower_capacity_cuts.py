@@ -217,6 +217,14 @@ def verify_proof_command(report, binary, input_arg):
             or any(re.search(r'\bfix_variables_to_their_hinted_value\s*:\s*(true|1)\b', arg, re.I)
                    for arg in command)):
         raise ValueError('the proof must solve the complete branch without fixing hints')
+    return command
+
+
+def native_model_body(result):
+    lines = Path(result['instance']).read_text().splitlines()
+    if not lines[0].startswith('name:'):
+        raise ValueError('expected a named native model')
+    return [line for line in lines[1:] if not line.startswith('solution_hint {')]
 
 
 def infeasible_body(report):
@@ -227,10 +235,27 @@ def infeasible_body(report):
     response = (report.parent / result['response']).read_text()
     if not re.search(r'^status: INFEASIBLE$', response, re.M):
         raise ValueError('the native response must certify infeasibility')
-    lines = Path(result['instance']).read_text().splitlines()
-    if not lines[0].startswith('name:'):
-        raise ValueError('expected a named native model')
-    return [line for line in lines[1:] if not line.startswith('solution_hint {')]
+    return native_model_body(result)
+
+
+def score_exclusion_body(report, score_floor):
+    result = json.loads(report.read_text())
+    if result['status'] == 'INFEASIBLE':
+        return infeasible_body(report)
+    result_codes = {'UNKNOWN': 0, 'FEASIBLE': 10, 'OPTIMAL': 10}
+    if result_codes.get(result['status'], -1) != result['returncode']:
+        raise ValueError('a score exclusion needs a completed CP-SAT bound result')
+    command = verify_proof_command(report, 'sat_runner', f'--input={result["instance"]}')
+    response_file = (report.parent / result['response']).resolve()
+    if f'--output={response_file}' not in command:
+        raise ValueError('the native bound response must belong to the recorded command')
+    response = response_file.read_text()
+    match = re.search(r'^status: (\w+)$', response, re.M)
+    status = match[1] if match else 'UNKNOWN'
+    bound = re.search(r'^best_objective_bound: (\d+)$', response, re.M)
+    if status != result['status'] or not bound or bound[1] != result['bound'] or int(bound[1]) >= score_floor:
+        raise ValueError('the checked score upper bound must be below the target')
+    return native_model_body(result)
 
 
 def verified_loss_lower(body, retained, reports):
@@ -433,16 +458,35 @@ def complete_far_directions(down, up, missing_down, missing_up, required):
     return False
 
 
-def fits_far_directions(limits, lower, upper, can_move_down, required, t, p, count, down_count):
+def fits_group_departures(down, up, missing_down, missing_up, group, missing_group):
+    if min(missing_down, missing_up, missing_group) < 0:
+        return False
+    for group_down in range(max(0, missing_group - missing_up), min(missing_group, missing_down) + 1):
+        group_up = missing_group - group_down
+        if (complete_far_directions(down & group, up & group, group_down, group_up, 0)
+                and complete_far_directions(down & ~group, up & ~group,
+                                            missing_down - group_down, missing_up - group_up, 0)):
+            return True
+    return False
+
+
+def fits_far_directions(limits, lower, upper, can_move_down, required, t, p, count, down_count,
+                        group_count=None):
     forced_down = sum(1 << q for q, limit in enumerate(limits) if limit < lower[q])
     if p < lower[t]:
         forced_down |= 1 << t
     forced_up = 1 << t if p > upper[t] else 0
     occupied = forced_down | forced_up | (1 << t)
     optional_up = sum(1 << q for q, limit in enumerate(limits) if limit > upper[q])
+    allowed_down, allowed_up = can_move_down & ~occupied, optional_up & ~occupied
+    remaining_down = down_count - forced_down.bit_count()
+    remaining_up = count - down_count - forced_up.bit_count()
+    if group_count is not None:
+        remaining_group = group_count - ((forced_down | forced_up) & required).bit_count()
+        return fits_group_departures(allowed_down, allowed_up, remaining_down, remaining_up,
+                                     required, remaining_group)
     return complete_far_directions(
-        can_move_down & ~occupied, optional_up & ~occupied,
-        down_count - forced_down.bit_count(), count - down_count - forced_up.bit_count(),
+        allowed_down, allowed_up, remaining_down, remaining_up,
         required if not required & (forced_down | forced_up) else 0)
 
 
@@ -462,27 +506,96 @@ def add_far_count(model, literals, lower, upper, required):
         model.disjunction([lit for t, lit in literals if t in required])
 
 
-def exclude_far_directions(model, literals, minimum, maximum, excluded):
+def add_minimum_far_cuts(model, total, down, within, minimum, maximum, directions, groups):
+    allowed = [(d, minimum - d, g, minimum - g)
+               for d in range(minimum + 1) for g in range(1, minimum + 1)
+               if (minimum, d) not in directions and (minimum, d, g) not in groups]
+    if not allowed:
+        return
+    forms = (
+        ('downward', {down: 1}, 0),
+        ('upward', {total: 1, down: -1}, 0),
+        ('inside_group', {within: 1}, 1),
+        ('outside_group', {total: 1, within: -1}, 0),
+    )
+    bounds = [min(row[i] for row in allowed) for i in range(len(forms))]
+    for i, (name, terms, baseline) in enumerate(forms):
+        if bounds[i] > baseline:
+            add_minimum_far_cut(model, name, total, terms, minimum, maximum, bounds[i], baseline)
+    for i in (0, 1):
+        for j in (2, 3):
+            bound = min(row[i] + row[j] for row in allowed)
+            if bound > bounds[i] + bounds[j]:
+                left, a, lower_a = forms[i]
+                right, b, lower_b = forms[j]
+                terms = dict(a)
+                for v, coeff in b.items():
+                    terms[v] = terms.get(v, 0) + coeff
+                add_minimum_far_cut(model, f'{left}_{right}', total, terms, minimum, maximum,
+                                    bound, lower_a + lower_b)
+
+
+def add_minimum_far_cut(model, name, total, terms, minimum, maximum, bound, baseline):
+    # Adding one departure pays the difference between the conditional
+    # minimum and the bound valid for all larger totals.
+    strength = bound - baseline
+    terms = {**terms, total: terms.get(total, 0) + strength}
+    upper = maximum * sum(max(0, coeff) for coeff in terms.values())
+    model.linear(f'{name}_or_more_departures', terms, bound + strength * minimum, upper)
+
+
+def exclude_far_cases(model, literals, minimum, maximum, required, excluded_directions, excluded_groups):
     total = model.var('total_departures', minimum, maximum)
     down = model.var('downward_departures', 0, maximum)
-    for name, count, group in (
+    counts = [
         ('total_departures', total, [lit for _, lit in literals]),
         ('downward_departures', down, [lit for _, lit in literals if lit < 0]),
-    ):
+    ]
+    if excluded_groups:
+        within = model.var('required_group_departures', 1, len(required))
+        counts.append(('required_group_departures', within, [lit for t, lit in literals if t in required]))
+    for name, count, group in counts:
         terms, offset = literal_count_expression(group)
         terms[count] = -1
         model.linear(name, terms, -offset, -offset)
-    values = [value for pair in sorted(excluded) for value in pair]
-    model.rows.append(f'constraints {{ table {{ vars: [{total}, {down}] values: {values} negated: true }} }}')
+    if excluded_directions:
+        values = [value for pair in sorted(excluded_directions) for value in pair]
+        model.rows.append(f'constraints {{ table {{ vars: [{total}, {down}] values: {values} negated: true }} }}')
+    if excluded_groups:
+        values = [value for triple in sorted(excluded_groups) for value in triple]
+        model.rows.append(
+            f'constraints {{ table {{ vars: [{total}, {down}, {within}] values: {values} negated: true }} }}')
+        add_minimum_far_cuts(model, total, down, within, minimum, maximum, excluded_directions, excluded_groups)
+
+
+def merge_far_exclusions(minimum, directions, groups, required_size, other_size):
+    directions = set(directions)
+    for total, down in {(total, down) for total, down, _ in groups}:
+        lower = max(1, total - other_size)
+        upper = min(total, required_size)
+        if all((total, down, within) in groups for within in range(lower, upper + 1)):
+            directions.add((total, down))
+    while all((minimum, down) in directions for down in range(minimum + 1)):
+        minimum += 1
+    return (minimum,
+            {pair for pair in directions if pair[0] >= minimum},
+            {triple for triple in groups if triple[0] >= minimum and triple[:2] not in directions})
 
 
 def add_exact_far_count(data, model, at_least, reference, radius, unrestricted, count, required, loads,
-                        down_count=None):
+                        down_count=None, group_count=None):
     lower, upper, literals = far_thresholds(data, at_least, reference, radius, unrestricted)
     add_far_count(model, literals, count, count, required)
     if down_count is not None:
         constrain_literal_count(model, 'far_down_count',
                                 [lit for _, lit in literals if lit < 0], down_count, down_count)
+    if group_count is not None:
+        constrain_literal_count(model, 'required_far_count',
+                                [lit for t, lit in literals if t in required], group_count, group_count)
+        if group_count == count:
+            for t, lit in literals:
+                if t not in required:
+                    model.disjunction([negative(lit)])
     can_move_down = sum(1 << t for t in data.towers if data.lower[t] < lower[t])
     required_mask = sum(1 << (t - 1) for t in required)
 
@@ -499,7 +612,8 @@ def add_exact_far_count(data, model, at_least, reference, radius, unrestricted, 
                         or len(needed) > count
                         or (required and len(needed) == count and needed.isdisjoint(required))
                         or (down_count is not None and not fits_far_directions(
-                            limits, lower, upper, can_move_down, required_mask, t, p, count, down_count))):
+                            limits, lower, upper, can_move_down, required_mask, t, p, count, down_count,
+                            group_count))):
                     impossible.append(p)
             for _, block in groupby(enumerate(impossible), key=lambda item: item[1] - item[0]):
                 levels = [p for _, p in block]
@@ -546,7 +660,8 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
                 overload_mask=None, new_overloads=None, new_overload_proofs=(),
                 score_counts=False, target_score=None, power_window=None, capacity_counts=False,
                 escape_towers=None, far_load_bounds=False, exact_far_count=None, required_far=(),
-                far_down_count=None, minimum_far_count=None, feasibility_only=False, excluded_far_directions=()):
+                far_down_count=None, minimum_far_count=None, feasibility_only=False, excluded_far_directions=(),
+                required_far_count=None, excluded_far_groups=()):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -740,14 +855,15 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
     elif exact_far_count is not None:
         radius, unrestricted, _ = power_window
         add_exact_far_count(data, model, at_least, reference, radius, unrestricted, exact_far_count,
-                            required_far, loads, far_down_count)
+                            required_far, loads, far_down_count, required_far_count)
     elif minimum_far_count is not None:
         radius, unrestricted, _ = power_window
         _, _, literals = far_thresholds(data, at_least, reference, radius, unrestricted)
         maximum = len(data.towers) - len(unrestricted)
         add_far_count(model, literals, minimum_far_count, maximum, required_far)
-        if excluded_far_directions:
-            exclude_far_directions(model, literals, minimum_far_count, maximum, excluded_far_directions)
+        if excluded_far_directions or excluded_far_groups:
+            exclude_far_cases(model, literals, minimum_far_count, maximum, required_far,
+                              excluded_far_directions, excluded_far_groups)
     elif power_window is not None:
         add_power_window(model, at_least, reference, *power_window)
     if capacity_counts:
@@ -906,8 +1022,8 @@ def verify_power_window(source, report, reference, radius, unrestricted, lower):
             raise ValueError('the CP-SAT window log does not match the reported optimum')
 
 
-def verify_native_branch(report, data, lower, upper, exact, cuts, options, **restrictions):
-    recorded = infeasible_body(report)
+def verify_native_branch(report, data, lower, upper, exact, cuts, options, *, score_floor=None, **restrictions):
+    recorded = infeasible_body(report) if score_floor is None else score_exclusion_body(report, score_floor)
     with TemporaryDirectory() as folder:
         witness = Path(folder) / 'branch.pbtxt'
         write_model(data, witness, lower, upper, exact, cuts, **options, **restrictions)
@@ -975,7 +1091,11 @@ def main():
                         help='Proof that the group specified by --require-far-from must contain a deviation')
     parser.add_argument('--far-direction-proof', action='append', nargs=3, metavar=('TOTAL', 'DOWN', 'RESULT'),
                         help='Exclude a certified combination of total and downward departures')
+    parser.add_argument('--far-group-proof', action='append', nargs=4, metavar=('TOTAL', 'DOWN', 'GROUP', 'RESULT'),
+                        help='Exclude a certified combination including the required-group departure count')
     parser.add_argument('--far-down-count', type=int, help='With --exact-far-towers, fix the downward count')
+    parser.add_argument('--required-far-count', type=int,
+                        help='Fix the number of departures in the group given by --require-far-from')
     parser.add_argument('--require-far-from', type=int, nargs='+', default=[], metavar='TOWER',
                         help='With --exact-far-towers, require a deviation among these tower IDs')
     parser.add_argument('--escape-towers', type=int, nargs='+', default=[], metavar='TOWER',
@@ -1023,11 +1143,18 @@ def main():
         parser.error('the deviation complement needs a verified original power window')
     if args.far_direction_proof and not args.outside_far_count_proofs:
         parser.error('--far-direction-proof needs the verified deviation complement')
+    if args.far_group_proof and not (args.outside_far_count_proofs and args.require_far_from):
+        parser.error('--far-group-proof needs the verified deviation complement and required group')
     if bool(args.far_required_window_proof) != bool(args.outside_far_count_proofs and args.require_far_from):
         parser.error('reusing deviation proofs for a required group needs its verified window proof')
     if args.far_down_count is not None and (args.exact_far_towers is None
                                            or not 0 <= args.far_down_count <= args.exact_far_towers):
         parser.error('--far-down-count must be inside the exact departure count')
+    if args.required_far_count is not None and (
+        args.far_down_count is None or not args.require_far_from
+        or not 1 <= args.required_far_count <= min(args.exact_far_towers, len(set(args.require_far_from)))
+    ):
+        parser.error('--required-far-count needs a fixed direction count and a valid required-group count')
     if args.objective == 'gain' and (not args.lost_reference or args.lost_reference[0] != args.lost_reference[1]):
         parser.error('--objective gain needs one exact loss count')
     if args.lost_reference and (args.outside_loss_proofs or args.outside_gain_proofs):
@@ -1122,28 +1249,44 @@ def main():
             minimum_far_count = count + 1
             print(f'Verified infeasibility with {count} power departures')
         excluded_far_directions = set()
+        maximum = len(data.towers) - len(unrestricted)
+        score_floor = args.target_score if args.objective == 'score' else None
         for raw_count, raw_down, filename in args.far_direction_proof or ():
             try:
                 count, down = int(raw_count), int(raw_down)
             except ValueError:
                 parser.error('departure proof counts must be integers')
-            if not (minimum_far_count <= count <= len(data.towers) - len(unrestricted) and 0 <= down <= count):
+            if not (minimum_far_count <= count <= maximum and 0 <= down <= count):
                 parser.error('the departure proof counts must be in the remaining domain')
-            verify_native_branch(Path(filename), *branch_model, power_window=power_window,
+            verify_native_branch(Path(filename), *branch_model, score_floor=score_floor, power_window=power_window,
                                  exact_far_count=count, required_far=required_far, far_down_count=down)
             excluded_far_directions.add((count, down))
-            print(f'Verified infeasibility with {count} power departures, {down} downward')
-        if excluded_far_directions:
-            while all((minimum_far_count, down) in excluded_far_directions
-                      for down in range(minimum_far_count + 1)):
-                minimum_far_count += 1
-            excluded_far_directions = {pair for pair in excluded_far_directions if pair[0] >= minimum_far_count}
+            print(f'Verified the exclusion of {count} power departures, {down} downward')
+        excluded_far_groups = set()
+        for raw_count, raw_down, raw_group, filename in args.far_group_proof or ():
+            try:
+                count, down, within = int(raw_count), int(raw_down), int(raw_group)
+            except ValueError:
+                parser.error('departure proof counts must be integers')
+            if not (minimum_far_count <= count <= maximum and 0 <= down <= count
+                    and max(1, count - maximum + len(required_far)) <= within <= min(count, len(required_far))):
+                parser.error('the group proof counts must be in the remaining domain')
+            verify_native_branch(Path(filename), *branch_model, score_floor=score_floor, power_window=power_window,
+                                 exact_far_count=count, required_far=required_far, far_down_count=down,
+                                 required_far_count=within)
+            excluded_far_groups.add((count, down, within))
+            print(f'Verified the exclusion of {count} departures, {down} downward, {within} in the required group')
+        if excluded_far_directions or excluded_far_groups:
+            minimum_far_count, excluded_far_directions, excluded_far_groups = merge_far_exclusions(
+                minimum_far_count, excluded_far_directions, excluded_far_groups,
+                len(required_far), maximum - len(required_far))
         write_model(data, args.output, args.lower, args.upper, args.exact, cuts, **options,
                     target_score=args.target_score, power_window=power_window,
                     escape_towers=escapes if args.one_far_tower else None, far_load_bounds=args.far_load_bounds,
                     exact_far_count=args.exact_far_towers, required_far=required_far,
                     far_down_count=args.far_down_count, minimum_far_count=minimum_far_count,
-                    feasibility_only=args.feasibility_only, excluded_far_directions=excluded_far_directions)
+                    feasibility_only=args.feasibility_only, excluded_far_directions=excluded_far_directions,
+                    required_far_count=args.required_far_count, excluded_far_groups=excluded_far_groups)
 
 
 if __name__ == '__main__':
