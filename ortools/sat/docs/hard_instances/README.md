@@ -2151,6 +2151,139 @@ generate group-complement-with-downward-proof "${certificates[@]}" \
   --far-group-proof 4 1 3 "$trial/four-g3-d1-retry-run/result.json"
 ```
 
+### 超过 213 分至少需要五座基站越界
+
+以已回验的 213 分功率向量为参考，偏离至少两档算作越界。上一节把恰好四座越界的情况缩小到四个分支。记 `F` 为指定 23 座中越界的座数，`D` 为全部 50 座中向下越界的座数，本节再记 `Q` 为指定组中向下越界的座数。固定 `F_all = 4` 后，两组中下调、上调的座数分别为 `(Q, F-Q)` 和 `(D-Q, 4-F-D+Q)`。四个数都非负，因此每组只需检查整数 `max(0, D-4+F) <= Q <= min(D,F)`。每个可能的功率向量恰好属于其中一行。
+
+| 指定组越界数 F | 全场下调数 D | 指定组下调数 Q | CP-SAT 结果 | 进程秒 |
+| ---: | ---: | ---: | --- | ---: |
+| 2 | 2 | 0 | INFEASIBLE | 33.454 |
+| 2 | 2 | 1 | INFEASIBLE | 31.410 |
+| 2 | 2 | 2 | INFEASIBLE | 2.965 |
+| 2 | 3 | 1 | INFEASIBLE | 40.307 |
+| 2 | 3 | 2 | INFEASIBLE | 12.644 |
+| 3 | 2 | 1 | INFEASIBLE | 23.023 |
+| 3 | 2 | 2 | INFEASIBLE | 6.729 |
+| 3 | 3 | 2 | INFEASIBLE | 14.305 |
+| 3 | 3 | 3 | INFEASIBLE | 3.135 |
+
+`--required-down-count` 把四个计数分别写成整数等式。对于一个候选连接和功率档，先从相应配额中扣除由最强信号比较强制越界的基站，再分别检查两组中剩余的上调、下调名额能否同时满足。四塔小模型中，573,440 个名额分配查询和 430,080 个候选连接查询均与直接枚举一致。
+
+九个模型均在完整的 214–217 分区间求解，各用 4 个 worker，合计 **167.972 进程秒**。逐字节重建九个输入并核对命令、退出码、日志和原生响应后，所有四个父分支均被排除。结合前面已关闭的其余方向、组内座数和越界总数，**超过 213 分必有至少五座基站越界**。若缺少任一可取的 `Q`，生成器保留对应父分支。完整目标区间的补集模型和固定 217 分的判定模型均从原报告重建。
+
+### 两组基站的窗口与五座越界的方向
+
+放开指定的 23 座基站，将其余 27 座限制在参考功率上下各一档，并保留已证的计分、超载条件。该窗口用 4 个 worker、**7.482 秒**证为不可行。因此超过 213 分时，至少有一座越界塔来自其余 27 座。结合先前放开 27 座的不可行证明，任何改进都必须在两组中各有基站越界。这一结论对五座及以上的所有越界总数成立。
+
+进一步按候选手机数选择放开的塔。27 座中，13 号和 46 号的候选手机数最少，分别为 24 和 31。先再放开 13 号，5.334 秒证为不可行；接着两座都放开，6.116 秒仍证为不可行。因此，每个改进方案既要在原指定的 23 座中至少改动一座，也要在**排除这 23 座以及 13、46 号后的 25 座**中至少改动一座，两组互不相交。把六座原超载塔全部加到可自由调整的范围，则暂时无法得出相同结论。
+
+| 检查范围 | worker | CP-SAT 结果 | 进程秒 |
+| --- | ---: | --- | ---: |
+| 上一节已生成的 214–217 分补集，至少四座越界 | 4 | UNKNOWN，上界 217 | 205.538 |
+| 恰好五座越界，所有方向 | 4 | UNKNOWN，上界 217 | 240.629 |
+| 恰好五座越界，全部上调 | 4 | INFEASIBLE | 36.150 |
+| 恰好五座越界，全部下调 | 4 | UNKNOWN，上界 217 | 140.335 |
+| 至少五座越界，固定得分 217 的可行性模型 | 4 | UNKNOWN | 295.452 |
+| 放开原来未超载的 44 座，仅约束原超载的 6 座在窗口内 | 4 | UNKNOWN，上界 217 | 55.450 |
+| 放开指定 23 座和原超载的 6 座，其余 21 座在窗口内 | 4 | UNKNOWN，上界 217 | 37.526 |
+
+因此，恰好五座越界时，至少有一座下调。固定 217 的一次运行只使用此前完整的四座分支证明。之后生成的 `combined-five.pbtxt` 保留整个 214–217 分区间，同时纳入新的方向和 25 座窗口证明。该合并输入已生成并核对约束，表中没有该输入的求解结果。
+
+### 两个连接能否共用一对基站功率
+
+给定两座基站 `t < u`，枚举两者功率域的笛卡尔积。对每个候选连接 `h → t`，保留本站满足最低功率且其整数信号大于等于 `u` 的组合。对 `j → u` 使用严格大于，以保留原模型的并列规则。两个集合不相交时，两部不同手机的这两项连接无法并存。多个连接的冲突集合相同，就用一个布尔量区分左右两组；同一侧的多个连接可以同时成立。
+
+独立枚举与输出约束逐项比对，共识别 **512,965** 对不同手机的冲突，分布在 **757** 对基站上。选项 `--pair-conflicts` 新增 3,216 个变量和 9,118 条约束。将参考功率固定后，CP-SAT 用 1 个 worker、1.390 秒得到 213 分，解中的 50 个功率、各基站超载状态和逐手机得分均通过回验。
+
+在全场功率自由、输入目标区间为 214–219 的同一优化模型上，用相同的 4 个 worker、随机种子和 295 秒求解器时限进行对照。两次均为 `UNKNOWN`，上界 219。加入冲突后，预处理结束的变量数从 6,606 增至 9,313，开始搜索的时间从 9.86 秒增至 11.87 秒。两次进程时间分别为 295.714 和 295.763 秒。这次对照没有观察到界的改善，后续分支通过独立选项启用这些约束。此前完整阈值模型已给出更紧的全局上界 217。
+
+**全局可行值 213，已证全局上界 217。** 新窗口和计数都只排除了一部分 214–217 分的搜索空间。22 次本地 CP-SAT 运行的进程墙钟累计 **1790.851 秒**，并行峰值 **12 个 worker**。按命令与报告的文件时间对运行区间取并集，有求解进程的墙钟约 845.744 秒。两批运行中间有空档；本轮时间仅计新运行，历史证明和模型生成用时另计。原生命令、模型、日志和响应保存在 `build/hard-instance-analysis/tower-group-directions`。
+
+复跑时沿用上一节的 `generate`、`solve` 和 `certificates`。先按上一节完成旧分支，将 `certificates` 中的报告路径指向该次运行的目录。以下命令逐项列出求解与核验的输入。求解参数中的 145 秒为外层时限，CP-SAT 内部时限为 140 秒。
+
+```bash
+mixed="$trial"
+trial=build/hard-instance-analysis/tower-group-directions-replay
+mkdir -p "$trial"
+quota_profile='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"core" subsolvers:"no_lp" random_seed:13'
+full_profile='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"core" subsolvers:"quick_restart" random_seed:13'
+decision_profile='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"default_lp" subsolvers:"quick_restart_no_lp" random_seed:14'
+proof=("${certificates[@]}"
+  --far-group-proof 4 1 2 "$mixed/four-g2-d1-retry-run/result.json"
+  --far-group-proof 4 1 3 "$mixed/four-g3-d1-retry-run/result.json")
+python3 "$docs/run_experiment.py" "$mixed/group-complement-with-downward-proof.pbtxt" \
+  "$trial/global-range-run" --workers 4 --seconds 210 --parameters="$full_profile"
+for f in 2 3; do
+  for d in 2 3; do
+    children=()
+    for ((q=0; q<=4; q++)); do
+      if ((q > d || q > f || 4-f-d+q < 0)); then continue; fi
+      name="f$f-d$d-q$q"
+      generate "$name" --exact-far-towers 4 --far-down-count "$d" \
+        --required-far-count "$f" --required-down-count "$q"
+      solve "$name" 4 145 "$quota_profile"
+      children+=(--child "$q" "$trial/$name-run/result.json")
+      proof+=(--far-quota-proof 4 "$d" "$f" "$q" "$trial/$name-run/result.json")
+    done
+    python3 "$docs/tower_group_certificates.py" "$data" "$f" "$d" "${children[@]}"
+  done
+done
+
+generate broad-five-full "${proof[@]}"
+generate broad-five "${proof[@]}" --target-score 217 --feasibility-only
+solve broad-five 4 300 "$decision_profile"
+generate plain-five --exact-far-towers 5
+solve plain-five 4 245 "$full_profile"
+for d in 0 5; do
+  generate "five-d$d" --exact-far-towers 5 --far-down-count "$d"
+  solve "five-d$d" 4 145 "$full_profile"
+done
+
+window_model() {
+  local name=$1
+  shift
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" \
+    "${common[@]}" "${loss[@]}" "${gain[@]}" --capacity-counts \
+    --inside-power-window --window-unrestricted "$@"
+}
+bad=(2 13 28 38 45 50)
+good=()
+for ((t=1; t<=50; t++)); do
+  case " ${bad[*]} " in *" $t "*) continue;; esac
+  good+=("$t")
+done
+window_model inside-required-23 "${required[@]}"
+solve inside-required-23 4 108 "$full_profile"
+window_model inside-good-44 "${good[@]}"
+solve inside-good-44 4 60 "$full_profile"
+window_model inside-required-and-bad "${required[@]}" "${bad[@]}"
+solve inside-required-and-bad 4 42 "$full_profile"
+
+window_model inside-required-plus-13 "${required[@]}" 13
+solve inside-required-plus-13 4 18 "$full_profile"
+window_model inside-required-plus-13-46 "${required[@]}" 13 46
+solve inside-required-plus-13-46 4 13 "$full_profile"
+generate combined-five "${proof[@]}" \
+  --far-direction-proof 5 0 "$trial/five-d0-run/result.json" \
+  --additional-window-proof "$trial/inside-required-plus-13-46-run/result.json" "${required[@]}" 13 46
+
+pair_base=(--upper 219 --exact --balanced-load --handset-score --direct
+  --forced-winners --reference "$ref" --capacity-counts)
+for name in pair-control pair-global pair-reference; do
+  extra=()
+  lower=214
+  if [[ $name != pair-control ]]; then extra+=(--pair-conflicts); fi
+  if [[ $name == pair-reference ]]; then lower=213; fi
+  python3 "$docs/tower_capacity_cuts.py" "$data" "$trial/$name.pbtxt" \
+    "${pair_base[@]}" --lower "$lower" "${extra[@]}"
+  if [[ $name == pair-reference ]]; then
+    solve "$name" 1 25 'fix_variables_to_their_hinted_value:true'
+  else
+    solve "$name" 4 300 "$full_profile"
+  fi
+done
+```
+
 ## L15-T48G30L15
 
 - 原模型是 48 时段、30 台机组、15 个负荷的单母线机组组合。发电按

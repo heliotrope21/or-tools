@@ -187,6 +187,58 @@ def add_forced_winners(data, model, at_least, loads, good):
           f'{len(overloads)} overload clauses')
 
 
+def add_pair_conflicts(data, model, loads):
+    """Two attachments must admit a common choice of both stations' powers."""
+    pairs = conflicts = 0
+    for t in data.towers:
+        for q in range(t + 1, len(data.capacity)):
+            slots = [(p, r) for p in range(data.lower[t], MAX_POWER + 1)
+                     for r in range(data.lower[q], MAX_POWER + 1)]
+            supports = []
+            for station in (t, q):
+                side = []
+                for h, attach in loads[station]:
+                    minimum = data.candidates[h][station]
+                    levels = data.levels[h]
+                    if station == t:
+                        mask = sum(1 << i for i, (p, r) in enumerate(slots)
+                                   if p >= minimum and levels[t][p] >= levels[q][r])
+                    else:
+                        mask = sum(1 << i for i, (p, r) in enumerate(slots)
+                                   if r >= minimum and levels[q][r] > levels[t][p])
+                    side.append((h, attach, mask))
+                supports.append(side)
+            left, right = supports
+            groups = defaultdict(list)
+            pair_conflicts = 0
+            for h, attach, mask in left:
+                blocked = [(k, other) for k, other, other_mask in right if not mask & other_mask]
+                # The exactly-one row already excludes alternatives for one handset.
+                distinct = sum(k != h for k, _ in blocked)
+                if distinct:
+                    groups[tuple(other for _, other in blocked)].append(attach)
+                    pair_conflicts += distinct
+            if not groups:
+                continue
+            pairs += 1
+            conflicts += pair_conflicts
+            for i, (blocked, triggers) in enumerate(groups.items()):
+                if len(blocked) == 1:
+                    guard, forbidden = blocked[0], triggers
+                elif len(triggers) == 1:
+                    guard, forbidden = triggers[0], blocked
+                else:
+                    # Either side may be empty in a solution. One flag suffices
+                    # to ensure that the two sides cannot both be occupied.
+                    guard = model.var(f'pair_conflict_{t}_{q}_{i}')
+                    model.rows.append(f'constraints {{ enforcement_literal: {negative(guard)} '
+                                      f'bool_and {{ literals: {[negative(v) for v in triggers]} }} }}')
+                    forbidden = blocked
+                model.rows.append(f'constraints {{ enforcement_literal: {guard} '
+                                  f'bool_and {{ literals: {[negative(v) for v in forbidden]} }} }}')
+    print(f'{conflicts} distinct handset conflicts between {pairs} pairs of stations')
+
+
 def add_power_support(data, model, at_least, loads):
     """Require a reason why a station cannot lower its power one level."""
     count = 0
@@ -227,12 +279,21 @@ def native_model_body(result):
     return [line for line in lines[1:] if not line.startswith('solution_hint {')]
 
 
+def native_proof_response(report, result):
+    command = verify_proof_command(report, 'sat_runner', f'--input={result["instance"]}')
+    response = (report.parent / result['response']).resolve()
+    inputs = [arg for arg in command if arg.startswith('--input=')]
+    outputs = [arg for arg in command if arg.startswith('--output=')]
+    if inputs != [f'--input={result["instance"]}'] or outputs != [f'--output={response}']:
+        raise ValueError('the native proof must use the recorded input and response')
+    return response.read_text()
+
+
 def infeasible_body(report):
     result = json.loads(report.read_text())
     if result['status'] != 'INFEASIBLE' or result['returncode'] != 20:
         raise ValueError('every branch must have a completed CP-SAT infeasibility result')
-    verify_proof_command(report, 'sat_runner', f'--input={result["instance"]}')
-    response = (report.parent / result['response']).read_text()
+    response = native_proof_response(report, result)
     if not re.search(r'^status: INFEASIBLE$', response, re.M):
         raise ValueError('the native response must certify infeasibility')
     return native_model_body(result)
@@ -245,11 +306,7 @@ def score_exclusion_body(report, score_floor):
     result_codes = {'UNKNOWN': 0, 'FEASIBLE': 10, 'OPTIMAL': 10}
     if result_codes.get(result['status'], -1) != result['returncode']:
         raise ValueError('a score exclusion needs a completed CP-SAT bound result')
-    command = verify_proof_command(report, 'sat_runner', f'--input={result["instance"]}')
-    response_file = (report.parent / result['response']).resolve()
-    if f'--output={response_file}' not in command:
-        raise ValueError('the native bound response must belong to the recorded command')
-    response = response_file.read_text()
+    response = native_proof_response(report, result)
     match = re.search(r'^status: (\w+)$', response, re.M)
     status = match[1] if match else 'UNKNOWN'
     bound = re.search(r'^best_objective_bound: (\d+)$', response, re.M)
@@ -458,10 +515,16 @@ def complete_far_directions(down, up, missing_down, missing_up, required):
     return False
 
 
-def fits_group_departures(down, up, missing_down, missing_up, group, missing_group):
+def group_down_quotas(total, down, within):
+    return range(max(0, down - (total - within)), min(down, within) + 1)
+
+
+def fits_group_departures(down, up, missing_down, missing_up, group, missing_group, missing_group_down=None):
     if min(missing_down, missing_up, missing_group) < 0:
         return False
-    for group_down in range(max(0, missing_group - missing_up), min(missing_group, missing_down) + 1):
+    choices = (group_down_quotas(missing_down + missing_up, missing_down, missing_group)
+               if missing_group_down is None else (missing_group_down,))
+    for group_down in choices:
         group_up = missing_group - group_down
         if (complete_far_directions(down & group, up & group, group_down, group_up, 0)
                 and complete_far_directions(down & ~group, up & ~group,
@@ -471,7 +534,7 @@ def fits_group_departures(down, up, missing_down, missing_up, group, missing_gro
 
 
 def fits_far_directions(limits, lower, upper, can_move_down, required, t, p, count, down_count,
-                        group_count=None):
+                        group_count=None, group_down_count=None):
     forced_down = sum(1 << q for q, limit in enumerate(limits) if limit < lower[q])
     if p < lower[t]:
         forced_down |= 1 << t
@@ -483,8 +546,10 @@ def fits_far_directions(limits, lower, upper, can_move_down, required, t, p, cou
     remaining_up = count - down_count - forced_up.bit_count()
     if group_count is not None:
         remaining_group = group_count - ((forced_down | forced_up) & required).bit_count()
+        remaining_group_down = (None if group_down_count is None
+                                else group_down_count - (forced_down & required).bit_count())
         return fits_group_departures(allowed_down, allowed_up, remaining_down, remaining_up,
-                                     required, remaining_group)
+                                     required, remaining_group, remaining_group_down)
     return complete_far_directions(
         allowed_down, allowed_up, remaining_down, remaining_up,
         required if not required & (forced_down | forced_up) else 0)
@@ -583,7 +648,7 @@ def merge_far_exclusions(minimum, directions, groups, required_size, other_size)
 
 
 def add_exact_far_count(data, model, at_least, reference, radius, unrestricted, count, required, loads,
-                        down_count=None, group_count=None):
+                        down_count=None, group_count=None, group_down_count=None):
     lower, upper, literals = far_thresholds(data, at_least, reference, radius, unrestricted)
     add_far_count(model, literals, count, count, required)
     if down_count is not None:
@@ -596,6 +661,17 @@ def add_exact_far_count(data, model, at_least, reference, radius, unrestricted, 
             for t, lit in literals:
                 if t not in required:
                     model.disjunction([negative(lit)])
+    if group_down_count is not None:
+        # The four sets are disjoint. Separate equalities let each quota propagate directly.
+        group_up_count = group_count - group_down_count
+        for name, inside, down, quota in (
+            ('required_down_count', True, True, group_down_count),
+            ('required_up_count', True, False, group_up_count),
+            ('outside_down_count', False, True, down_count - group_down_count),
+            ('outside_up_count', False, False, count - down_count - group_up_count),
+        ):
+            subset = [lit for t, lit in literals if (t in required) == inside and (lit < 0) == down]
+            constrain_literal_count(model, name, subset, quota, quota)
     can_move_down = sum(1 << t for t in data.towers if data.lower[t] < lower[t])
     required_mask = sum(1 << (t - 1) for t in required)
 
@@ -613,7 +689,7 @@ def add_exact_far_count(data, model, at_least, reference, radius, unrestricted, 
                         or (required and len(needed) == count and needed.isdisjoint(required))
                         or (down_count is not None and not fits_far_directions(
                             limits, lower, upper, can_move_down, required_mask, t, p, count, down_count,
-                            group_count))):
+                            group_count, group_down_count))):
                     impossible.append(p)
             for _, block in groupby(enumerate(impossible), key=lambda item: item[1] - item[0]):
                 levels = [p for _, p in block]
@@ -661,7 +737,8 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
                 score_counts=False, target_score=None, power_window=None, capacity_counts=False,
                 escape_towers=None, far_load_bounds=False, exact_far_count=None, required_far=(),
                 far_down_count=None, minimum_far_count=None, feasibility_only=False, excluded_far_directions=(),
-                required_far_count=None, excluded_far_groups=()):
+                required_far_count=None, excluded_far_groups=(), required_down_count=None, pair_conflicts=False,
+                additional_windows=()):
     model = NativeModel()
     levels = {}
     hint = {}
@@ -855,7 +932,7 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
     elif exact_far_count is not None:
         radius, unrestricted, _ = power_window
         add_exact_far_count(data, model, at_least, reference, radius, unrestricted, exact_far_count,
-                            required_far, loads, far_down_count, required_far_count)
+                            required_far, loads, far_down_count, required_far_count, required_down_count)
     elif minimum_far_count is not None:
         radius, unrestricted, _ = power_window
         _, _, literals = far_thresholds(data, at_least, reference, radius, unrestricted)
@@ -866,8 +943,12 @@ def write_model(data, output, lower, upper, exact, cuts, *, reference=None, shar
                               excluded_far_directions, excluded_far_groups)
     elif power_window is not None:
         add_power_window(model, at_least, reference, *power_window)
+    for radius, unrestricted in additional_windows:
+        add_power_window(model, at_least, reference, radius, unrestricted, True)
     if capacity_counts:
         add_capacity_count_bounds(data, model, at_least, good, served, loads, scoring, retained)
+    if pair_conflicts:
+        add_pair_conflicts(data, model, loads)
     model.write(output, None if feasibility_only else objective, hint)
     print(f'{len(model.variables)} variables, {len(model.rows)} rows, '
           f'{sum(map(len, data.candidates))} candidate attachments, '
@@ -1056,6 +1137,8 @@ def main():
                         help='Optimize score, lost reference handsets, or newly scoring handsets')
     parser.add_argument('--forced-winners', action='store_true',
                         help='Add forced attachments and overload clauses from one rival power')
+    parser.add_argument('--pair-conflicts', action='store_true',
+                        help='Exclude pairs of attachments with disjoint two-station power supports')
     parser.add_argument('--minimal-power', action='store_true',
                         help='Keep only locally minimal powers for each attachment assignment')
     parser.add_argument('--mask', type=Path, help='Use the reference overload flags when branching')
@@ -1082,6 +1165,8 @@ def main():
                         help='Exclude this power window after checking its FlatZinc optimum')
     window.add_argument('--outside-native-power-window', type=Path, metavar='RESULT',
                         help='Exclude a window proved infeasible by the same native model over the full score interval')
+    parser.add_argument('--additional-window-proof', action='append', nargs='+', metavar='RESULT_OR_TOWER',
+                        help='Exclude an independently verified window: RESULT followed by its unrestricted tower IDs')
     far = parser.add_mutually_exclusive_group()
     far.add_argument('--one-far-tower', action='store_true', help='Require exactly one tower outside the window')
     far.add_argument('--exact-far-towers', type=int, help='Require this many towers outside the window')
@@ -1093,9 +1178,14 @@ def main():
                         help='Exclude a certified combination of total and downward departures')
     parser.add_argument('--far-group-proof', action='append', nargs=4, metavar=('TOTAL', 'DOWN', 'GROUP', 'RESULT'),
                         help='Exclude a certified combination including the required-group departure count')
+    parser.add_argument('--far-quota-proof', action='append', nargs=5,
+                        metavar=('TOTAL', 'DOWN', 'GROUP', 'GROUP_DOWN', 'RESULT'),
+                        help='Exclude a group branch when every possible group-down count has a verified proof')
     parser.add_argument('--far-down-count', type=int, help='With --exact-far-towers, fix the downward count')
     parser.add_argument('--required-far-count', type=int,
                         help='Fix the number of departures in the group given by --require-far-from')
+    parser.add_argument('--required-down-count', type=int,
+                        help='With --required-far-count, fix how many of those departures are downward')
     parser.add_argument('--require-far-from', type=int, nargs='+', default=[], metavar='TOWER',
                         help='With --exact-far-towers, require a deviation among these tower IDs')
     parser.add_argument('--escape-towers', type=int, nargs='+', default=[], metavar='TOWER',
@@ -1114,6 +1204,8 @@ def main():
         parser.error('--balanced-load requires a complete attachment model')
     if args.forced_winners and not args.exact:
         parser.error('--forced-winners requires a complete attachment model')
+    if args.pair_conflicts and not args.exact:
+        parser.error('--pair-conflicts requires a complete attachment model')
     if args.minimal_power and not args.exact:
         parser.error('--minimal-power requires --exact')
     service_change = (args.lost_reference or args.outside_loss_proofs or args.outside_gain_proofs
@@ -1129,6 +1221,8 @@ def main():
     window_requested = args.inside_power_window or args.outside_power_window or args.outside_native_power_window
     if window_requested and not (args.exact and args.reference):
         parser.error('a native power window requires --exact and --reference')
+    if args.additional_window_proof and not (args.exact and args.reference):
+        parser.error('--additional-window-proof requires --exact and --reference')
     if args.inside_power_window and args.minimal_power:
         parser.error('power normalization can change membership in the restricted window')
     if (args.one_far_tower or args.exact_far_towers is not None) and not (
@@ -1143,8 +1237,8 @@ def main():
         parser.error('the deviation complement needs a verified original power window')
     if args.far_direction_proof and not args.outside_far_count_proofs:
         parser.error('--far-direction-proof needs the verified deviation complement')
-    if args.far_group_proof and not (args.outside_far_count_proofs and args.require_far_from):
-        parser.error('--far-group-proof needs the verified deviation complement and required group')
+    if (args.far_group_proof or args.far_quota_proof) and not (args.outside_far_count_proofs and args.require_far_from):
+        parser.error('--far-group-proof and --far-quota-proof need the verified deviation complement and required group')
     if bool(args.far_required_window_proof) != bool(args.outside_far_count_proofs and args.require_far_from):
         parser.error('reusing deviation proofs for a required group needs its verified window proof')
     if args.far_down_count is not None and (args.exact_far_towers is None
@@ -1155,6 +1249,12 @@ def main():
         or not 1 <= args.required_far_count <= min(args.exact_far_towers, len(set(args.require_far_from)))
     ):
         parser.error('--required-far-count needs a fixed direction count and a valid required-group count')
+    if args.required_down_count is not None and (
+        args.required_far_count is None
+        or args.required_down_count not in group_down_quotas(args.exact_far_towers, args.far_down_count,
+                                                              args.required_far_count)
+    ):
+        parser.error('--required-down-count must fit both the direction count and the required-group count')
     if args.objective == 'gain' and (not args.lost_reference or args.lost_reference[0] != args.lost_reference[1]):
         parser.error('--objective gain needs one exact loss count')
     if args.lost_reference and (args.outside_loss_proofs or args.outside_gain_proofs):
@@ -1186,6 +1286,9 @@ def main():
         parser.error('required tower IDs must be among the towers restricted by the window')
     if args.exact_far_towers is not None and not 2 <= args.exact_far_towers <= len(data.towers) - len(unrestricted):
         parser.error('--exact-far-towers must be between 2 and the number of restricted towers')
+    if (args.required_down_count is not None
+            and args.exact_far_towers - args.required_far_count > len(data.towers) - len(unrestricted | required_far)):
+        parser.error('the outside departure count exceeds the number of towers outside the required group')
     reference = read_power(args.reference) if args.reference else None
     if reference is not None:
         score = verify_power(data.attenuation, data.rounded, data.capacity, data.demand, data.signal, reference)
@@ -1233,6 +1336,16 @@ def main():
                        new_overload_proofs=args.outside_new_overload_proofs or (), score_counts=args.score_counts,
                        capacity_counts=args.capacity_counts)
         branch_model = (data, args.lower, args.upper, args.exact, cuts, options)
+        additional_windows = []
+        for filename, *tower_ids in args.additional_window_proof or ():
+            try:
+                free = set(map(int, tower_ids))
+            except ValueError:
+                parser.error('additional window tower IDs must be integers')
+            if not free.issubset(range(1, len(data.towers) + 1)):
+                parser.error('additional window tower IDs must be in the original tower range')
+            verify_native_branch(Path(filename), *branch_model, power_window=(args.window_radius, free, False))
+            additional_windows.append((args.window_radius, free))
         if args.outside_native_power_window:
             verify_native_branch(args.outside_native_power_window, *branch_model,
                                  power_window=(args.window_radius, unrestricted, False))
@@ -1263,18 +1376,32 @@ def main():
             excluded_far_directions.add((count, down))
             print(f'Verified the exclusion of {count} power departures, {down} downward')
         excluded_far_groups = set()
-        for raw_count, raw_down, raw_group, filename in args.far_group_proof or ():
+        verified_quotas = defaultdict(set)
+        for *counts, filename in (args.far_group_proof or []) + (args.far_quota_proof or []):
             try:
-                count, down, within = int(raw_count), int(raw_down), int(raw_group)
+                count, down, within, *quota = map(int, counts)
             except ValueError:
                 parser.error('departure proof counts must be integers')
             if not (minimum_far_count <= count <= maximum and 0 <= down <= count
                     and max(1, count - maximum + len(required_far)) <= within <= min(count, len(required_far))):
                 parser.error('the group proof counts must be in the remaining domain')
+            group_down = quota[0] if quota else None
+            if group_down is not None and group_down not in group_down_quotas(count, down, within):
+                parser.error('the group-down proof count must fit both the direction count and the required-group count')
             verify_native_branch(Path(filename), *branch_model, score_floor=score_floor, power_window=power_window,
                                  exact_far_count=count, required_far=required_far, far_down_count=down,
-                                 required_far_count=within)
-            excluded_far_groups.add((count, down, within))
+                                 required_far_count=within, required_down_count=group_down)
+            if group_down is None:
+                excluded_far_groups.add((count, down, within))
+            else:
+                verified_quotas[count, down, within].add(group_down)
+        for branch, proved in verified_quotas.items():
+            remaining = set(group_down_quotas(*branch)) - proved
+            if remaining:
+                print(f'Group branch {branch} still has unchecked downward quotas {sorted(remaining)}')
+            else:
+                excluded_far_groups.add(branch)
+        for count, down, within in sorted(excluded_far_groups):
             print(f'Verified the exclusion of {count} departures, {down} downward, {within} in the required group')
         if excluded_far_directions or excluded_far_groups:
             minimum_far_count, excluded_far_directions, excluded_far_groups = merge_far_exclusions(
@@ -1286,7 +1413,9 @@ def main():
                     exact_far_count=args.exact_far_towers, required_far=required_far,
                     far_down_count=args.far_down_count, minimum_far_count=minimum_far_count,
                     feasibility_only=args.feasibility_only, excluded_far_directions=excluded_far_directions,
-                    required_far_count=args.required_far_count, excluded_far_groups=excluded_far_groups)
+                    required_far_count=args.required_far_count, excluded_far_groups=excluded_far_groups,
+                    required_down_count=args.required_down_count, pair_conflicts=args.pair_conflicts,
+                    additional_windows=additional_windows)
 
 
 if __name__ == '__main__':
