@@ -14,7 +14,7 @@ from time import perf_counter
 from csched008_reformulate import read_mps
 
 
-def write_reformulation(source, output, derived_limit):
+def build_reachability(source, derived_limit):
     started = perf_counter()
     senses, rows, rhs, bounds, integers = read_mps(source)
     xs = {v for v in bounds if v.startswith("x_") and v not in integers}
@@ -173,6 +173,11 @@ def write_reformulation(source, output, derived_limit):
             active.update(nodes[i][1])
     print(f"Kept {len(active)} expressions for {len(objective)} objective terms "
           f"in {perf_counter() - started:.2f} seconds")
+    return free_ys, weights, budget, nodes, active, objective, required_formulas
+
+
+def write_reformulation(source, output, derived_limit):
+    free_ys, weights, budget, nodes, active, objective, required_formulas = build_reachability(source, derived_limit)
 
     with output.open("w", encoding="ascii") as out:
         def emit(s):

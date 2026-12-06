@@ -565,6 +565,93 @@ python3 "$docs/run_experiment.py" "$trial/square41_certified.fzn" "$trial/certif
   状态 `FEASIBLE`。该展开削弱了本次运行的界。
   日志在 `map10-reachability/run/map10_small.fzn.log`。
 
+### 固定六块地后的预算上界
+
+正向得分是第 39 层可达的终端数。1,675 个终端合并成 1,611 个带权
+布尔表达式。沿可达性电路计算每个终端必买的地块，在 AND 门取并集，
+在 OR 门对仍有可能成立的子项取交集。必买地块的成本超过剩余预算时，
+该项可直接置假。按终端权重统计必买次数，选出六块地
+`y_21, y_19, y_30, y_24, y_45, y_22`。逐一固定它们的 64 种购买
+组合，扣除已买地块的费用，然后重新计算必买集合。
+
+对每个仍能到达的终端，把奖励以非负份额分给其必买地块。只要终端
+实际得分，所有分得份额的地块必然全部买下，因此购买地块的份额之和
+给出这一部分的得分上界。对没有必买地块的终端保留全额奖励。将剩余
+地块按份额与费用之比从高到低装入分数背包，允许最后一块按比例购买。
+五种份额分配各算一个上界，再取最小整数上界。该计算只用整数和分数
+运算。
+
+六块地各分支的上界为 331–775。目标设为至少 496 时，有 **44/64**
+种购买组合可直接排除。其余 20 种保留原始可达性电路。取全部分支的
+最大值 775，弱于原 MPS 初筛的正向上界 584。完整模型有 21,887 个变量、
+43,576 条约束。100 个小电路中，穷举检查了 361 个分支下的 3,549 个
+预算可行赋值。对本算例的 64 个预算可行地块组合，包括 495 分的原解，
+另行逐项检查了 43,510 条电路约束和 63 条非平凡分支约束。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+trial=build/hard-instance-analysis/map10-budget
+mkdir -p "$trial"
+python3 "$docs/map10_partition.py" datasets/selected-cp-sat-hard/mps/map10.mps \
+  "$trial/partition-six.pbtxt" --core-size 6 --target 496
+```
+
+### 经原 MPS 回验的解与分支下界
+
+原 MPS 为最小化，记正向得分为原目标的相反数。19 块付费地的方案得到
+495 分，耗资 85,117,001，预算为 85,628,419。回验程序从该方案恢复
+全部 164,547 个变量，逐一检查变量界、328,818 条原约束及原目标。
+原始 `map10.mps` 的 SHA-256 为
+`7348389b6b5c18b04733be754f3c58556f55be1d6bec6915d65014de3b62df22`。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/map10.mps
+trial=build/hard-instance-analysis/map10-replay
+mkdir -p "$trial"
+python3 "$docs/map10_verify.py" "$mps" "$docs/map10_incumbent_495.json" --expect -495
+python3 "$docs/map10_cases.py" "$mps" "$trial/cases" --depth 5 --supports 12 --min-score 496
+```
+
+对每个可达性表达式，自底向上生成能使其成立的全部极小且可负担的地块集合。
+OR 门合并各子项的集合族，AND 门取子项集合的并并核算成本。超预算的集合与包含
+同族较小集合的集合均可删除。1,611 个带权终端对应 1,675 分，输出涉及
+73,603 个不同集合。固定购买决策后，先扣除已买地成本，再按剩余预算过滤各族。
+按终端权重选取最多终端共同需要的地块作为分支变量。浅层分割得到 17 个叶子，
+可用 `cases.json` 查出每个叶子的购买与禁购清单。七个分支变量的 128 种
+布尔赋值各落在唯一叶子。
+
+下表的数字均是正向得分的上界。「不可行」表示 CP-SAT 已排除得分至少 496。
+对原 MPS 分支，仅把清单内地块的 `UP 1` 替换为 `FX 0/1`。对局部松弛，
+为每个终端寻找与该终端全部可负担集合相交的地块集合。终端若得分，每个
+这样的集合至少要买一块地，因此松弛模型的上界适用于原分支。
+
+| 分支 | 得分上界或排除依据 |
+|---|---|
+| 0、10000、10010、11000 | 必买地块与预算分别给出 445、419、491、436，CP-SAT 均返回不可行 |
+| 10001、10011、10100、10101、10110 | 分支原 MPS 分别给出 390、450、409、455、479 |
+| 11001、11010、11011、11100 | 分支原 MPS 分别给出 411、406、452、432 |
+| 11101、11110 | 分支原 MPS 的界为 501、518，局部松弛均不可行 |
+| 10111、11111 | 分支原 MPS 的界为 554、575，局部松弛分别收紧到 530、519 |
+
+在这一步，17 个分支中剩下 2 个，原目标区间为 **[−530, −495]**。
+分支 10111 要求买入 `y_21 y_22 y_24 y_30` 且禁购 `y_19`；
+11111 要求买入 `y_19 y_21 y_24 y_30 y_45`。要改进原解，两者都要求
+买入 `y_21 y_24 y_30`。以下命令复现 10111 的局部松弛，其他分支
+可代入清单中的 `bought` 与 `banned`。运行器保存原始响应、命令和日志。
+
+```sh
+python3 "$docs/map10_case_cuts.py" "$mps" "$trial/10111.pbtxt" "$docs/map10_incumbent_495.json" \
+  --buy y_21 y_22 y_24 y_30 --ban y_19 --floor 496 --samples 48
+params='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"reduced_costs" subsolvers:"quick_restart" random_seed:3'
+python3 "$docs/run_experiment.py" "$trial/10111.pbtxt" "$trial/cuts-10111" \
+  --workers 4 --seconds 75 --parameters "$params"
+python3 "$docs/map10_fix_parcels.py" "$mps" "$trial/10111.mps" \
+  --buy y_21 y_22 y_24 y_30 --ban y_19
+python3 "$docs/run_experiment.py" "$trial/10111.mps" "$trial/mps-10111" \
+  --workers 4 --seconds 40 --parameters "${params%random_seed:3}random_seed:1"
+```
+
 ## rococoB10-011000
 
 - 校验流平衡行的系数符号，识别出 45 个独立的双向需求路由，每组由
