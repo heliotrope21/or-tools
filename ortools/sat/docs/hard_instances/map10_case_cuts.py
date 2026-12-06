@@ -2,10 +2,10 @@
 import argparse
 from collections import Counter
 import json
-import operator
 from pathlib import Path
 import random
 
+from map10_cut_master import selected_parcels
 from map10_diagram import affordable_supports, bits, branch_supports
 from map10_support_bounds import write_projection
 
@@ -49,7 +49,7 @@ def path_cuts(paths, orders, degree=3):
     return [tuple(bits(m)) for m in minimal]
 
 
-def write_branch(output, data, reference, bought, banned, samples, floor):
+def write_branch(output, data, reference, bought, banned, samples, floor, probes=(), *, probe_choices=()):
     parcels, costs, budget, rewards, required, families = data
     index = {v: i for i, v in enumerate(parcels)}
     forced = {index[v] for v in bought}
@@ -65,9 +65,31 @@ def write_branch(output, data, reference, bought, banned, samples, floor):
         density = (0.05, 0.15, 0.3, 0.5)[(i // 4) % 4]
         orders.append(sum(1 << p for p, name in enumerate(parcels)
                           if rng.random() >= (keep if name in anchor else density)))
+    full = (1 << len(parcels)) - 1
+    portfolios = []
+    choices = [(report, selected_parcels(report)) for report in probes]
+    choices.extend((f'saved portfolio {i}', set(names)) for i, names in enumerate(probe_choices, 1))
+    for report, selected in choices:
+        if not set(bought) <= selected <= index.keys() or selected.intersection(banned):
+            raise ValueError(f'{report}: portfolio does not satisfy these fixed parcel choices')
+        if sum(costs[p] for p in selected) > budget:
+            raise ValueError(f'{report}: portfolio exceeds the budget')
+        portfolio = sum(1 << index[p] for p in selected)
+        portfolios.append((report, portfolio))
+        orders.append(full ^ portfolio)
     cache = {}
     for family in set(residual.values()):
         cache[family] = path_cuts(family, orders)
+    for report, portfolio in portfolios:
+        score = 0
+        for node, paths in residual.items():
+            reachable = any(mask & portfolio == mask for mask in paths)
+            allowed = all(any(portfolio & (1 << p) for p in cut) for cut in cache[paths])
+            if reachable != allowed:
+                raise ValueError(f'{report}: incomplete separation for terminal {node}')
+            if reachable:
+                score += rewards.get(node, 0)
+        print(f'{report}: separated all terminals at exact portfolio score {score}', flush=True)
     write_projection(output, parcels, costs, budget, rewards, required,
                      {n: cache[f] for n, f in residual.items()}, floor)
     with output.open('a') as out:
@@ -85,6 +107,8 @@ if __name__ == '__main__':
     parser.add_argument('--ban', nargs='*', default=[])
     parser.add_argument('--samples', type=int, default=48)
     parser.add_argument('--floor', type=int, default=496)
+    parser.add_argument('--probe', action='append', type=Path, default=[], metavar='RESULT',
+                        help='Include the omitted parcels of a native projection solution, repeat for each round')
     args = parser.parse_args()
     write_branch(args.output, affordable_supports(args.mps), json.loads(args.reference.read_text()),
-                 args.buy, args.ban, args.samples, args.floor)
+                 args.buy, args.ban, args.samples, args.floor, args.probe)

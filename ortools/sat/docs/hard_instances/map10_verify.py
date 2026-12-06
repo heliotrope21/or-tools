@@ -1,6 +1,8 @@
 """Reconstruct maximal reachability for selected paid parcels and check the original map10 MPS."""
 
 import argparse
+import csv
+from decimal import Decimal
 from functools import cache
 import json
 from pathlib import Path
@@ -19,6 +21,18 @@ def read_choices(path, paid, fzn_log):
         if int(size) != len(paid) or len(flags) != len(paid) or set(flags) - {'true', 'false'}:
             raise ValueError('unexpected FlatZinc parcel vector')
         return {name for name, flag in zip(sorted(paid), flags, strict=True) if flag == 'true'}
+    if path.suffix == '.csv':
+        values = {}
+        with path.open() as f:
+            for name, value in csv.reader(f):
+                if name in paid:
+                    bit = Decimal(value)
+                    if bit not in (0, 1) or name in values:
+                        raise ValueError(f'invalid or repeated paid parcel {name}')
+                    values[name] = int(bit)
+        if values.keys() != paid:
+            raise ValueError('incomplete paid-parcel vector in the MPS solution CSV')
+        return {name for name, bit in values.items() if bit}
     choices = json.loads(path.read_text())
     if (not isinstance(choices, list) or not all(isinstance(name, str) for name in choices)
             or len(choices) != len(set(choices)) or set(choices) - paid):
@@ -91,7 +105,7 @@ def verify(mps, witness, fzn_log=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mps', type=Path)
-    parser.add_argument('witness', type=Path, help='JSON array of selected original paid parcel names')
+    parser.add_argument('witness', type=Path, help='JSON array of paid parcel names or full MPS solution CSV')
     parser.add_argument('--fzn-log', action='store_true', help='read the last map10_reachability.py parcel vector')
     parser.add_argument('--expect', type=int, help='require this original minimization objective')
     parser.add_argument('--save', type=Path, help='write the checked choices as JSON')
