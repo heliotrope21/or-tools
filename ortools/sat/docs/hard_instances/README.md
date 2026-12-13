@@ -2944,6 +2944,64 @@ for r in 5 6 7; do
 done
 ```
 
+### Seymour 新增 7 列的分支证明
+
+已排除新增至多 6 列的改进，因此若新增 7 列可以改进，恢复多撤的
+旧列后仍有一个恰好撤 8 列的改进，且满足上述最小性条件。下文的
+私有行指在原大分量覆盖 S 内恰好只有一个覆盖列的行。
+
+1. 对单列或列对，合并其私有行，去掉 S 后按候选集合大小和位掩码
+   排序，贪心选取互不相交的集合。选出 8 个就说明不能同时撤掉这些
+   旧列，得到 2791 条单位或二元子句。贪心漏掉冲突只会减弱剪枝。
+2. 将 238 个旧列按私有行数降序、列名字典序升序排列。从零编号，
+   分支 (i,n) 固定前 ⌊238i/n⌋ 列保留，要求随后直到 ⌊238(i+1)/n⌋
+   之前至少撤掉一列。每个解按第一个撤掉的位置唯一归属。
+   n=16 的分支 5 至 15 覆盖位置 74 至 237。前五组拆成 n=238
+   的分支 0 至 73，其中 39 个直接证伪，35 个需要进一步搜索。
+3. 单列分支强制撤掉列 v。轮流指定 v 的一条私有行为首行，再按
+   候选集合大小和列名贪心扩充互不相交的行集。若得到 k 行且其
+   候选并集为 U，则 U 内至少新增 k 列，所以 U 外至多新增 7−k 列。
+   这条约束仅在 v 确定被撤掉时使用。加入后 35 个分支中 29 个
+   在 20 秒求解预算内证伪，余下位置为 7、8、12、15、19、36。
+
+最后 6 个分支在 150 秒求解预算内全部证伪，最慢 50.783 秒。
+复核了 11 个块和 74 个单列分支的原生 INFEASIBLE、退出码 20 和
+重新生成的模型文件，逐字节一致，238 个位置各覆盖一次。85 个最终
+分支墙钟之和 409.563 秒，不含建模和失败尝试，不能当作端到端时间。
+并行时最多 12 个求解 worker。因此在消元后的大分量中，任何严格
+改进必须至少新增 8 列并撤掉 9 列。全局界仍为 [416,423]。
+
+下列 Bash 命令按分支复现。单列分支统一给足重试预算，实际第一轮只给
+18 秒墙钟。脚本预留 5 秒给进程退出。使用新的输出目录，核对每个
+最终分支的原生状态，任何 UNKNOWN 都不能计入证明。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/seymour.mps
+out=build/hard-instance-analysis/seymour-seven
+mkdir -p "$out"
+seven_branch() {
+  python3 "$docs/seymour_exchange.py" "$mps" "$docs/seymour_423.json" "$out/$1.pbtxt" \
+    --radius 7 --minimal --exact --packing --largest-first --branch "$2" "$3" "${@:4}"
+}
+for i in $(seq 5 15); do
+  seven_branch "block$i" "$i" 16
+  python3 "$docs/run_experiment.py" "$out/block$i.pbtxt" "$out/block$i" --workers 2 --seconds 40 \
+    --parameters='num_full_subsolvers:1 subsolvers:"quick_restart" cp_model_probing_level:1 random_seed:2'
+done
+for i in $(seq 0 73); do
+  case "$i" in
+    0|1|2|3|4|6|7|8|9|10|12|13|15|16|18|19|20|23|25|27|28|29|30|33|34|36|39|41|44|45|48|51|57|58|59)
+      seven_branch "pin$i" "$i" 238 --pivot
+      params='linearization_level:0 cp_model_probing_level:1 random_seed:2' ;;
+    *)
+      seven_branch "pin$i" "$i" 238
+      params='linearization_level:0 cp_model_probing_level:1 search_branching:PORTFOLIO_WITH_QUICK_RESTART_SEARCH' ;;
+  esac
+  python3 "$docs/run_experiment.py" "$out/pin$i.pbtxt" "$out/pin$i" --workers 1 --seconds 155 --parameters="$params"
+done
+```
+
 ## reblock115 与 reblock420
 
 - 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`
