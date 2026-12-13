@@ -3053,6 +3053,51 @@ python3 "$docs/run_experiment.py" "$t/parts/part1.pbtxt" "$t/long-lb" --workers 
   --parameters='num_full_subsolvers:3 subsolvers:"objective_lb_search_max_lp" subsolvers:"lb_tree_search" subsolvers:"max_lp" random_seed:7'
 ```
 
+### Seymour 新增 8 列的分支证明
+
+全局实验沿用上面的 4 worker 配置，将墙钟上限改为 1750 秒。
+第 1341.93 秒 objective_lb_search_max_lp 将大分量下界提到 232，
+1745.685 秒结束时 FEASIBLE，目标 238。全局区间仍为 **[417,423]**。
+
+已排除新增至多 7 列的改进。若新增 8 列可以改进，取保留旧列最多
+的解，就得到新增 8 列、撤掉 9 列的最小交换，适用前面的见证行条件。
+[批处理脚本](seymour_batch.py) 按私有行数降序、列名字典序升序
+排列 238 个旧列，分支 i 保留位置小于 i 的所有列，强制撤掉位置 i。
+每个可能的最小交换有唯一的首个撤列位置。基础模型包含 1590 条
+由不相交私有行推出的冲突子句。
+
+第一轮使用不相交私有行计数。对于 UNKNOWN 分支，设 P 是当前强制
+撤掉的列的私有行集合，先从每行中移除种子列。依次取 Q=P 以及对每个
+候选新列 v 取 Q={R∈P | v∉R}，忽略空集。令 U 为 Q 中各行的并集。
+用上一节的位掩码动态规划，以单位代价精确计算覆盖 Q 至少要选 k 列。
+由于所有能覆盖 Q 的列都在 U 内，U 外最多新增 8−k 列。删去含 v 的
+行可能缩小 U 而保持 k 不变。该推导不要求 v 已选或未选。
+例如分支 7 的 x1139 有 18 条私有行，贪心不相交计数为 1，精确值为 2。
+
+统一计时复跑使用 8 个并行任务，每个 CP-SAT 进程 1 个 worker。
+首轮 225 个 INFEASIBLE，13 个 UNKNOWN，后者为 2、4、7、8、12、13、
+15、18、19、27、34、36、51 号。加强后全部 INFEASIBLE，最慢的是
+12 号（x550），用时 274.812 秒。包含消元、建模、首轮和重试，总计
+**462.405 秒**，仅涵盖半径 8。复核 251 份模型逐字节一致，每个位置
+均有原生日志 INFEASIBLE 和退出码 20。故在保留的代表列中，大分量的
+任何严格改进至少要新增 **9** 列、撤掉 **10** 列。该结论不提高全局下界。
+
+独立诊断时还将 12 号分为不选和选 x786 两种情况。前者不可行。
+后者必须覆盖私有行剩余的 {x478,x524,x525,x555}，分别强制选择其中
+一列，四个子问题都不可行。它们允许重叠。统一计时复跑无须这次拆分。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/seymour.mps
+out=build/hard-instance-analysis/seymour-eight
+python3 "$docs/seymour_batch.py" "$mps" "$docs/seymour_423.json" "$out" \
+  --radius 8 --jobs 8 --limit 70 --retry 680 --seconds 1780
+cat "$out/summary.json"
+```
+
+仅当已有所有更小半径的排除证明且 unresolved 为空时，才能认定该层
+全部证伪。预算不足时未运行的位置也会保留在 unresolved 中。
+
 ## reblock115 与 reblock420
 
 - 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`

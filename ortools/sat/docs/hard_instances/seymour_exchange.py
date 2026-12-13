@@ -61,6 +61,56 @@ def pivot_cuts(names, rows, seed, pivot, radius):
     return sorted(cuts)
 
 
+def ranked_pivot_cuts(names, rows, seed, pivot, radius):
+    """For subsets of exposed rows, count required additions exactly."""
+    from seymour_rank import cover_cost
+
+    private = [row - seed for row in rows if row & seed == {pivot}]
+    cuts = set()
+    # Dropping rows incident to v can shrink the union without lowering rank.
+    for v in [None] + sorted(set().union(*private)):
+        subset = [row for row in private if v not in row]
+        if not subset:
+            continue
+        union = frozenset().union(*subset)
+        k = cover_cost(subset, dict.fromkeys(union, 1))
+        if k > radius:
+            return ['constraints { bool_or {} }']
+        indices = [j for j, w in enumerate(names) if w not in seed and w not in union]
+        cuts.add(f'constraints {{ linear {{ vars: {indices} coeffs: {[1]*len(indices)} domain: [0,{radius-k}] }} }}')
+    return sorted(cuts)
+
+
+def branch_constraints(names, large, seed, radius, branch, largest_first, pivot,
+                       ranked=False):
+    lines = []
+    if (pivot or ranked) and (branch is None or branch[1] != len(seed)):
+        raise ValueError('pivot cuts require a single forced removal per branch')
+    if branch is not None:
+        index, count = branch
+        if not 0 <= index < count <= len(seed):
+            raise ValueError('invalid removal branch')
+        # Every strict improvement must remove a seed column. Partition by
+        # the first block with an omission, ordering by private-row count.
+        private = {v: 0 for v in seed}
+        for row in large:
+            group = row & seed
+            if len(group) == 1:
+                private[next(iter(group))] += 1
+        order = sorted(seed, key=lambda v: (-private[v] if largest_first else private[v], v))
+        lo = len(order) * index // count
+        hi = len(order) * (index + 1) // count
+        for v in order[:lo]:
+            lines.append(f'constraints {{ bool_or {{ literals: [{names.index(v)}] }} }}')
+        omitted = [-names.index(v) - 1 for v in order[lo:hi]]
+        lines.append(f'constraints {{ bool_or {{ literals: {omitted} }} }}')
+        if pivot:
+            lines.extend(pivot_cuts(names, large, seed, order[lo], radius))
+        if ranked:
+            lines.extend(ranked_pivot_cuts(names, large, seed, order[lo], radius))
+    return lines
+
+
 def build(source, witness, output, radius, minimal, exact=False, branch=None,
           packing=False, largest_first=False, pivot=False):
     _, rows = reduce_cover(load(source))
@@ -117,28 +167,7 @@ def build(source, witness, output, radius, minimal, exact=False, branch=None,
         print(len(conflicts), 'private-row conflicts')
         for conflict in conflicts:
             lines.append(f'constraints {{ bool_or {{ literals: {conflict} }} }}')
-    if pivot and (branch is None or branch[1] != len(seed)):
-        raise ValueError('pivot cuts require a single forced removal per branch')
-    if branch is not None:
-        index, count = branch
-        if not 0 <= index < count <= len(seed):
-            raise ValueError('invalid removal branch')
-        # Every strict improvement must remove a seed column. Partition by
-        # the first block with an omission, ordering by private-row count.
-        private = {v: 0 for v in seed}
-        for row in large:
-            group = row & seed
-            if len(group) == 1:
-                private[next(iter(group))] += 1
-        order = sorted(seed, key=lambda v: (-private[v] if largest_first else private[v], v))
-        lo = len(order) * index // count
-        hi = len(order) * (index + 1) // count
-        for v in order[:lo]:
-            lines.append(f'constraints {{ bool_or {{ literals: [{names.index(v)}] }} }}')
-        omitted = [-names.index(v) - 1 for v in order[lo:hi]]
-        lines.append(f'constraints {{ bool_or {{ literals: {omitted} }} }}')
-        if pivot:
-            lines.extend(pivot_cuts(names, large, seed, order[lo], radius))
+    lines.extend(branch_constraints(names, large, seed, radius, branch, largest_first, pivot))
     output.write_text('\n'.join(lines) + '\n')
 
 
