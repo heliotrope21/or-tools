@@ -7,13 +7,17 @@ import re
 from rococo_cutsets import menu_projection, read_mps, recover_network, require
 
 
-def generate(source, base, folder):
+def generate(source, base, folder, cutoff=None):
     data = read_mps(source)
     menus, ends, demands = recover_network(data)
     objective, = (data[1][r] for r, sense in data[0].items() if sense == 'N')
     prices, _, order = menu_projection(data, menus, objective, include_order=True)
     model = base.read_text()
     names = re.findall(r'^variables \{ name: "([^"]+)"', model, re.M)
+    if cutoff is not None:
+        indices = [names.index(v) for v in prices]
+        model += (f'constraints {{ linear {{ vars: {indices} coeffs: {list(prices.values())} '
+                  f'domain: [0, {cutoff}] }} }}\n')
     high = [names.index(menu[1][0]) for menu in order]
     require(all(menu[0][1] == 128 and menu[1][1] == 384 for menu in order), 'unexpected menu')
     require(all(any(max(f, b) > 128 and (shore >> u ^ shore >> v) & 1
@@ -47,5 +51,6 @@ if __name__ == '__main__':
     parser.add_argument('mps', type=Path)
     parser.add_argument('base', type=Path, help='Threshold capacity model with backbone constraints')
     parser.add_argument('folder', type=Path)
+    parser.add_argument('--cutoff', type=int, help='inclusive equipment cost cap')
     args = parser.parse_args()
-    generate(args.mps, args.base, args.folder)
+    generate(args.mps, args.base, args.folder, args.cutoff)

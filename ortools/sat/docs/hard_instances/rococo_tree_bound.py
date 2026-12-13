@@ -44,7 +44,7 @@ def low_prices(costs, m):
     return credits, m * price - sum(credits)
 
 
-def tree_bound(ends, costs, traffic, m):
+def tree_bound(ends, costs, traffic, m, *, cutoff=None, candidates=None):
     infinity = float('inf')
     credits, constant = low_prices(costs, m)
     edge_ids = {edge: e for e, edge in enumerate(ends)}
@@ -90,6 +90,35 @@ def tree_bound(ends, costs, traffic, m):
                     value = trees[shore][r] + costs[e][tier] + credits[e]
                     attach[shore][p] = min(attach[shore][p], value)
         root[shore] = forest(shore, 9)
+    if candidates is not None and root[-1] + constant <= cutoff:
+        def enumerate_forest(others, parent, budget):
+            if not others:
+                yield 0, ()
+                return
+            anchor = others & -others
+            subset = others
+            while subset:
+                if subset & anchor:
+                    siblings = others ^ subset
+                    rest = root[siblings] if parent == 9 else trees[siblings | (1 << parent)][parent]
+                    if rest + attach[subset][parent] <= budget:
+                        total, high = traffic[subset - 1]
+                        size = subset.bit_count()
+                        need = max(high, total - 128 * min(m, size * (10 - size) - 1))
+                        tier = next(i for i, cap in enumerate((128, 512, 768, 1024, 1920))
+                                    if i >= 1 and cap >= need)
+                        for child in nodes[subset]:
+                            e = edge_ids[min(parent, child), max(parent, child)]
+                            price = costs[e][tier] + credits[e]
+                            if price + rest + trees[subset][child] > budget:
+                                continue
+                            for cost, edges in enumerate_forest(subset ^ (1 << child), child, budget - rest - price):
+                                for other_cost, others_edges in enumerate_forest(siblings, parent, budget - cost - price):
+                                    yield cost + price + other_cost, (e,) + edges + others_edges
+                subset = (subset - 1) & others
+
+        for _, edges in enumerate_forest(511, 9, cutoff - constant):
+            candidates.add(tuple(sorted(edges)))
     return root[-1] + constant
 
 

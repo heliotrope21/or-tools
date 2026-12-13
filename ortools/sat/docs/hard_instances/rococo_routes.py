@@ -48,19 +48,23 @@ def verify(data, selected):
     return score
 
 
-def restrict(mps, data, output, plans, fixed, cutoff, extra_cheap, extra_link, allow_low=False):
+def restrict(mps, data, output, plans, fixed, cutoff, extra_cheap, extra_link, allow_low=False, *, high_tree=None):
     menus, _, _ = recover_network(data)
     proposals = [read_solution(plan, data) for plan in plans]
     active = {e for e, menu in enumerate(menus) if any(p[v] for p in proposals for v, _ in menu)}
+    if high_tree is not None:
+        active = set(high_tree)
     objective, = (row for name, row in data[1].items() if data[0][name] == 'N')
     if extra_cheap:
         require(extra_cheap > 0 and not fixed, 'extra links require a positive count and adjustable equipment')
         prices, _ = menu_projection(data, menus, objective)
         extra = sorted(set(range(len(menus))) - active, key=lambda e: (sum(prices[v] for v, _ in menus[e]), e))
         active.update(extra[:extra_cheap])
-    if extra_link is not None:
-        require(not fixed and 0 <= extra_link < len(menus), "invalid extra physical edge")
-        active.add(extra_link)
+    if isinstance(extra_link, int):
+        extra_link = (extra_link,)
+    for edge in extra_link or ():
+        require(not fixed and 0 <= edge < len(menus), "invalid extra physical edge")
+        active.add(edge)
     locked = {v: 0 for e, menu in enumerate(menus) if e not in active for v, _ in menu}
     if allow_low:
         require(not fixed, 'allow-low requires adjustable equipment')

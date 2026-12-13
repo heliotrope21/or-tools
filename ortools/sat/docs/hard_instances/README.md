@@ -815,6 +815,56 @@ python3 "$docs/rococo_exchange.py" "$mps" "$docs/rococo_19565.json" "$trial/exch
 4 个 worker，总耗时 5.839 秒。因此任何严格改进都至少需在这棵树外
 启用两条高容量边。全局最优性仍待证明。
 
+### 恰好 9 条高容量边的最优值为 19449
+
+[新可行解](rococo_19449.json) 使用 5 条 1920 档、4 条 1024 档和
+1 条 128 档。将未列出的变量补零，逐项核验了原 MPS 的 4456 个变量域和
+1667 条约束。原目标 19449，比上一份可行解低 116。
+
+对旧解的 36 条树外边两两组合，允许其中两条升档，其余树外边均可使用
+128 档。630 次 CP-SAT 调用全部排除了成本至多 19564 的方案，耗时
+110.091 秒。这项局部证明允许撤掉旧树边，未覆盖更换三条及以上的情形。
+
+为避免依赖旧树，对全部 9 边高容量树进行以下筛选。
+
+1. 固定低容量边数 m，沿前述子树动态规划逆向枚举。每次选取一个子树及
+   连接父节点的边，用未选兄弟和子树内部的各自最低成本剪枝。只在乐观
+   总成本超过截止值时删除分支。对于 19564 的截止值，跨 m 去重剩下 1447 棵。
+2. 在每棵树的 36 条非树边中按价格顺序枚举 m 条低容量边。已选边按实际
+   位置抵扣各基本割的需求。尚未选的每条边在每个割都先抵扣 128，并按
+   剩余最便宜的档位收费。这个乐观估计已超预算时，所有后续选择均可排除。
+   只需找到一种尚未排除的位置组合即可保留整棵树，最终剩下 55 棵。
+3. 对每棵候选树从原始 MPS 生成模型，只禁止非树边升至 512 或以上，
+   全部低容量选择、路径及原成本约束均交给 CP-SAT。在成本上限 19564 下，
+   51 个分支不可行，4 个分支最优值为 19449、19458、19534、19547。
+   求解及原解回验共 10.456 秒。新解来自菜单序号 8、13、15、20、23、
+   31、32、34、38 组成的树。
+4. 将截止值降至 19448，从头重新筛选得到 19 棵树，CP-SAT 在 3.575 秒内
+   对全部 19 棵返回 INFEASIBLE。另对新解的 36 种单边扩展全部证明不可行，
+   耗时 6.893 秒。每轮至多三路并行，每路 4 个 worker。
+
+对带阈值割和生成树的容量松弛加入成本上限 19448，12–13 条分支两次
+均返回 INFEASIBLE（1.875、2.653 秒）。任何改进都需要恰好 10 或 11 条
+高容量边，且至少两条位于新树之外。这两支在 4 worker、70 秒内部限时下
+均为 UNKNOWN，下界分别为 16551 和 17882。10 条沿用此前更强的 16575。
+结合前述分支的 CP-SAT 下界，全局区间为 [16575, 19449]。
+下列复验沿用本节的 mps、docs、trial 及阈值容量模型，树生成和路由核验
+须使用一致的目标截止值。树列表用于确定分支，核验阶段重新读取原 MPS。
+
+```sh
+python3 "$docs/rococo_counts.py" "$mps" "$trial/threshold-backbone.pbtxt" "$trial/capped" --cutoff 19448
+for n in 10 11 12; do
+  python3 "$docs/run_experiment.py" "$trial/capped/count$n.pbtxt" "$trial/capped/run$n" --workers 4 --seconds 75 --parameters "$params"
+done
+python3 "$docs/rococo_routes.py" "$mps" verify "$docs/rococo_19449.json"
+python3 "$docs/rococo_exchange.py" "$mps" "$docs/rococo_19565.json" "$trial/pairs" --size 2
+python3 "$docs/rococo_tree_candidates.py" "$mps" "$trial/capacity.pbtxt" "$trial/trees.pbtxt" --cutoff 19564
+python3 "$docs/rococo_exchange.py" "$mps" "$docs/rococo_19565.json" "$trial/search" --trees "$trial/trees.json"
+python3 "$docs/rococo_tree_candidates.py" "$mps" "$trial/capacity.pbtxt" "$trial/confirm.pbtxt" --cutoff 19448
+python3 "$docs/rococo_exchange.py" "$mps" "$docs/rococo_19449.json" "$trial/check" --trees "$trial/confirm.json"
+python3 "$docs/rococo_exchange.py" "$mps" "$docs/rococo_19449.json" "$trial/one-more"
+```
+
 两个 MPS 结构试验的复现命令可分别设置以下 `model`、`variant` 和 `compiler`。
 
 ```sh
