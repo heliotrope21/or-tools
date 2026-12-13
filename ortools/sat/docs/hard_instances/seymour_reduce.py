@@ -52,16 +52,19 @@ def reduce_cover(rows):
 
 def build(source, output, hint=None):
     forced, rows = reduce_cover(load(source))
+    write_cover(output, rows, forced, set(json.loads(hint.read_text())) if hint else None)
+
+
+def write_cover(output, rows, forced, chosen=None):
     names = sorted(set().union(*rows))
     ids = {v: i for i, v in enumerate(names)}
-    if hint:
-        chosen = set(json.loads(hint.read_text()))
+    if chosen is not None:
         if not forced <= chosen <= forced | set(names) or any(row.isdisjoint(chosen) for row in rows):
             raise ValueError('invalid reduced cover hint')
     with output.open('w') as out:
         for v in names:
             print(f'variables {{ name: "{v}" domain: [0, 1] }}', file=out)
-        if hint:
+        if chosen is not None:
             values = [int(v in chosen) for v in names]
             print(f'solution_hint {{ vars: {list(ids.values())} values: {values} }}', file=out)
         for row in rows:

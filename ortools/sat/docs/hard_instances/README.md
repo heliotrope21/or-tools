@@ -2901,6 +2901,49 @@ python3 "$docs/run_experiment.py" "$t/cycle.pbtxt" "$t/cuts" --workers 4 --secon
   --parameters='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" random_seed:7'
 ```
 
+### 独立分量与最小交换
+
+按列与行之间的关联，在支配消元后得到两个不共享变量的分量。18 列、
+16 行的小分量由 CP-SAT 证明最优为 7。另一个分量有 864 列、4307 行，
+已知解选了 238 列。目标可加，因此要严格改进 423，只须也必须找到一个
+至多选 237 列的大分量覆盖。每个分量独立求解后，将两份选择与 178 列
+固定选择取并集，并用原始 4944 行校验。8 个 worker 串行求解两个分量，
+合计 354.836 秒。大分量返回 FEASIBLE，目标 238、下界 231。全局下界
+为 178 + 7 + 231 = **416**，回验目标为 423，尚需判定 416 至 422。
+
+以大分量已知覆盖 S 为基准，限定新增列数至多为 r。若存在改进，取其中
+新增列数最少、在此条件下保留旧列最多的覆盖 T。可以补回旧列直到
+|T| = 237，因此至多移除 r+1 列。对每个新增列 v 和每个旧列 u，存在
+一条由 v 覆盖、没有被其他 T 中的列覆盖、且不含 u 的行。否则移除 v
+并恢复 u 仍为改进解，且新增列数更少，产生矛盾。
+
+为缩小模型，对每行只记录它在 S 中的所有覆盖列组成的集合。上述见证行
+的集合必须全部被移除，并且不含 u。用共享布尔量表示某个集合全部被移除
+的充分条件，单元素集合直接取该列选择变量的否定。仅当集合大小至多 r+1
+时才需要生成它。对每个 v，要求至少一个这样的集合成立，并分别对可能
+出现的 u 要求至少一个不含 u 的集合成立。保留原覆盖约束，并允许模型
+忽略见证行是否也被其他新增列覆盖，故不可行结论可以传回原交换问题。
+
+在 r=5 时，直接模型用 4 个 worker、55.173 秒返回 UNKNOWN。加入上述
+条件后，4 个 worker、14.050 秒返回 INFEASIBLE。另在 300 个九列随机
+集合系统的 4 种半径下穷举比较，1200 次判断一致，其中 885 次存在改进。
+r=6 用 63.268 秒证明 INFEASIBLE，r=7 用 120.233 秒返回 UNKNOWN。
+因此在消元后保留的代表列中，任何严格改进相对给定大分量覆盖都至少要
+新增 7 列并撤掉 8 列。此局部证明不直接增加全局下界。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/seymour.mps
+t=build/hard-instance-analysis/seymour-components
+mkdir -p "$t"
+python3 "$docs/seymour_components.py" "$mps" "$docs/seymour_423.json" "$t/parts" --seconds 360
+for r in 5 6 7; do
+  python3 "$docs/seymour_exchange.py" "$mps" "$docs/seymour_423.json" "$t/local$r.pbtxt" --radius "$r" --minimal
+  python3 "$docs/run_experiment.py" "$t/local$r.pbtxt" "$t/run$r" --workers 4 --seconds 125 \
+    --parameters='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"no_lp" subsolvers:"quick_restart"'
+done
+```
+
 ## reblock115 与 reblock420
 
 - 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`
