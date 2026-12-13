@@ -721,6 +721,100 @@ python3 "$docs/map10_replay.py" "$mps" build/hard-instance-analysis/map10-replay
   日志在 `baseline-1800s/rococoB10-011000.mps.log` 和
   `rococo-paths/run/rococo_circuit.fzn.log`。
 
+### 从双向容量恢复高容量连通网络
+
+从 450 个流平衡行的物理边关联关系恢复 10 个节点和 45 条边。对同一商品，
+沿路每条边消耗相同的一对方向负载。用相邻流平衡行的符号和容量行中的
+负载系数统一方向。对每个非平凡割及其补集只保留一份，共 511 个割。
+每个割上双向分别汇总必须通过的流量，取较大值，除以容量公因数 128
+向上取整。每条边的累计容量为 0、128、512、768、1024 或 1920。
+
+45 组需求中有 30 组至少一个方向超过 128。路径不可拆分，所以这 30 组
+需求只能走容量至少 512 的边。再对这些需求生成 511 条割，仅计入高容量边。
+该需求图连通，故高容量边必包含一棵生成树。添加 90 个有向布尔变量表示
+从节点 9 出发的树，约束每个非根节点恰有一条入树弧，每个不含根的非空
+子集至少有一条入弧。任何可行网络均可选出这样的树。
+
+原始设备成本由 45 组设备的 225 个布尔档位变量精确表示。保留 180 条
+档位前缀约束，放松逐商品路由。仅用普通割的 CP-SAT 下界为 11726，
+加入生成树得到 15223，再加入大需求割得到 **15426**（4 worker，
+进程 90.295 秒，原生 90.0105 秒）。首次生成树试验进程计时 19.621 秒，
+原生计时 1004.22 秒，故不用于比较速度。只保留每条路径首尾两条边并
+计入额外穿越的投影，单节点割和双节点以内的割各运行约 60 秒，下界
+分别为 12211、11300。原始目标 20747 的路径通过所有投影行的回验。
+
+### 按高容量边数分支
+
+按 512 档成本做 Kruskal，再从被拒绝的边中依次加入最便宜的边。
+任一价格前缀内，连通的 k 边图最多拥有该前缀的森林秩加 k−9 条边，
+因为删去 k−9 条边即可得到树。上述贪心选择同时达到该上限或选满前缀。
+因此 k 为 9 至 14 时的基础成本下界依次为 12496、13771、15186、
+16681、18271、19883。要优于 19733，最多可用 13 条高容量边。
+
+恰好 9 条时，高容量边构成树。删除一条树边，设两侧全部需求的方向最大
+流量为 D，大需求的方向最大流量为 H，低容量边总数为 m。若两侧有 q 条
+可能的跨割边，则这条树边至少需要 max(H, D−128 min(m,q−1)) 的容量。
+对每个子树节点集和根节点求最低连接成本，枚举包含最小编号剩余节点的
+子集合为下一棵子树，以此覆盖全部树。低容量边以第 m 便宜的单价计价，
+扣除所有非树边相对该单价的正折扣。辅助动态规划对 m=0..36 取最小得到
+18402（m=3），m≥7 均至少 20067。单独生成的树松弛交给 CP-SAT，60 秒
+内给出下界 9246。动态规划的数值单独列出。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/rococoB10-011000.mps
+trial=build/hard-instance-analysis/rococo-replay
+mkdir -p "$trial"
+python3 "$docs/rococo_cutsets.py" "$mps" "$trial/capacity.pbtxt" --capacity-only --threshold-cuts
+python3 "$docs/rococo_backbone.py" "$mps" "$trial/capacity.pbtxt" "$trial/threshold-backbone.pbtxt"
+python3 "$docs/rococo_counts.py" "$mps" "$trial/threshold-backbone.pbtxt" "$trial"
+python3 "$docs/rococo_tree_bound.py" "$mps" "$trial/tree-nine.pbtxt"
+python3 "$docs/rococo_incident.py" "$mps" "$trial/incident-pairs.pbtxt" --cut-size 2
+params='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"reduced_costs" subsolvers:"quick_restart" random_seed:3'
+python3 "$docs/run_experiment.py" "$trial/threshold-backbone.pbtxt" "$trial/global" --workers 4 --seconds 95 --parameters "$params"
+for name in count10 count11 count12; do
+  python3 "$docs/run_experiment.py" "$trial/$name.pbtxt" "$trial/$name-run" --workers 4 --seconds 80 --parameters "$params"
+done
+```
+
+### 分支实测和原模型可行解 19565
+
+对同一带生成树和两组割的模型，用第二档布尔变量之和划分全部方案。
+每次使用 4 个 worker。9 条与至少 14 条另用上面的命令运行 count9、
+count14，分别设置 85 秒进程时限。其余三项的进程时限为 80 秒。
+
+| 高容量边数 | CP-SAT 下界 | 松弛解成本 |
+|---|---:|---:|
+| 9 | 15430 | 19343 |
+| 10 | 16575 | 19776 |
+| 11 | 17778 | 19848 |
+| 12–13 | 19040 | 21029 |
+| ≥14 | 21581 | 23306 |
+
+纯 CP-SAT 的五个分支取最小下界 15430。把 9 条分支的辅助树下界
+18402 也计入后，综合下界为 **16575**。各分支状态都是 FEASIBLE。
+上表右列仅涉及设备配置。
+
+全局松弛给出的 19432 配置固定到原模型后不可行。保留该配置允许的
+11 条物理边并放开设备档位，CP-SAT 得到局部最优 19876，使用其中 10 条边。
+逐次增加其余 35 条边中的一条并要求成本至多 19732，31 个子问题不可行，
+4 个子问题的局部最优为 19565、19643、19684、19707。最好的方案来自
+按菜单排序、从 0 编号的第 3 号边。它使用 8 条容量 1920 的边和 1 条
+容量 1024 的边，全部 4456 个原始变量域和 1667 条约束通过整数回验。
+这也达到恰用 9 条高容量边且没有低容量边分支的辅助下界。
+[原变量稀疏解](rococo_19565.json) 中省略的变量均为零。
+
+```sh
+python3 "$docs/rococo_routes.py" "$mps" verify "$docs/rococo_19565.json"
+python3 "$docs/rococo_exchange.py" "$mps" "$docs/rococo_19565.json" "$trial/exchanges"
+```
+
+以该解的 9 条高容量边为基准，轮流允许其余 36 条边中的一条升到
+512 及以上，所有边均可选 128 档，也可撤掉基准边。以成本至多 19564
+求解全部 36 个原模型分支，均返回原生 INFEASIBLE。三路并发，每路
+4 个 worker，总耗时 5.839 秒。因此任何严格改进都至少需在这棵树外
+启用两条高容量边。全局最优性仍待证明。
+
 两个 MPS 结构试验的复现命令可分别设置以下 `model`、`variant` 和 `compiler`。
 
 ```sh
