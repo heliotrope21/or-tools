@@ -3098,6 +3098,91 @@ cat "$out/summary.json"
 仅当已有所有更小半径的排除证明且 unresolved 为空时，才能认定该层
 全部证伪。预算不足时未运行的位置也会保留在 unresolved 中。
 
+### Seymour 六轮加割与全局证明
+
+[多轮分离脚本](seymour_closure.py) 仅处理 864 列、4307 行的大分量。
+每轮用 CP-SAT 在 0..10000 的整数网格求一个分数引导解，把前面所有
+已生成的加权不等式右端同步放大 10000 倍。然后对原始大分量覆盖行
+分别调用上文的奇数闭走分离与局部覆盖提升。每条新不等式必须切掉当轮
+引导解，且不能切掉已知 238 列覆盖。局部提升逐条按原行组重新计算
+加权最小覆盖值，奇数闭走用整系数求和后向上取整。引导解只决定选哪些
+不等式，其目标值不作为整数下界。最终模型保留全部原始大分量覆盖行，
+变量仍为布尔量，目标仍为所选列数。
+
+| 轮次 | 引导解目标 | 新增不等式（去重后） | 累计 |
+|---:|---:|---:|---:|
+| 1 | 219.8468 | 564 | 564 |
+| 2 | 225.6161 | 380 | 944 |
+| 3 | 227.5575 | 295 | 1239 |
+| 4 | 228.1721 | 214 | 1453 |
+| 5 | 228.5493 | 140 | 1593 |
+| 6 | 228.8278 | 115 | 1708 |
+
+生成用时 85.179 秒，最多 4 个 worker。再用 3 个 worker 求解整数模型。
+lb_tree_search 在 86.15、550.99、1248.74 秒分别将下界提高到 232、
+233、234。整数求解用时 1595.244 秒，状态 FEASIBLE，目标 238，
+best_objective_bound 和 inner_objective_lower_bound 均为 234。
+加上生成时间共 1680.423 秒，复用之前的小分量结果。全局下界为
+**178 + 7 + 234 = 419**。拼接固定列、两个分量的返回解得到 423 列，
+逐行检查原始 4944 行全部覆盖。全局区间 **[419,423]**，尚未证明最优。
+对照组使用相同子求解器、线程数、随机种子和未加割的 part1.pbtxt，
+墙钟上限 1760 秒，在 1718.99 秒达到 233，1755.281 秒结束时区间
+[233,238]。单次并行结果不能用作稳定加速比。
+
+保存了[实际引导向量](seymour_guides.json)，按大分量列名字典序排列。
+重放时重新校验向量、计算每条割，不依赖先前求解日志。重放文件与求解
+输入逐字节相同，cover.pbtxt 的 SHA-256 为
+`3abd53ae9dbbbdbbf914b539292735dbed03c5d76e3e93852119fb6eec002a37`。
+去掉 --replay 可重新求引导解，并行运行可能生成不同的割。
+
+### 对严格改进所需新增列数直接求下界
+
+[距离模型](seymour_distance.py) 固定参照集合 S 为大分量的 238 列方案。
+对每个成本上限 C 保留原大分量全部覆盖行，增加总列数至多 C，目标改为
+最小化 S 外所选列数 d。不依赖先前的逐半径排除结果。若求得下界 L，
+任一满足上限的解都至少新增 L 列，至少撤掉 238−C+L 列。此处的目标
+是换入列数，不是全局成本。下表取原生响应中的 best_objective_bound，
+并核对 inner_objective_lower_bound。运行状态 UNKNOWN 表示未判定
+是否存在这样的解，不能单凭距离下界声称成本不可行。
+
+| 全局成本上限 | C | 未加割 d 下界 | 加割 d 下界 | 至少撤掉（取最强界） |
+|---:|---:|---:|---:|---:|
+| 417 | 232 | 39 | 55 | 已由全局证明排除 |
+| 418 | 233 | 32 | 47 | 已由全局证明排除 |
+| 419 | 234 | 27 | 33 | 37 |
+| 420 | 235 | 24 | 未测 | 27 |
+| 421 | 236 | 19 | 未测 | 21 |
+| 422 | 237 | 16 | 18 | 19 |
+
+因此在消元保留的代表列中，任何严格改进必须至少新增 18 列并撤掉
+19 列。若目标为 419，则至少新增 33 列并撤掉 37 列。试验时限不同，
+各列仅记录已得到的界。
+
+下列命令逐个复现独立实验。距离实验不是全局下界证明的前提。
+全局实验复用已证明的 178 个固定列与小分量最优值 7。
+
+```bash
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/seymour.mps
+t=build/hard-instance-analysis/seymour-six-rounds
+python3 "$docs/seymour_closure_test.py"
+python3 "$docs/seymour_rank_test.py"
+python3 "$docs/seymour_closure.py" "$mps" "$docs/seymour_423.json" "$t" \
+  --replay "$docs/seymour_guides.json"
+params='num_full_subsolvers:2 subsolvers:"objective_lb_search_max_lp" subsolvers:"lb_tree_search" random_seed:7'
+python3 "$docs/run_experiment.py" "$t/cover.pbtxt" "$t/solve" --workers 3 --seconds 1600 --parameters="$params"
+distance_trial() {
+  python3 "$docs/seymour_distance.py" "$mps" "$docs/seymour_423.json" "$t/$1.pbtxt" \
+    --limit "$2" "${@:4}"
+  python3 "$docs/run_experiment.py" "$t/$1.pbtxt" "$t/$1" --workers 2 --seconds "$3" --parameters="$params"
+}
+for c in 232 237; do distance_trial "plain$c" "$c" 365; done
+for c in 233 234 235 236; do distance_trial "plain$c" "$c" 240; done
+for c in 232 237; do distance_trial "cuts$c" "$c" 700 --closure "$t/cover.pbtxt"; done
+distance_trial cuts233 233 510 --closure "$t/cover.pbtxt"
+distance_trial cuts234 234 240 --closure "$t/cover.pbtxt"
+```
+
 ## reblock115 与 reblock420
 
 - 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`
