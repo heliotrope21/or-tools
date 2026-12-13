@@ -3002,6 +3002,57 @@ for i in $(seq 0 73); do
 done
 ```
 
+### Seymour 大分量的目标判定与局部覆盖不等式
+
+若全局成本为 416，消元后存在一个成本 231 的大分量解。根据前面的
+交换证明，在 626 个非种子列中至少要选 8 个，238 个种子列中最多
+保留 223 个。给大分量原模型增加这两条计数限制和总数等于 231 的
+约束，8 个 worker 用 415.209 秒返回 UNKNOWN。固定目标下的 231
+来自模型本身，不能据此排除 416。
+
+[行组分离脚本](seymour_rank.py) 使用前文放大 10000 倍的分数解，
+按列名映射到大分量。取分数和至多 1.2 且没有值为 1 的列的行，
+从每个这样的行开始，沿正值列扩展，优先选择新增分数质量最小的行，
+每组最多 12 行。这些筛选只影响找哪些不等式。
+
+对行组先禁止分数为零的列，其余列的代价为 1。用未覆盖行的位掩码做
+动态规划，每步从第一条未覆盖行中选一列，消去它覆盖的所有行。
+若最小代价 k 大于组内不同列的分数和，则逐个恢复被禁止的列 v。
+计算用之前已恢复的列和原正值列覆盖所有不含 v 的行的最小代价 c，
+令 v 的系数为 k−c。选 v 时其他列至少支付 c，不选时原不等式仍成立。
+由归纳得到对任意整数覆盖都有效的加权和下界 k。这个推导与交换半径
+无关。最后允许所有列，包括系数为零的列，重新计算最小代价核对 k。
+
+本次生成 152 条不同约束，右端 2、3、4、5、6 分别有 65、43、35、
+6、3 条，其中 10 条含大于 1 的系数。固定随机种子的 1400 组小例中，
+对生成的 136 条约束枚举所有布尔赋值，核实整数最小值和分数违反量。
+分数解可能随并行搜索而变化，复用同一份 response.txt 可固定分离结果。
+
+加割模型 8 个 worker 用 445.678 秒返回 FEASIBLE，区间 [231,238]。
+未加割的大分量模型 4 个 worker 用 900.172 秒返回 FEASIBLE，
+在第 751.47 秒由 lb_tree_search 把下界推至 232。原生响应的
+best_objective_bound 与 inner_objective_lower_bound 均为 232。
+两组预算及 worker 配置不同，无法归因于割的优劣。
+
+因此全局下界为 **178 + 7 + 232 = 417**，可排除 416。将返回的
+238 列与小分量最优解 7 列、固定的 178 列合并后，回验原始 4944 行
+全部覆盖。全局区间 **[417,423]**，仍需判定成本 417 至 422。
+
+以下复用分量实验和分数引导实验的目录。每次运行使用独立输出目录。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/seymour.mps
+t=build/hard-instance-analysis/seymour-components
+guide=build/hard-instance-analysis/seymour-replay/guide/response.txt
+python3 "$docs/seymour_rank_test.py"
+python3 "$docs/seymour_rank.py" "$mps" "$docs/seymour_423.json" "$guide" "$t/rank.pbtxt"
+python3 "$docs/run_experiment.py" "$t/rank.pbtxt" "$t/rank-run" --workers 8 --seconds 450 \
+  --parameters='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"reduced_costs" subsolvers:"quick_restart" random_seed:7'
+python3 "$docs/run_experiment.py" "$t/parts/part1.pbtxt" "$t/long-lb" --workers 4 --seconds 905 \
+  --parameters='num_full_subsolvers:3 subsolvers:"objective_lb_search_max_lp" subsolvers:"lb_tree_search" subsolvers:"max_lp" random_seed:7'
+```
+
 ## reblock115 与 reblock420
 
 - 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`
