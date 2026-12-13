@@ -2843,6 +2843,64 @@ python3 "$docs/grouped_cover.py" "$trial/sp98ic_residual.mps" \
   包装器记录耗时为 389.633 秒，求解器记录为 1274.03 秒。
   日志在 `seymour-cover/run/cover_cuts.fzn.log`。
 
+### 交替支配消元与原解核验
+
+所有列成本均为 1。若某行的可选列集合包含另一行的全部选项，删去前者。
+若一列覆盖的剩余行都能由另一列覆盖，则选取后者的成本不会更高。完全
+等价的列按名称打破平局以保留代表。批量删除时沿支配关系最终能找到保留列，
+因为每步都严格扩大覆盖集合或在相同集合内减小名称。每轮重新选择单元素行
+要求的列，删去已覆盖行，再交替应用上述操作，直至不再变化。
+
+| 轮次 | 累计选入 | 剩余行 | 本轮删除列 |
+|---|---:|---:|---:|
+| 1 | 117 | 4827 | 288 |
+| 2 | 170 | 4367 | 22 |
+| 3 | 178 | 4323 | 2 |
+| 4 | 178 | 4323 | 0 |
+
+保留 882 个布尔变量，每个剩余行对应一条正文字子句，目标偏移量为 178。
+无提示运行 8 个 worker、90.221 秒，CP-SAT 返回 FEASIBLE，目标 423，
+下界 414。将 [选中的 423 列](seymour_423.json) 映射回原 MPS，所有
+4944 个覆盖行均通过核验。支配消元只保证存在具有所选代表形式的最优解。
+
+另用 CP-SAT 对每个剩余行赋予非负整数权重，要求同一列上的总权重至多
+10000。任何覆盖至少支付所有行权重之和除以 10000。对偶试验的可行权重和
+为 2258463，加入偏移并向上取整后只给出下界 404。
+
+### 从分数解分离奇数闭走不等式
+
+把变量放大到 0..10000，要求每行总和至少 10000，先用 CP-SAT 找一个
+分数引导解。对任意奇数条原覆盖行（允许重复）求和并除以二。变量非负，
+所以把各系数向上取整仍是放松，左侧变为整数后右侧也可向上取整。
+为选择这些行，在每个覆盖行 R 的两个不同列 u、v 之间建立边，代价为
+该行松弛量加上除 u、v 外的列值之和。用奇偶两层图上的最短路寻找奇数
+闭走，直接验证取整后的行确实切掉引导解再加入模型。本次共得到 416 条。
+分数向量仅用于选择行，所有取整均基于原覆盖系数。
+
+以 423 列方案作提示，8 个 worker 在 120.143 秒得到 **[415, 423]**，
+状态 FEASIBLE。加割版本用 4 个 worker 在 95.290 秒得到 [414, 423]。
+两次运行配置不同。尚需排除成本 415 至 422 的覆盖或找到更好的方案。
+
+```sh
+docs=ortools/sat/docs/hard_instances
+mps=datasets/selected-cp-sat-hard/mps/seymour.mps
+t=build/hard-instance-analysis/seymour-replay
+mkdir -p "$t"
+python3 "$docs/seymour_reduce.py" "$mps" "$t/reduced.pbtxt"
+python3 "$docs/run_experiment.py" "$t/reduced.pbtxt" "$t/base" --workers 8 --seconds 95 \
+  --parameters='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"core" subsolvers:"reduced_costs" subsolvers:"quick_restart" subsolvers:"lb_tree_search" random_seed:3'
+python3 "$docs/seymour_reduce.py" "$mps" "$t/solution.json" --verify "$t/base/result.json"
+python3 "$docs/seymour_reduce.py" "$mps" "$t/hinted.pbtxt" --hint "$docs/seymour_423.json"
+python3 "$docs/run_experiment.py" "$t/hinted.pbtxt" "$t/tree" --workers 8 --seconds 125 \
+  --parameters='num_full_subsolvers:5 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" subsolvers:"reduced_costs" subsolvers:"quick_restart" random_seed:7'
+python3 "$docs/seymour_cycles.py" "$mps" "$t/frac.pbtxt"
+python3 "$docs/run_experiment.py" "$t/frac.pbtxt" "$t/guide" --workers 4 --seconds 16 \
+  --parameters='num_full_subsolvers:2 subsolvers:"max_lp" subsolvers:"reduced_costs"'
+python3 "$docs/seymour_cycles.py" "$mps" "$t/cycle.pbtxt" --response "$t/guide/response.txt" --hint "$docs/seymour_423.json"
+python3 "$docs/run_experiment.py" "$t/cycle.pbtxt" "$t/cuts" --workers 4 --seconds 100 \
+  --parameters='num_full_subsolvers:3 subsolvers:"max_lp" subsolvers:"lb_tree_search" subsolvers:"objective_lb_search_max_lp" random_seed:7'
+```
+
 ## reblock115 与 reblock420
 
 - 多周期矿区开采调度。布尔变量 `X[i,t]` 表示区块 `i` 截至周期 `t`
