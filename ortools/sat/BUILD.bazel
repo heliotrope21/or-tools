@@ -1766,11 +1766,26 @@ or_cc_test(
 )
 
 or_cc_library(
+    name = "coloring_cuts",
+    srcs = ["coloring_cuts.cc"],
+    hdrs = ["coloring_cuts.h"],
+    deps = [
+        ":cp_model_cc_proto",
+        ":cp_model_utils",
+        ":presolve_context",
+        ":sat_parameters_cc_proto",
+        "//ortools/util:logging",
+        "//ortools/util:time_limit",
+    ],
+)
+
+or_cc_library(
     name = "cp_model_presolve",
     srcs = ["cp_model_presolve.cc"],
     hdrs = ["cp_model_presolve.h"],
     deps = [
         ":clause",
+        ":coloring_cuts",
         ":cp_constraint_presolve",
         ":cp_model_canonical_checker",
         ":cp_model_cc_proto",
@@ -5524,10 +5539,29 @@ or_cc_library(
 )
 
 or_cc_test(
+    name = "coloring_cuts_test",
+    size = "small",
+    srcs = ["coloring_cuts_test.cc"],
+    deps = [
+        ":coloring_cuts",
+        ":cp_model_cc_proto",
+        ":cp_model_checker",
+        ":cp_model_solver",
+        ":model",
+        ":presolve_context",
+        ":sat_parameters_cc_proto",
+        ":sat_status",
+        "//ortools/base:gmock_main",
+    ],
+)
+
+or_cc_test(
     name = "cp_model_symmetries_test",
     srcs = ["cp_model_symmetries_test.cc"],
     deps = [
         ":cp_model_cc_proto",
+        ":cp_model_checker",
+        ":cp_model_solver_helpers",
         ":cp_model_symmetries",
         ":model",
         ":presolve_context",

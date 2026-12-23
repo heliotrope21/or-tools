@@ -2103,6 +2103,35 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
   auto* params = model->GetOrCreate<SatParameters>();
   auto* logger = model->GetOrCreate<SolverLogger>();
 
+  // The graph cuts are redundant, but we do not emit proof steps or update
+  // a user-supplied list of symmetry generators.
+  if (model_proto.has_symmetry() || params->check_lrat_proof() ||
+      params->check_merged_lrat_proof() || params->output_lrat_proof() ||
+      params->cp_model_direct_solve()) {
+    params->clear_add_coloring_clique_cuts();
+    params->clear_add_coloring_odd_cycle_cuts();
+    params->clear_add_coloring_lower_bound();
+  }
+
+  // Check the input before copying can clear symmetry, hints or assumptions.
+  // Neither experimental rule has a solution-crush or proof implementation.
+  if ((params->adaptive_lex() != SatParameters::ADAPTIVE_LEX_OFF ||
+       params->structural_symmetry() != SatParameters::STRUCTURAL_SYMMETRY_OFF) &&
+      (model_proto.has_solution_hint() || model_proto.has_symmetry() ||
+       !model_proto.assumptions().empty() || params->enumerate_all_solutions() ||
+       params->keep_all_feasible_solutions_in_presolve() ||
+       params->fill_tightened_domains_in_response() ||
+       params->keep_symmetry_in_presolve() || params->cp_model_direct_solve() ||
+       params->check_lrat_proof() || params->check_merged_lrat_proof() ||
+       params->output_lrat_proof())) {
+    params->clear_adaptive_lex();
+    params->clear_structural_symmetry();
+  }
+  if (params->adaptive_lex() != SatParameters::ADAPTIVE_LEX_OFF &&
+      (model_proto.has_objective() || model_proto.has_floating_point_objective())) {
+    params->clear_adaptive_lex();
+  }
+
   // Update params.num_workers() if the old field was used.
   if (params->num_workers() == 0) {
     params->set_num_workers(params->num_search_workers());

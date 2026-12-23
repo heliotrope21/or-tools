@@ -45,6 +45,35 @@ std::unique_ptr<SparsePermutation> MakePerm(
   return perm;
 }
 
+TEST(PointStabilizerTest, RecoversExchangeWhenEveryGeneratorMovesPoint) {
+  std::vector<std::unique_ptr<SparsePermutation>> generators;
+  generators.push_back(MakePerm(5, {{0, 1}}));
+  generators.push_back(MakePerm(5, {{0, 4}}));
+  ASSERT_TRUE(TransformToGeneratorOfStabilizer(0, &generators));
+  EXPECT_THAT(GetOrbits(5, generators), ElementsAre(-1, 0, -1, -1, 0));
+  ASSERT_TRUE(TransformToGeneratorOfStabilizer(4, &generators));
+  EXPECT_TRUE(generators.empty());
+}
+
+TEST(PointStabilizerTest, NonInvolutionsAndSuccessivePoints) {
+  std::vector<std::unique_ptr<SparsePermutation>> generators;
+  generators.push_back(MakePerm(4, {{0, 1, 2, 3}}));
+  generators.push_back(MakePerm(4, {{1, 3, 2}}));
+  ASSERT_TRUE(TransformToGeneratorOfStabilizer(3, &generators));
+  EXPECT_THAT(GetOrbits(4, generators), ElementsAre(0, 0, 0, -1));
+  ASSERT_TRUE(TransformToGeneratorOfStabilizer(0, &generators));
+  EXPECT_THAT(GetOrbits(4, generators), ElementsAre(-1, 0, 0, -1));
+}
+
+TEST(PointStabilizerTest, BudgetFallbackOnlyKeepsSafeSubgroup) {
+  std::vector<std::unique_ptr<SparsePermutation>> generators;
+  generators.push_back(MakePerm(6, {{0, 1, 2}}));
+  generators.push_back(MakePerm(6, {{0, 2}}));
+  generators.push_back(MakePerm(6, {{4, 5}}));
+  EXPECT_FALSE(TransformToGeneratorOfStabilizer(0, &generators, 12));
+  EXPECT_THAT(GetOrbits(6, generators), ElementsAre(-1, -1, -1, -1, 0, 0));
+}
+
 TEST(GetOrbitsTest, BasicExample) {
   const int n = 10;
   std::vector<std::unique_ptr<SparsePermutation>> generators;

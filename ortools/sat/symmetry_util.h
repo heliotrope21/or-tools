@@ -99,10 +99,13 @@ void GetOrbitsAndRepresentatives(const CpModelProto& model_proto,
 // from the Schreier-Sims Table", Domenico Salvagnin,
 // https://link.springer.com/chapter/10.1007/978-3-319-93031-2_37
 //
-// TODO(user): Implement!
-inline void TransformToGeneratorOfStabilizer(
+// Returns true for the full point stabilizer. When the Schreier construction
+// would exceed the image or generator budget, returns false and keeps a
+// subgroup of the stabilizer. Such a subgroup is safe for orbit reductions.
+bool TransformToGeneratorOfStabilizer(
     int to_stabilize,
-    std::vector<std::unique_ptr<SparsePermutation>>* generators) {}
+    std::vector<std::unique_ptr<SparsePermutation>>* generators,
+    int max_images = 262144, int max_generators = 64);
 
 }  // namespace sat
 }  // namespace operations_research

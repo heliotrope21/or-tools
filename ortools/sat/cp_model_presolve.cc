@@ -54,6 +54,7 @@
 #include "ortools/graph/topologicalsorter.h"
 #include "ortools/port/proto_utils.h"
 #include "ortools/sat/clause.h"
+#include "ortools/sat/coloring_cuts.h"
 #include "ortools/sat/cp_constraint_presolve.h"
 #include "ortools/sat/cp_model.pb.h"
 #include "ortools/sat/cp_model_canonical_checker.h"
@@ -8121,6 +8122,14 @@ CpSolverStatus CpModelPresolver::Presolve() {
     return LogAndValidatePresolvedModel();
   }
 
+  // Recover assignment rows before probing and substitution fragment them.
+  // This uses implications in the model, independently of symmetry breaking.
+  if (context_->params().add_coloring_clique_cuts() ||
+      context_->params().add_coloring_odd_cycle_cuts() ||
+      context_->params().add_coloring_lower_bound()) {
+    AddColoringCuts(context_);
+  }
+
   // Presolve all variable domains once. The PresolveToFixPoint() function will
   // only reprocess domain that changed.
   for (int var = 0; var < context_->NumVariables(); ++var) {
@@ -8210,7 +8219,8 @@ CpSolverStatus CpModelPresolver::Presolve() {
         }
       } else if (!context_->params()
                       .keep_all_feasible_solutions_in_presolve()) {
-        if (DetectAndExploitSymmetriesInPresolve(context_).unsat()) {
+        if (DetectAndExploitSymmetriesInPresolve(
+                context_, /*first_iteration=*/iter == 0).unsat()) {
           return InfeasibleStatus();
         }
       }

@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <numeric>
+#include <utility>
 #include <vector>
 
 #include "absl/container/flat_hash_set.h"
@@ -235,6 +237,105 @@ std::vector<int> TracePoint(
     point = next;
   }
   return result;
+}
+
+bool TransformToGeneratorOfStabilizer(
+    int point, std::vector<std::unique_ptr<SparsePermutation>>* generators,
+    int max_images, int max_generators) {
+  auto& group = *generators;
+  if (group.empty()) return true;
+  auto fallback = [&]() {
+    // Dropping generators can only split orbits. Do not retain a permutation
+    // moving the point, even if the budget ran out halfway through.
+    std::erase_if(group, [point](const auto& g) {
+      const auto& support = g->Support();
+      return std::find(support.begin(), support.end(), point) != support.end();
+    });
+    return false;
+  };
+  // Work on the union of supports. The graph used for detection can have
+  // many more vertices than the number of variables in the permutations.
+  std::vector<int> vars;
+  for (const auto& g : group) {
+    if (max_images <= 0 || vars.size() + g->Support().size() > max_images) {
+      return fallback();
+    }
+    vars.insert(vars.end(), g->Support().begin(), g->Support().end());
+  }
+  std::sort(vars.begin(), vars.end());
+  vars.erase(std::unique(vars.begin(), vars.end()), vars.end());
+  auto index = [&](int var) {
+    return std::lower_bound(vars.begin(), vars.end(), var) - vars.begin();
+  };
+  const int root = index(point);
+  const int n = vars.size();
+  if (root == n || vars[root] != point) return true;
+  const int64_t step = int64_t{n} * group.size();
+  if (step > max_images || max_generators <= 0) return fallback();
+  std::vector<int> identity(n);
+  std::iota(identity.begin(), identity.end(), 0);
+  std::vector<std::vector<int>> image(group.size(), identity);
+  for (int k = 0; k < group.size(); ++k) {
+    const SparsePermutation& g = *group[k];
+    for (int c = 0; c < g.NumCycles(); ++c) {
+      int prev = index(g.LastElementInCycle(c));
+      for (int var : g.Cycle(c)) {
+        const int next = index(var);
+        image[k][prev] = next;
+        prev = next;
+      }
+    }
+  }
+  // t[x] maps the root to x. A spanning tree of the orbit supplies one
+  // such transversal per point, without enumerating the entire group.
+  std::vector<std::vector<int>> t(n), inverse(n);
+  std::vector<int> orbit = {root};
+  t[root] = inverse[root] = identity;
+  for (int i = 0; i < orbit.size(); ++i) {
+    const int x = orbit[i];
+    for (const auto& g : image) {
+      const int y = g[x];
+      if (!t[y].empty()) continue;
+      if (step * (orbit.size() + 1) > max_images) return fallback();
+      orbit.push_back(y);
+      t[y].resize(n);
+      inverse[y].resize(n);
+      for (int j = 0; j < n; ++j) {
+        t[y][j] = g[t[x][j]];
+        inverse[y][t[y][j]] = j;
+      }
+    }
+  }
+  // Schreier's lemma: t[g(x)]^-1 * g * t[x] fixes the root. These
+  // permutations generate the full stabilizer when no limit is reached.
+  absl::flat_hash_set<std::vector<int>> seen;
+  std::vector<std::unique_ptr<SparsePermutation>> result;
+  for (int x : orbit) {
+    for (const auto& g : image) {
+      const auto& back = inverse[g[x]];
+      std::vector<int> p(n);
+      for (int j = 0; j < n; ++j) p[j] = back[g[t[x][j]]];
+      DCHECK_EQ(p[root], root);
+      if (p == identity || !seen.insert(p).second) continue;
+      if (result.size() == max_generators) {
+        group = std::move(result);
+        return false;
+      }
+      auto perm = std::make_unique<SparsePermutation>(group[0]->Size());
+      for (int j = 0; j < n; ++j) {
+        if (p[j] == j) continue;
+        int v = j;
+        do {
+          perm->AddToCurrentCycle(vars[v]);
+          v = std::exchange(p[v], v);
+        } while (v != j);
+        perm->CloseCurrentCycle();
+      }
+      result.push_back(std::move(perm));
+    }
+  }
+  group = std::move(result);
+  return true;
 }
 
 std::unique_ptr<SparsePermutation> CreateSparsePermutationFromProto(

@@ -59,10 +59,8 @@ void DetectAndAddSymmetryToProto(const SatParameters& params,
                                  SolverLogger* logger,
                                  TimeLimit* solver_time_limit);
 
-// Basic implementation of some symmetry breaking during presolve.
-//
-// Currently this just tries to fix variables by detecting symmetries between
-// Booleans in bool_and, at_most_one or exactly_one constraints.
+// Breaks symmetries during presolve. The optional adaptive lex rule uses the
+// first iteration's generators only, before other reductions fragment blocks.
 //
 // TODO(user): A bunch of other presolve transformations break the symmetry even
 // though they probably shouldn't. Like the find big linear overlap for
@@ -73,7 +71,7 @@ void DetectAndAddSymmetryToProto(const SatParameters& params,
 // To investigate. It seems disabling find_big_linear_overlap helps on
 // mas74.pb.gz, or the square??.mps for instance. But it is less good overall.
 FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
-    PresolveContext* context);
+    PresolveContext* context, bool first_iteration = false);
 
 // This makes sure all variables from the same orbit have the same domain.
 // We also remove from the generator cycles on fixed or removed variables.

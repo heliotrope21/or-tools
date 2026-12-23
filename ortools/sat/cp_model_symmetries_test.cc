@@ -14,6 +14,9 @@
 #include "ortools/sat/cp_model_symmetries.h"
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -25,6 +28,8 @@
 #include "ortools/base/gmock.h"
 #include "ortools/base/parse_test_proto.h"
 #include "ortools/sat/cp_model.pb.h"
+#include "ortools/sat/cp_model_checker.h"
+#include "ortools/sat/cp_model_solver_helpers.h"
 #include "ortools/sat/model.h"
 #include "ortools/sat/presolve_context.h"
 #include "ortools/sat/sat_parameters.pb.h"
@@ -1047,6 +1052,332 @@ TEST(DetectAndExploitSymmetriesInPresolveTest,
   EXPECT_THAT(working_model.constraints(5).linear().coeffs(),
               testing::ElementsAre(1, -1));
   EXPECT_EQ(working_model.constraints(5).linear().domain(0), 0);
+}
+
+// Four exchangeable blocks. Coefficients distinguish the three integer keys
+// and the three Boolean variables inside a block.
+CpModelProto LexBlocks() {
+  CpModelProto proto;
+  for (int i = 0; i < 4; ++i) {
+    auto* row = proto.add_constraints()->mutable_linear();
+    for (int j = 0; j < 6; ++j) {
+      row->add_vars(proto.variables_size());
+      row->add_coeffs(j + 1);
+      auto* v = proto.add_variables();
+      v->add_domain(0);
+      v->add_domain(j < 3 ? 2 : 1);
+    }
+    row->add_domain(0);
+    row->add_domain(9);
+  }
+  return proto;
+}
+
+void ApplyLexPresolve(CpModelProto* proto, SatParameters::AdaptiveLexMode mode,
+                      bool first_iteration = true) {
+  Model model;
+  model.GetOrCreate<SatParameters>()->set_adaptive_lex(mode);
+  CpModelProto mapping;
+  PresolveContext context(&model, proto, &mapping);
+  ASSERT_EQ(context.InitializeNewDomains(), kOk);
+  context.ReadObjectiveFromProto();
+  ASSERT_EQ(DetectAndExploitSymmetriesInPresolve(&context, first_iteration),
+            kOk);
+  EXPECT_TRUE(context.ConstraintVariableUsageIsConsistent());
+  context.WriteVariableDomainsToProto();
+}
+
+TEST(AdaptiveLexTest, OffByDefaultAndOnlyTriedInFirstRound) {
+  CpModelProto proto = LexBlocks();
+  ApplyLexPresolve(&proto, SatParameters().adaptive_lex());
+  EXPECT_EQ(proto.variables_size(), 24);
+  ApplyLexPresolve(&proto, SatParameters::ADAPTIVE_LEX_FIRST, false);
+  EXPECT_EQ(proto.variables_size(), 24);
+}
+
+TEST(AdaptiveLexTest, ProjectedKeysAreExactlyTheSortedTuples) {
+  for (const auto mode : {SatParameters::ADAPTIVE_LEX_FIRST,
+                          SatParameters::ADAPTIVE_LEX_AFTER_ORBIT}) {
+    CpModelProto proto = LexBlocks();
+    ApplyLexPresolve(&proto, mode);
+    ASSERT_EQ(proto.variables_size(), 30);
+    ASSERT_EQ(proto.constraints_size(), 19);
+    ASSERT_EQ(ValidateCpModel(proto), "");
+    using Key = std::array<int, 3>;
+    const Key values[] = {{1, 0, 0}, {0, 2, 1}, {0, 2, 0}, {0, 0, 1}};
+    for (int code = 0; code < 256; ++code) {
+      std::vector<int64_t> x(proto.variables_size(), 0);
+      std::array<Key, 4> keys;
+      for (int i = 0; i < 4; ++i) {
+        keys[i] = values[(code >> (2 * i)) & 3];
+        std::copy(keys[i].begin(), keys[i].end(), x.begin() + 6 * i);
+      }
+      bool accepted = false;
+      for (int mask = 0; mask < 64; ++mask) {
+        for (int j = 0; j < 6; ++j) x[24 + j] = (mask >> j) & 1;
+        accepted |= SolutionIsFeasible(proto, x);
+      }
+      EXPECT_EQ(accepted, std::is_sorted(keys.rbegin(), keys.rend()));
+    }
+  }
+}
+
+TEST(AdaptiveLexTest, PreferOrbitFixingsWhenRequested) {
+  CpModelProto proto = LexBlocks();
+  auto* amo = proto.add_constraints()->mutable_at_most_one();
+  for (int i = 0; i < 4; ++i) amo->add_literals(6 * i + 3);
+  CpModelProto first = proto;
+  ApplyLexPresolve(&first, SatParameters::ADAPTIVE_LEX_FIRST);
+  EXPECT_EQ(first.variables_size(), 30);
+  ApplyLexPresolve(&proto, SatParameters::ADAPTIVE_LEX_AFTER_ORBIT);
+  EXPECT_EQ(proto.variables_size(), 24);
+  int fixed = 0;
+  for (int i = 0; i < 4; ++i) {
+    if (proto.variables(6 * i + 3).domain(1) == 0) ++fixed;
+  }
+  EXPECT_EQ(fixed, 3);
+}
+
+CpModelProto MatchingModel(int rows, int cols, bool require_row) {
+  CpModelProto p;
+  for (int i = 0; i < rows; ++i) {
+    ConstraintProto* ct = p.add_constraints();
+    auto* row =
+        require_row ? ct->mutable_exactly_one() : ct->mutable_at_most_one();
+    for (int j = 0; j < cols; ++j) {
+      const int v = p.variables_size();
+      auto* var = p.add_variables();
+      var->add_domain(0);
+      var->add_domain(1);
+      row->add_literals(v);
+      p.mutable_objective()->add_vars(v);
+      p.mutable_objective()->add_coeffs(-1);
+    }
+  }
+  for (int j = 0; j < cols; ++j) {
+    auto* column = p.add_constraints()->mutable_at_most_one();
+    for (int i = 0; i < rows; ++i) column->add_literals(i * cols + j);
+  }
+  return p;
+}
+
+// All models below have objective -sum(x). Record all feasible costs, not
+// just the optimum. The number of solutions at a cost is allowed to decrease.
+std::vector<int> FeasibleSizes(const CpModelProto& proto) {
+  const int n = proto.variables_size();
+  CHECK_LE(n, 12);
+  std::vector<bool> possible(n + 1);
+  std::vector<int64_t> x(n);
+  for (int mask = 0; mask < (1 << n); ++mask) {
+    int size = 0;
+    for (int j = 0; j < n; ++j) {
+      x[j] = (mask >> j) & 1;
+      size += x[j];
+    }
+    if (!possible[size] && SolutionIsFeasible(proto, x)) possible[size] = true;
+  }
+  std::vector<int> sizes;
+  for (int i = 0; i <= n; ++i) {
+    if (possible[i]) sizes.push_back(i);
+  }
+  return sizes;
+}
+
+void RunStructuralPass(CpModelProto* proto,
+                       SatParameters::StructuralSymmetryMode mode,
+                       std::string* log, CpModelProto mapping = {},
+                       bool first_iteration = true) {
+  Model model;
+  model.GetOrCreate<SatParameters>()->set_structural_symmetry(mode);
+  auto* logger = model.GetOrCreate<SolverLogger>();
+  logger->EnableLogging(true);
+  logger->AddInfoLoggingCallback([log](const std::string& s) { *log += s; });
+  PresolveContext context(&model, proto, &mapping);
+  ASSERT_EQ(context.InitializeNewDomains(), kOk);
+  context.ReadObjectiveFromProto();
+  ASSERT_EQ(DetectAndExploitSymmetriesInPresolve(&context, first_iteration), kOk);
+  EXPECT_TRUE(context.ConstraintVariableUsageIsConsistent());
+  context.WriteVariableDomainsToProto();
+}
+
+TEST(StructuralSymmetryTest, PartialMatchingAllowsEveryCardinality) {
+  for (const auto mode : {SatParameters::STABILIZER_FIXING,
+                          SatParameters::ROW_COLUMN_FIXING,
+                          SatParameters::COMBINED_FIXING,
+                          SatParameters::AUTO_FIXING}) {
+    CpModelProto p = MatchingModel(3, 4, false);
+    const auto sizes = FeasibleSizes(p);
+    ASSERT_THAT(sizes, ::testing::ElementsAre(0, 1, 2, 3));
+    std::string log;
+    RunStructuralPass(&p, mode, &log);
+    EXPECT_EQ(FeasibleSizes(p), sizes) << log;
+    if (mode == SatParameters::STABILIZER_FIXING) {
+      EXPECT_THAT(log, ::testing::HasSubstr("[Structural] rounds="));
+      EXPECT_THAT(log, ::testing::Not(::testing::HasSubstr("rounds=0")));
+      EXPECT_THAT(log, ::testing::Not(::testing::HasSubstr("rounds=1")));
+    } else if (mode != SatParameters::AUTO_FIXING) {
+      EXPECT_THAT(log, ::testing::HasSubstr("independent_axes=2"));
+      // The detected generators can certify a proper submatrix. On that
+      // block every non-diagonal entry, and only those entries, is fixed.
+      const auto pos = log.find(" rows=");
+      ASSERT_NE(pos, std::string::npos);
+      int rows, cols, fixed;
+      ASSERT_EQ(std::sscanf(log.c_str() + pos,
+                            " rows=%d cols=%d matrix_fixed=%d", &rows, &cols,
+                            &fixed),
+                3);
+      EXPECT_GE(std::min(rows, cols), 2);
+      EXPECT_LE(rows * cols, 12);
+      EXPECT_EQ(fixed, rows * cols - std::min(rows, cols));
+      if (mode == SatParameters::ROW_COLUMN_FIXING) {
+        int zeros = 0;
+        for (const auto& variable : p.variables()) {
+          if (variable.domain(1) == 0) ++zeros;
+        }
+        EXPECT_EQ(zeros, fixed);
+      }
+    }
+  }
+}
+
+TEST(StructuralSymmetryTest, SimultaneousAxisExchangeDoesNotJustifyDiagonal) {
+  // A 3-by-3 permutation matrix with exactly one diagonal entry. Fixing all
+  // off-diagonal entries to zero would incorrectly prove infeasibility.
+  for (const auto mode : {SatParameters::STABILIZER_FIXING,
+                          SatParameters::ROW_COLUMN_FIXING,
+                          SatParameters::COMBINED_FIXING,
+                          SatParameters::AUTO_FIXING}) {
+    CpModelProto p = MatchingModel(3, 3, true);
+    auto* diagonal = p.add_constraints()->mutable_exactly_one();
+    for (int v : {0, 4, 8}) diagonal->add_literals(v);
+    ASSERT_THAT(FeasibleSizes(p), ::testing::ElementsAre(3));
+    std::string log;
+    RunStructuralPass(&p, mode, &log);
+    EXPECT_THAT(log, ::testing::Not(::testing::HasSubstr("independent_axes=2")));
+    EXPECT_THAT(FeasibleSizes(p), ::testing::ElementsAre(3)) << log;
+  }
+}
+
+TEST(StructuralSymmetryTest, NegativeLiteralsAndIndependentCovers) {
+  CpModelProto p = MatchingModel(3, 3, true);
+  p.mutable_constraints()->DeleteSubrange(3, 3);
+  for (auto& ct : *p.mutable_constraints()) {
+    for (int& lit : *ct.mutable_exactly_one()->mutable_literals()) {
+      lit = -lit - 1;
+    }
+  }
+  std::string log;
+  RunStructuralPass(&p, SatParameters::STABILIZER_FIXING, &log);
+  EXPECT_THAT(log, ::testing::HasSubstr("rounds=3 fixed=9"));
+  EXPECT_THAT(FeasibleSizes(p), ::testing::ElementsAre(6));
+}
+
+TEST(StructuralSymmetryTest, ConditionalCoverCannotForceARepresentative) {
+  CpModelProto p = MatchingModel(1, 4, false);
+  p.clear_constraints();
+  auto* ct = p.add_constraints();
+  ct->add_enforcement_literal(3);
+  for (int v : {0, 1, 2}) ct->mutable_bool_or()->add_literals(v);
+  const auto sizes = FeasibleSizes(p);
+  std::string log;
+  RunStructuralPass(&p, SatParameters::COMBINED_FIXING, &log);
+  EXPECT_THAT(log, ::testing::HasSubstr("rounds=0 fixed=0"));
+  EXPECT_EQ(FeasibleSizes(p), sizes);
+}
+
+TEST(StructuralSymmetryTest, ConservativeObjectiveAndRoundGuards) {
+  for (int test = 0; test < 3; ++test) {
+    CpModelProto p = MatchingModel(3, 4, false);
+    CpModelProto mapping;
+    if (test == 0) {
+      *mapping.mutable_objective() = p.objective();
+      mapping.mutable_objective()->set_scaling_factor(1);
+      auto* fp = mapping.mutable_floating_point_objective();
+      for (int i = 0; i < 12; ++i) {
+        fp->add_vars(i);
+        fp->add_coeffs(i == 0 ? -1.000001 : -1.0);
+      }
+    }
+    std::string log;
+    RunStructuralPass(&p, test == 1 ? SatParameters().structural_symmetry()
+                                    : SatParameters::COMBINED_FIXING,
+                      &log, mapping, test != 2);
+    EXPECT_THAT(log, ::testing::Not(::testing::HasSubstr("[Structural]")));
+  }
+}
+
+TEST(StructuralSymmetryTest, CheckGuardsBeforeModelCopy) {
+  auto check = [](const CpModelProto& p, SatParameters initial = {}) {
+    Model model;
+    auto* params = model.GetOrCreate<SatParameters>();
+    *params = initial;
+    params->set_num_workers(1);
+    params->set_structural_symmetry(SatParameters::COMBINED_FIXING);
+    AdaptGlobalParameters(p, &model);
+    EXPECT_EQ(params->structural_symmetry(),
+              SatParameters::STRUCTURAL_SYMMETRY_OFF);
+  };
+  CpModelProto p = MatchingModel(3, 4, false);
+  p.add_assumptions(1);
+  check(p);
+  p.clear_assumptions();
+  p.mutable_solution_hint()->add_vars(0);
+  p.mutable_solution_hint()->add_values(0);
+  check(p);
+  p.clear_solution_hint();
+  p.mutable_symmetry();
+  check(p);
+  p.clear_symmetry();
+  SatParameters params;
+  params.set_enumerate_all_solutions(true);
+  check(p, params);
+  params.Clear();
+  params.set_fill_tightened_domains_in_response(true);
+  check(p, params);
+  params.Clear();
+  params.set_cp_model_direct_solve(true);
+  check(p, params);
+}
+
+TEST(AdaptiveLexTest, CheckGuardsBeforeModelCopy) {
+  auto check = [](CpModelProto proto, SatParameters initial = {}) {
+    Model model;
+    auto* params = model.GetOrCreate<SatParameters>();
+    *params = initial;
+    params->set_num_workers(1);
+    params->set_adaptive_lex(SatParameters::ADAPTIVE_LEX_AFTER_ORBIT);
+    AdaptGlobalParameters(proto, &model);
+    EXPECT_EQ(params->adaptive_lex(), SatParameters::ADAPTIVE_LEX_OFF);
+  };
+  CpModelProto proto = LexBlocks();
+  proto.mutable_objective()->add_vars(0);
+  proto.mutable_objective()->add_coeffs(1);
+  check(proto);
+  proto.clear_objective();
+  proto.mutable_floating_point_objective()->add_vars(0);
+  proto.mutable_floating_point_objective()->add_coeffs(1.5);
+  check(proto);
+  proto.clear_floating_point_objective();
+  proto.add_assumptions(3);
+  check(proto);
+  proto.clear_assumptions();
+  proto.mutable_solution_hint()->add_vars(0);
+  proto.mutable_solution_hint()->add_values(0);
+  check(proto);
+  proto.clear_solution_hint();
+  proto.mutable_symmetry();
+  check(proto);
+  proto.clear_symmetry();
+  SatParameters params;
+  params.set_enumerate_all_solutions(true);
+  params.set_keep_all_feasible_solutions_in_presolve(false);
+  check(proto, params);
+  params.Clear();
+  params.set_fill_tightened_domains_in_response(true);
+  check(proto, params);
+  params.Clear();
+  params.set_cp_model_direct_solve(true);
+  check(proto, params);
 }
 
 }  // namespace

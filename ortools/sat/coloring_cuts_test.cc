@@ -1,0 +1,467 @@
+// Copyright 2010-2025 Google LLC
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include "ortools/sat/coloring_cuts.h"
+
+#include <cstdint>
+#include <limits>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "gtest/gtest.h"
+#include "ortools/sat/cp_model.pb.h"
+#include "ortools/sat/cp_model_checker.h"
+#include "ortools/sat/cp_model_solver.h"
+#include "ortools/sat/model.h"
+#include "ortools/sat/presolve_context.h"
+#include "ortools/sat/sat_parameters.pb.h"
+#include "ortools/sat/sat_status.h"
+
+namespace operations_research {
+namespace sat {
+namespace {
+
+constexpr int kClique = 1;
+constexpr int kOdd = 2;
+constexpr int kBound = 4;
+constexpr int kAll = kClique | kOdd | kBound;
+constexpr int kColors = 3;
+
+// Row zero of the logical model is the activation vector y. Other
+// rows represent the choices of individual vertices.
+struct Coloring {
+  explicit Coloring(int size, bool linear = false, bool permute = false,
+                    int colors = kColors)
+      : n(size), m(colors), permuted(permute) {
+    for (int i = 0; i < (n + 1) * m; ++i) {
+      auto* v = proto.add_variables();
+      v->add_domain(0);
+      v->add_domain(1);
+    }
+    for (int j = 0; j < m; ++j) {
+      proto.mutable_objective()->add_vars(Y(j));
+      proto.mutable_objective()->add_coeffs(1);
+    }
+    for (int i = 0; i < n; ++i) {
+      auto* row = proto.add_constraints();
+      for (int j = 0; j < m; ++j) {
+        const int x = X(i, permuted ? (i + j) % m : j);
+        if (linear) {
+          row->mutable_linear()->add_vars(x);
+          row->mutable_linear()->add_coeffs(1);
+        } else {
+          row->mutable_exactly_one()->add_literals(x);
+        }
+      }
+      if (linear) {
+        row->mutable_linear()->add_domain(1);
+        row->mutable_linear()->add_domain(1);
+      }
+    }
+  }
+
+  int Index(int row, int j) const {
+    return permuted ? j * (n + 1) + (row + 1) % (n + 1) : row * m + j;
+  }
+  int Y(int j) const { return Index(0, j); }
+  int X(int i, int j) const { return Index(i + 1, j); }
+
+  void Edge(int i, int k, int j) {
+    auto* row = proto.add_constraints()->mutable_linear();
+    for (int v : {X(i, j), X(k, j), Y(j)}) {
+      row->add_vars(v);
+      row->add_coeffs(v == Y(j) ? -1 : 1);
+    }
+    row->add_domain(std::numeric_limits<int64_t>::min());
+    row->add_domain(0);
+  }
+
+  void Cycle(int start, int length) {
+    for (int i = 0; i < length; ++i) {
+      for (int j = 0; j < m; ++j) {
+        Edge(start + i, start + (i + 1) % length, j);
+      }
+    }
+  }
+
+  int n;
+  int m;
+  bool permuted;
+  CpModelProto proto;
+};
+
+void SetFlags(int flags, SatParameters* params) {
+  if (flags >= 0) {
+    params->set_add_coloring_clique_cuts((flags & kClique) != 0);
+    params->set_add_coloring_odd_cycle_cuts((flags & kOdd) != 0);
+    params->set_add_coloring_lower_bound((flags & kBound) != 0);
+  }
+}
+
+void ApplyCuts(int flags, CpModelProto* proto, ColoringCutStats* stats) {
+  ASSERT_EQ(ValidateCpModel(*proto), "");
+  Model model;
+  SetFlags(flags, model.GetOrCreate<SatParameters>());
+  CpModelProto mapping;
+  PresolveContext context(&model, proto, &mapping);
+  ASSERT_EQ(context.InitializeNewDomains(), kOk);
+  context.ReadObjectiveFromProto();
+  *stats = AddColoringCuts(&context);
+  context.WriteVariableDomainsToProto();
+  ASSERT_EQ(ValidateCpModel(*proto), "");
+}
+
+// The fractional coloring x[i,0] = x[i,1] = 1/2, y[0] = y[1] = 1
+// satisfies every edge inequality. Each of the three kinds of cuts can
+// exclude it on a triangle or five-cycle, even if enabled on its own.
+bool ExcludesHalfColoring(const Coloring& graph, const CpModelProto& result) {
+  std::vector<double> x(result.variables_size(), 0.0);
+  for (int j = 0; j < 2; ++j) {
+    x[graph.Y(j)] = 1.0;
+    for (int i = 0; i < graph.n; ++i) x[graph.X(i, j)] = 0.5;
+  }
+  for (int i = graph.proto.constraints_size(); i < result.constraints_size();
+       ++i) {
+    const auto& ct = result.constraints(i);
+    if (!ct.has_linear() || !ct.enforcement_literal().empty()) continue;
+    const auto& row = ct.linear();
+    double lhs = 0;
+    for (int t = 0; t < row.vars_size(); ++t) {
+      lhs += row.coeffs(t) * x[row.vars(t)];
+    }
+    if (lhs < row.domain(0) || lhs > row.domain(row.domain_size() - 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+TEST(ColoringCutsTest, OffByDefault) {
+  for (int n : {3, 5}) {
+    Coloring graph(n);
+    graph.Cycle(0, n);
+    CpModelProto result = graph.proto;
+    ColoringCutStats stats{};
+    ASSERT_NO_FATAL_FAILURE(ApplyCuts(-1, &result, &stats));
+    EXPECT_EQ(stats.clique_rows, 0);
+    EXPECT_EQ(stats.odd_rows, 0);
+    EXPECT_EQ(stats.lower_bound, 0);
+    EXPECT_EQ(result.constraints_size(), graph.proto.constraints_size());
+  }
+}
+
+TEST(ColoringCutsTest, IndependentSwitchesStrengthenRelaxation) {
+  for (int n : {3, 5}) {
+    SCOPED_TRACE(n);
+    Coloring graph(n, /*linear=*/n == 5);
+    graph.Cycle(0, n);
+    for (int flags = 0; flags <= kAll; ++flags) {
+      SCOPED_TRACE(flags);
+      CpModelProto result = graph.proto;
+      ColoringCutStats stats{};
+      ASSERT_NO_FATAL_FAILURE(ApplyCuts(flags, &result, &stats));
+      const bool clique = n == 3 && (flags & kClique);
+      const bool odd = n == 5 && (flags & kOdd);
+      EXPECT_EQ(stats.clique_rows > 0, clique);
+      EXPECT_EQ(stats.odd_rows > 0, odd);
+      EXPECT_EQ(stats.lower_bound, (flags & kBound) ? 3 : 0);
+      EXPECT_EQ(ExcludesHalfColoring(graph, result),
+                clique || odd || (flags & kBound));
+    }
+  }
+}
+
+TEST(ColoringCutsTest, PreferCliquesAndSkipEvenCycles) {
+  Coloring graph(8);
+  graph.Cycle(0, 3);
+  graph.Cycle(3, 5);
+  ColoringCutStats stats{};
+  CpModelProto odd_only = graph.proto;
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kOdd, &odd_only, &stats));
+  EXPECT_EQ(stats.clique_rows, 0);
+  EXPECT_EQ(stats.odd_rows, graph.m);
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &graph.proto, &stats));
+  EXPECT_GT(stats.clique_rows, 0);
+  EXPECT_EQ(stats.odd_rows, 0);
+  EXPECT_EQ(stats.lower_bound, 3);
+
+  Coloring square(4);
+  square.Cycle(0, 4);
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &square.proto, &stats));
+  EXPECT_EQ(stats.clique_rows, 0);
+  EXPECT_EQ(stats.odd_rows, 0);
+  EXPECT_LE(stats.lower_bound, 2);
+}
+
+TEST(ColoringCutsTest, AtMostOneWithNegatedActivation) {
+  Coloring graph(3, /*linear=*/false, /*permute=*/true);
+  for (int i = 0; i < graph.n; ++i) {
+    for (int j = 0; j < graph.m; ++j) {
+      auto* amo = graph.proto.add_constraints()->mutable_at_most_one();
+      amo->add_literals(graph.X(i, j));
+      amo->add_literals(-graph.Y(j) - 1);
+      amo->add_literals(graph.X((i + 1) % graph.n, j));
+    }
+  }
+  ColoringCutStats stats{};
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &graph.proto, &stats));
+  EXPECT_EQ(stats.clique_rows, graph.m);
+  EXPECT_EQ(stats.lower_bound, 3);
+}
+
+TEST(ColoringCutsTest, InconsistentColumnIncidence) {
+  Coloring graph(3);
+  graph.Cycle(0, 3);
+  // Two distinct choices of row 0 refer to y[1]. Row 0's first choice
+  // also refers to y[0], so the column mapping is ambiguous.
+  auto* amo = graph.proto.add_constraints()->mutable_at_most_one();
+  amo->add_literals(graph.X(0, 0));
+  amo->add_literals(graph.X(1, 1));
+  amo->add_literals(-graph.Y(1) - 1);
+  ColoringCutStats stats{};
+  const int before = graph.proto.constraints_size();
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &graph.proto, &stats));
+  EXPECT_EQ(graph.proto.constraints_size(), before);
+}
+
+TEST(ColoringCutsTest, ReorderedInputPreservesEveryColoring) {
+  for (int n : {3, 5}) {
+    // Four colors also test activations that are feasible but suboptimal.
+    Coloring graph(n, /*linear=*/n == 3, /*permute=*/true, /*colors=*/4);
+    graph.Cycle(0, n);
+    const int num_rows = graph.proto.constraints_size();
+    for (int i = 0; i < num_rows / 2; ++i) {
+      graph.proto.mutable_constraints()->SwapElements(i, num_rows - i - 1);
+    }
+    CpModelProto result = graph.proto;
+    ColoringCutStats stats{};
+    ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &result, &stats));
+    EXPECT_GT(n == 3 ? stats.clique_rows : stats.odd_rows, 0);
+    EXPECT_EQ(stats.lower_bound, 3);
+    ASSERT_EQ(result.variables_size(), graph.proto.variables_size());
+    int assignments = 1;
+    for (int i = 0; i < n; ++i) assignments *= graph.m;
+    int feasible = 0;
+    for (int code = 0; code < assignments; ++code) {
+      std::vector<int64_t> x(result.variables_size(), 0);
+      int digits = code;
+      for (int i = 0; i < n; ++i) {
+        x[graph.X(i, digits % graph.m)] = 1;
+        digits /= graph.m;
+      }
+      for (int mask = 0; mask < (1 << graph.m); ++mask) {
+        for (int j = 0; j < graph.m; ++j) x[graph.Y(j)] = (mask >> j) & 1;
+        const bool before = SolutionIsFeasible(graph.proto, x);
+        EXPECT_EQ(SolutionIsFeasible(result, x), before);
+        feasible += before;
+      }
+    }
+    // A proper three-color assignment allows either value of the unused y.
+    EXPECT_EQ(feasible, n == 3 ? 48 : 360);
+  }
+}
+
+// These counterexamples can be colored with two activations. Individual
+// colors may still support valid local cuts. No cut can remove a witness.
+void CheckRelaxedTriangle(const Coloring& graph) {
+  CpModelProto result = graph.proto;
+  ColoringCutStats stats{};
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &result, &stats));
+  EXPECT_LE(stats.lower_bound, 2);
+  ASSERT_EQ(result.variables_size(), graph.proto.variables_size());
+  bool uses_two = false;
+  std::vector<int64_t> x(result.variables_size());
+  for (int mask = 0; mask < (1 << result.variables_size()); ++mask) {
+    for (int i = 0; i < result.variables_size(); ++i) x[i] = (mask >> i) & 1;
+    if (!SolutionIsFeasible(graph.proto, x)) continue;
+    uses_two |= x[graph.Y(0)] + x[graph.Y(1)] + x[graph.Y(2)] == 2;
+    ASSERT_TRUE(SolutionIsFeasible(result, x)) << mask;
+  }
+  EXPECT_TRUE(uses_two);
+}
+
+TEST(ColoringCutsTest, IncompleteOrNonbindingEdges) {
+  for (int variant = 0; variant < 4; ++variant) {
+    SCOPED_TRACE(variant);
+    Coloring graph(3);
+    graph.Cycle(0, 3);
+    // The first edge is (0,1) in color zero. Both endpoints can now
+    // use this color if vertex two takes color one.
+    auto* edge = graph.proto.mutable_constraints(3);
+    switch (variant) {
+      case 0:
+        graph.proto.mutable_constraints()->DeleteSubrange(3, 1);
+        break;
+      case 1:
+        edge->add_enforcement_literal(graph.Y(2));
+        break;
+      case 2:
+        edge->mutable_linear()->set_coeffs(0, -1);
+        break;
+      case 3:
+        edge->mutable_linear()->set_coeffs(2, -2);
+        break;
+    }
+    ASSERT_NO_FATAL_FAILURE(CheckRelaxedTriangle(graph));
+  }
+}
+
+TEST(ColoringCutsTest, OptionalOrMixedPolarityAssignment) {
+  for (int variant = 0; variant < 3; ++variant) {
+    SCOPED_TRACE(variant);
+    Coloring graph(3, /*linear=*/variant != 2);
+    graph.Cycle(0, 3);
+    auto* row = graph.proto.mutable_constraints(0);
+    switch (variant) {
+      case 0:
+        row->mutable_linear()->set_domain(0, 0);
+        break;
+      case 1:
+        row->add_enforcement_literal(graph.Y(2));
+        break;
+      case 2:
+        row->mutable_exactly_one()->set_literals(0, -graph.X(0, 0) - 1);
+        break;
+    }
+    ASSERT_NO_FATAL_FAILURE(CheckRelaxedTriangle(graph));
+  }
+}
+
+TEST(ColoringCutsTest, DifferentCliquesAcrossColorsCannotBePooled) {
+  Coloring graph(6);
+  for (int j = 0; j < kColors; ++j) {
+    const int start = j == 1 ? 3 : 0;
+    for (int i = 0; i < 3; ++i) {
+      graph.Edge(start + i, start + (i + 1) % 3, j);
+    }
+  }
+  std::vector<int64_t> x(graph.proto.variables_size(), 0);
+  x[graph.Y(0)] = x[graph.Y(1)] = 1;
+  for (int i = 0; i < 6; ++i) x[graph.X(i, i < 3 ? 1 : 0)] = 1;
+  ASSERT_TRUE(SolutionIsFeasible(graph.proto, x));
+  ColoringCutStats stats{};
+  ASSERT_NO_FATAL_FAILURE(ApplyCuts(kAll, &graph.proto, &stats));
+  EXPECT_LE(stats.lower_bound, 2);
+  EXPECT_TRUE(SolutionIsFeasible(graph.proto, x));
+}
+
+SatParameters SolverParameters(int flags) {
+  SatParameters params;
+  SetFlags(flags, &params);
+  params.set_num_workers(1);
+  params.set_symmetry_level(0);
+  params.set_log_search_progress(true);
+  params.set_log_to_stdout(false);
+  params.set_log_to_response(true);
+  return params;
+}
+
+TEST(ColoringCutsIntegrationTest, AllSwitchesWithoutSymmetryDetection) {
+  for (int n : {3, 5}) {
+    SCOPED_TRACE(n);
+    Coloring graph(n, /*linear=*/n == 5, /*permute=*/false, /*colors=*/4);
+    graph.Cycle(0, n);
+    for (int flags = 0; flags <= kAll; ++flags) {
+      SCOPED_TRACE(flags);
+      Model model;
+      model.Add(NewSatParameters(SolverParameters(flags)));
+      const auto response = SolveCpModel(graph.proto, &model);
+      ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+      EXPECT_EQ(response.objective_value(), 3);
+      EXPECT_EQ(response.best_objective_bound(), 3);
+      EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+      // Each of these graphs has exactly one relevant vertex set. Verify
+      // all four activations reached the real presolve pass.
+      const int cliques = n == 3 && (flags & kClique) ? graph.m : 0;
+      const int odd = n == 5 && (flags & kOdd) ? graph.m : 0;
+      const int bound = flags & kBound ? 3 : 0;
+      if (flags == 0) {
+        EXPECT_EQ(response.solve_log().find("[ColoringCuts]"), std::string::npos);
+      } else if (cliques || odd || bound) {
+        const std::string marker = "[ColoringCuts] clique=" +
+                                   std::to_string(cliques) +
+                                   " odd=" + std::to_string(odd) +
+                                   " bound=" + std::to_string(bound);
+        EXPECT_NE(response.solve_log().find(marker), std::string::npos)
+            << response.solve_log();
+      }
+    }
+  }
+}
+
+TEST(ColoringCutsIntegrationTest, TwoColorsCannotCoverFiveCycle) {
+  Coloring graph(5, /*linear=*/false, /*permute=*/false, /*colors=*/2);
+  graph.Cycle(0, 5);
+  for (int flags = 0; flags <= kAll; ++flags) {
+    Model model;
+    model.Add(NewSatParameters(SolverParameters(flags)));
+    EXPECT_EQ(SolveCpModel(graph.proto, &model).status(),
+              CpSolverStatus::INFEASIBLE)
+        << flags;
+  }
+}
+
+TEST(ColoringCutsIntegrationTest, ObjectiveScalingAndOffset) {
+  Coloring graph(5, /*linear=*/true, /*permute=*/true, /*colors=*/4);
+  graph.Cycle(0, 5);
+  auto* obj = graph.proto.mutable_objective();
+  for (int j = 0; j < graph.m; ++j) obj->set_coeffs(j, 2);
+  obj->set_scaling_factor(0.5);
+  obj->set_offset(8);
+  for (int flags : {0, kBound, kAll}) {
+    Model model;
+    model.Add(NewSatParameters(SolverParameters(flags)));
+    const auto response = SolveCpModel(graph.proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_EQ(response.objective_value(), 7);
+    EXPECT_EQ(response.best_objective_bound(), 7);
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+  }
+}
+
+TEST(ColoringCutsIntegrationTest, DisabledPresolveBypassesCuts) {
+  Coloring graph(5);
+  graph.Cycle(0, 5);
+  Model model;
+  auto params = SolverParameters(kAll);
+  params.set_cp_model_presolve(false);
+  model.Add(NewSatParameters(params));
+  const auto response = SolveCpModel(graph.proto, &model);
+  ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_EQ(response.objective_value(), 3);
+  EXPECT_EQ(response.solve_log().find("[ColoringCuts]"), std::string::npos);
+}
+
+TEST(ColoringCutsIntegrationTest, EnumerateEveryActivation) {
+  Coloring graph(3, /*linear=*/false, /*permute=*/false, /*colors=*/4);
+  graph.Cycle(0, 3);
+  graph.proto.clear_objective();
+  std::set<std::vector<int64_t>> solutions;
+  Model model;
+  auto params = SolverParameters(kAll);
+  params.set_enumerate_all_solutions(true);
+  model.Add(NewSatParameters(params));
+  model.Add(NewFeasibleSolutionObserver([&](const CpSolverResponse& r) {
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+    EXPECT_TRUE(solutions.emplace(r.solution().begin(), r.solution().end())
+                    .second);
+  }));
+  EXPECT_EQ(SolveCpModel(graph.proto, &model).status(), CpSolverStatus::OPTIMAL);
+  // 4 * 3 * 2 possible assignments, with a free activation for the last color.
+  EXPECT_EQ(solutions.size(), 48);
+}
+
+}  // namespace
+}  // namespace sat
+}  // namespace operations_research

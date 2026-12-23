@@ -1143,10 +1143,471 @@ std::vector<int64_t> BuildInequalityCoeffsForOrbitope(
   return out;
 }
 
+// BasicOrbitopeExtraction greedily visits each generator once. Retry missed
+// exchanges without relying on the order in which their cycles were stored.
+// Only accept a permutation that swaps an entire column with fresh variables
+// and moves nothing else. These transpositions generate all column orders.
+void ExtendLexOrbitope(
+    int num_vars, absl::Span<const std::unique_ptr<SparsePermutation>> generators,
+    std::vector<std::vector<int>>* matrix) {
+  const int rows = matrix->size();
+  std::vector<int> column(num_vars, -1);
+  for (const auto& row : *matrix) {
+    for (int j = 0; j < row.size(); ++j) column[row[j]] = j;
+  }
+  std::vector<int> partner(num_vars);
+  bool grew;
+  do {
+    grew = false;
+    for (const auto& g : generators) {
+      if (g->NumCycles() != rows || g->Support().size() != 2 * rows) continue;
+      int from = -1;
+      int matched = 0;
+      for (int i = 0; i < rows; ++i) {
+        const auto cycle = g->Cycle(i);
+        if (cycle.size() != 2) break;
+        int a = *cycle.begin();
+        int b = *(cycle.begin() + 1);
+        if (column[a] == -1) std::swap(a, b);
+        if (column[a] == -1 || column[b] != -1) break;
+        if (from == -1) from = column[a];
+        if (column[a] != from) break;
+        partner[a] = b;
+        ++matched;
+      }
+      if (matched != rows) continue;
+      for (auto& row : *matrix) {
+        const int v = partner[row[from]];
+        column[v] = row.size();
+        row.push_back(v);
+      }
+      grew = true;
+    }
+  } while (grew);
+}
+
+// Enforce a >=lex b. A tie forces continuation. After a strict win the
+// remaining guards can all be false. These are existential auxiliaries.
+void AddLexPrefix(absl::Span<const int> a, absl::Span<const int> b,
+                  PresolveContext* context) {
+  int active = -1;
+  for (int i = 0; i < a.size(); ++i) {
+    auto add = [&](int lower, int next) {
+      ConstraintProto* ct = context->AddConstraint();
+      if (active >= 0) ct->add_enforcement_literal(active);
+      if (next >= 0) ct->add_enforcement_literal(NegatedRef(next));
+      auto* linear = ct->mutable_linear();
+      linear->add_vars(a[i]);
+      linear->add_coeffs(1);
+      linear->add_vars(b[i]);
+      linear->add_coeffs(-1);
+      linear->add_domain(lower);
+      linear->add_domain(kint64max);
+      context->CanonicalizeLinearConstraint(ct);
+    };
+    add(0, -1);
+    if (i + 1 == a.size()) break;
+    const int next = context->NewBoolVar("adaptive lex");
+    add(1, next);
+    active = next;
+  }
+}
+
+// Prefer a few shared integer coordinates to ordering the Boolean payload.
+// The thresholds are cost heuristics. Correctness follows from the full
+// column symmetry of the orbitope and using the same rows for every key.
+int TryAdaptiveLex(
+    absl::Span<const std::unique_ptr<SparsePermutation>> generators,
+    const std::vector<std::vector<int>>& orbitope, PresolveContext* context) {
+  constexpr int kDepth = 3;
+  constexpr int kMaxGenerators = 32;
+  const int n = context->NumVariables();
+  if (orbitope.size() < 2 * kDepth || generators.size() > kMaxGenerators ||
+      n > 400000 || context->time_limit()->LimitReached()) {
+    return 0;
+  }
+  auto matrix = orbitope;
+  ExtendLexOrbitope(n, generators, &matrix);
+  const int cols = matrix[0].size();
+  if (cols < 4 || 2 * matrix.size() * cols < n) return 0;
+
+  // Order eligible rows by their lowest variable index, independently of
+  // the orientation of the transpositions in the original generator list.
+  std::vector<std::pair<int, int>> int_rows;
+  for (int r = 0; r < matrix.size(); ++r) {
+    const auto& row = matrix[r];
+    const int v = *std::min_element(row.begin(), row.end());
+    if (context->IsFixed(v)) return 0;
+    if (!context->CanBeUsedAsLiteral(v)) int_rows.emplace_back(v, r);
+  }
+  if (int_rows.size() < kDepth || 2 * int_rows.size() > matrix.size()) return 0;
+  std::sort(int_rows.begin(), int_rows.end());
+  std::vector<std::vector<int>> keys(cols);
+  for (int i = 0; i < kDepth; ++i) {
+    const auto& row = matrix[int_rows[i].second];
+    for (int j = 0; j < cols; ++j) {
+      const int v = row[j];
+      constexpr int64_t kLimit = int64_t{1} << 50;
+      if (context->VariableWasRemoved(v) || context->IsFixed(v) ||
+          !context->VariableIsAffineRepresentative(v) ||
+          context->MinOf(v) < -kLimit || context->MaxOf(v) > kLimit) {
+        return 0;
+      }
+      keys[j].push_back(v);
+    }
+  }
+  std::sort(keys.begin(), keys.end());
+  for (int j = 1; j < cols; ++j) {
+    AddLexPrefix(keys[j - 1], keys[j], context);
+  }
+  context->UpdateRuleStats("symmetry: adaptive lex order", cols - 1);
+  SOLVER_LOG(context->logger(), "[AdaptiveLex] columns=", cols,
+             " before=", orbitope[0].size(), " rows=", matrix.size(),
+             " depth=", kDepth, " first=", absl::StrJoin(keys.front(), ","));
+  return cols - 1;
+}
+
+using Generators = std::vector<std::unique_ptr<SparsePermutation>>;
+
+// Never infer symmetry of a floating objective just from equality of rounded
+// coefficients. For MPS imports accept the common case of integer coefficients
+// carried in doubles with an exact unit (possibly reversed) scale.
+bool HasExactStructuralObjective(const PresolveContext& context) {
+  if (context.WorkingModel().has_floating_point_objective()) return false;
+  const auto* mapping = context.mapping_model;
+  if (!mapping || !mapping->has_floating_point_objective()) return true;
+  const auto& fp = mapping->floating_point_objective();
+  const auto& obj = mapping->objective();
+  const int sign = fp.maximize() ? -1 : 1;
+  if (obj.scaling_factor() != sign || obj.vars_size() != fp.vars_size()) {
+    return false;
+  }
+  for (int i = 0; i < obj.vars_size(); ++i) {
+    if (obj.vars(i) != fp.vars(i) || obj.coeffs(i) < -(int64_t{1} << 53) ||
+        obj.coeffs(i) > (int64_t{1} << 53) ||
+        sign * static_cast<double>(obj.coeffs(i)) != fp.coeffs(i)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Collect only unconditional rows with distinct, unfixed Boolean variables.
+// Each row has a uniform polarity. Its stored entries are variable indices.
+struct FixingRow {
+  std::vector<int> vars;
+  bool positive;
+  bool at_most_one;
+  bool cover;
+};
+
+std::vector<FixingRow> CollectFixingRows(PresolveContext* context) {
+  std::vector<FixingRow> rows;
+  std::vector<bool> seen(context->NumVariables());
+  int terms = 0;
+  for (const ConstraintProto& ct : context->WorkingModel().constraints()) {
+    if (!ct.enforcement_literal().empty()) continue;
+    const BoolArgumentProto* arg = nullptr;
+    if (ct.has_at_most_one()) arg = &ct.at_most_one();
+    if (ct.has_exactly_one()) arg = &ct.exactly_one();
+    if (ct.has_bool_or()) arg = &ct.bool_or();
+    if (!arg || arg->literals_size() < 2) continue;
+    terms += arg->literals_size();
+    if (terms > 300000) return {};
+    FixingRow row{{}, RefIsPositive(arg->literals(0)), !ct.has_bool_or(),
+                  !ct.has_at_most_one()};
+    for (int lit : arg->literals()) {
+      const int v = PositiveRef(lit);
+      if (row.positive != RefIsPositive(lit) || seen[v] || context->IsFixed(v) ||
+          context->VariableWasRemoved(v) ||
+          !context->VariableIsAffineRepresentative(v)) {
+        break;
+      }
+      seen[v] = true;
+      row.vars.push_back(v);
+    }
+    for (int v : row.vars) seen[v] = false;
+    if (row.vars.size() == arg->literals_size()) rows.push_back(std::move(row));
+  }
+  return rows;
+}
+
+// Plan all modifications before touching the context, so that a weak plan
+// can be discarded and the original presolve heuristics can run unchanged.
+struct FixingPlan {
+  explicit FixingPlan(int n) : value(n, -1) {}
+
+  void Fix(int v, bool bit) {
+    DCHECK_EQ(value[v], -1);
+    value[v] = bit;
+    variables.push_back(v);
+  }
+
+  // Keep only permutations preserving the previous decisions as a set.
+  // Equal bits can still be exchanged. This is a subgroup, not necessarily
+  // the entire setwise stabilizer.
+  void Restrict(Generators* generators) const {
+    std::erase_if(*generators, [&](const auto& g) {
+      for (int i = 0; i < g->NumCycles(); ++i) {
+        const int bit = value[g->LastElementInCycle(i)];
+        for (int v : g->Cycle(i)) {
+          if (value[v] != bit) return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  std::vector<int8_t> value;
+  std::vector<int> variables;
+  std::vector<int> rounds;
+  int rows = 0;
+  int cols = 0;
+  int matrix_fixed = 0;
+  bool dual_axis = false;
+};
+
+// Identify independent row exchanges on a matrix whose columns already
+// admit every permutation. A simultaneous row and column swap is NOT enough.
+// Outside variables may move along with a certified row exchange.
+std::vector<int> ExchangeableRows(
+    absl::Span<const std::unique_ptr<SparsePermutation>> generators,
+    absl::Span<const int> row, absl::Span<const int> col, int height, int width) {
+  std::vector<int> component(height);
+  for (int i = 0; i < height; ++i) component[i] = i;
+  for (const auto& g : generators) {
+    int a = -1, b = -1, matched = 0;
+    bool valid = true;
+    for (int i = 0; i < g->NumCycles() && valid; ++i) {
+      const auto cycle = g->Cycle(i);
+      if (cycle.size() != 2) {
+        for (int v : cycle) {
+          if (row[v] >= 0) valid = false;
+        }
+        continue;
+      }
+      const int x = *cycle.begin();
+      const int y = g->LastElementInCycle(i);
+      if (row[x] < 0 && row[y] < 0) continue;
+      const int lo = std::min(row[x], row[y]);
+      const int hi = std::max(row[x], row[y]);
+      if (matched == 0) {
+        a = lo;
+        b = hi;
+      }
+      if (lo < 0 || lo != a || hi != b || col[x] != col[y]) valid = false;
+      ++matched;
+    }
+    if (!valid || matched != width) continue;
+    const int old = component[b];
+    const int replacement = component[a];
+    for (int& c : component) {
+      if (c == old) c = replacement;
+    }
+  }
+  return component;
+}
+
+// One AMO pair implies mutual exclusion of the entire row by column
+// symmetry. With independent row symmetry and an AMO pair on the other
+// axis, true entries form a partial matching, which can be moved onto the
+// diagonal. No diagonal entry is forced true.
+void PlanMatrixFixings(const Generators& generators,
+                       const std::vector<std::vector<int>>& orbitope,
+                       absl::Span<const FixingRow> rows, FixingPlan* plan) {
+  if (orbitope.size() < 2 || generators.size() > 128) return;
+  const int n = plan->value.size();
+  auto matrix = orbitope;
+  ExtendLexOrbitope(n, generators, &matrix);
+  const int height = matrix.size();
+  const int width = matrix[0].size();
+  std::vector<int> row(n, -1), col(n, -1);
+  for (int i = 0; i < height; ++i) {
+    for (int j = 0; j < width; ++j) {
+      const int v = matrix[i][j];
+      row[v] = i;
+      col[v] = j;
+    }
+  }
+  const auto component = ExchangeableRows(generators, row, col, height, width);
+  std::vector<bool> row_amo(height), col_amo(height);
+  std::vector<int> last(height, -1);
+  absl::flat_hash_set<std::pair<int, int>> touched;
+  for (int i = 0; i < rows.size(); ++i) {
+    if (!rows[i].positive || !rows[i].at_most_one) continue;
+    touched.clear();
+    for (const int v : rows[i].vars) {
+      const int r = row[v];
+      if (r < 0) continue;
+      if (last[r] == i) row_amo[r] = true;
+      last[r] = i;
+      if (!touched.insert({component[r], col[v]}).second) {
+        col_amo[component[r]] = true;
+      }
+    }
+  }
+  std::vector<std::vector<int>> blocks(height);
+  std::vector<int> packing;
+  for (int r = 0; r < height; ++r) {
+    if (!row_amo[r]) continue;
+    packing.push_back(r);
+    if (col_amo[component[r]]) blocks[component[r]].push_back(r);
+  }
+  if (packing.size() < 2) return;
+  const auto& best = *std::max_element(
+      blocks.begin(), blocks.end(),
+      [](const auto& a, const auto& b) { return a.size() < b.size(); });
+  // If there is only column symmetry, scan rows in order and introduce
+  // at most one previously unused column per row (triangular fixing).
+  plan->dual_axis = best.size() >= 2;
+  const auto& selected = plan->dual_axis ? best : packing;
+  plan->rows = selected.size();
+  plan->cols = width;
+  for (int i = 0; i < selected.size(); ++i) {
+    for (int j = 0; j < width; ++j) {
+      if (j > i || (plan->dual_axis && i > j)) {
+        plan->Fix(matrix[selected[i]][j], false);
+      }
+    }
+  }
+  plan->matrix_fixed = plan->variables.size();
+}
+
+// Choose one orbit intersection per step. If a true literal exists in this
+// orbit, a permutation can move it to the pivot. Thus the other members in
+// an AMO row may be set false. Only a cover contained in one orbit justifies
+// forcing the pivot true. Later steps must preserve all previous decisions.
+void PlanStabilizerFixings(const Generators& generators,
+                           absl::Span<const FixingRow> rows,
+                           PresolveContext* context, FixingPlan* plan) {
+  Generators residual;
+  for (const auto& g : generators) {
+    residual.push_back(std::make_unique<SparsePermutation>(*g));
+  }
+  if (!plan->variables.empty()) plan->Restrict(&residual);
+  const int n = context->NumVariables();
+  std::vector<int> counts(n);
+  std::vector<int> touched;
+  for (int step = 0; step < 8 && !residual.empty(); ++step) {
+    if (context->time_limit()->LimitReached()) break;
+    const std::vector<int> orbit = GetOrbits(n, residual);
+    const FixingRow* chosen = nullptr;
+    int score = 0;
+    int selected = -1;
+    bool force = false;
+    for (const FixingRow& row : rows) {
+      touched.clear();
+      int remaining = 0;
+      bool satisfied = false;
+      for (int v : row.vars) {
+        if (plan->value[v] != -1) {
+          if (plan->value[v] == row.positive) satisfied = true;
+          continue;
+        }
+        ++remaining;
+        const int id = orbit[v];
+        if (id >= 0 && counts[id]++ == 0) touched.push_back(id);
+      }
+      for (int id : touched) {
+        const int size = std::exchange(counts[id], 0);
+        if (satisfied || size < 2) continue;
+        const bool covered = row.cover && remaining == size;
+        const int gain = (row.at_most_one ? size - 1 : 0) + covered;
+        if (gain > score) {
+          score = gain;
+          selected = id;
+          chosen = &row;
+          force = covered;
+        }
+      }
+    }
+    if (chosen == nullptr) break;
+    int pivot = -1;
+    for (int v : chosen->vars) {
+      if (plan->value[v] != -1 || orbit[v] != selected) continue;
+      if (pivot == -1) {
+        pivot = v;
+        if (force) plan->Fix(v, chosen->positive);
+      } else if (chosen->at_most_one) {
+        plan->Fix(v, !chosen->positive);
+      }
+    }
+    plan->rounds.push_back(score);
+    if (step == 7) break;
+    // A partial stabilizer is sufficient. Also filter by the literal values
+    // chosen in AMO rows, since these need not be fixed by the pivot alone.
+    TransformToGeneratorOfStabilizer(pivot, &residual);
+    plan->Restrict(&residual);
+  }
+}
+
+// On a successful commit the caller must finish this symmetry pass. Further
+// symmetry breaking requires fresh generators for the modified model.
+FeasibilityStatus TryStructuralFixing(
+    const Generators& generators, const std::vector<std::vector<int>>& orbitope,
+    int native_fixable, PresolveContext* context, bool* committed) {
+  const auto mode = context->params().structural_symmetry();
+  const bool automatic = mode == SatParameters::AUTO_FIXING;
+  const int n = context->NumVariables();
+  if (generators.size() > 2048 || n > 200000 ||
+      context->NumConstraints() > 200000 || context->time_limit()->LimitReached() ||
+      !HasExactStructuralObjective(*context)) {
+    return kOk;
+  }
+  int64_t support = 0;
+  for (const auto& g : generators) support += g->Support().size();
+  if (support > 300000) return kOk;
+  const double start = context->time_limit()->GetElapsedTime();
+  const std::vector<FixingRow> rows = CollectFixingRows(context);
+  FixingPlan plan(n);
+  if (!rows.empty() && mode != SatParameters::STABILIZER_FIXING) {
+    PlanMatrixFixings(generators, orbitope, rows, &plan);
+  }
+  if (!rows.empty() && mode != SatParameters::ROW_COLUMN_FIXING) {
+    PlanStabilizerFixings(generators, rows, context, &plan);
+  }
+  const int gain = plan.variables.size();
+  bool use = gain > 0 && !context->time_limit()->LimitReached();
+  if (automatic) {
+    // Avoid replacing native propagation for a single opportunistic fixing.
+    use &= gain > native_fixable &&
+           (plan.dual_axis || plan.rounds.size() >= 2) && gain >= 4;
+  }
+  for (int v : plan.variables) {
+    if (context->VariableWasRemoved(v) || context->IsFixed(v) ||
+        !context->VariableIsAffineRepresentative(v)) {
+      use = false;
+      break;
+    }
+  }
+  if (use) {
+    *committed = true;
+    for (int v : plan.variables) {
+      const int literal = plan.value[v] ? v : NegatedRef(v);
+      if (context->SetLiteralToTrue(literal).unsat()) return kUnsat;
+    }
+    context->UpdateRuleStats("symmetry: structural fixing", gain);
+  }
+  SOLVER_LOG(context->logger(), "[Structural] rounds=",
+             use ? plan.rounds.size() : 0, " fixed=",
+             use ? gain - plan.matrix_fixed : 0, " matrices=",
+             plan.rows > 0 ? 1 : 0, " rows=", plan.rows, " cols=", plan.cols,
+             " matrix_fixed=", use ? plan.matrix_fixed : 0, " time=",
+             context->time_limit()->GetElapsedTime() - start,
+             " detail=", use && !plan.rounds.empty()
+                             ? absl::StrJoin(plan.rounds, ",")
+                             : "-");
+  if (plan.rows > 0) {
+    SOLVER_LOG(context->logger(), "[RowColumn] independent_axes=",
+               plan.dual_axis ? 2 : 1);
+  }
+  return kOk;
+}
+
 }  // namespace
 
 FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
-    PresolveContext* context) {
+    PresolveContext* context, bool first_iteration) {
   const SatParameters& params = context->params();
   const CpModelProto& proto = context->WorkingModel();
 
@@ -1211,6 +1672,30 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
   mutable_model->mutable_constraints()->DeleteSubrange(initial_ct_index,
                                                        num_added);
   if (generators.empty()) return kOk;
+
+  // Never stack independent representative choices based on stale generators.
+  // On success finish this round. Later rounds detect the residual symmetries.
+  const bool lex_enabled =
+      first_iteration &&
+      params.adaptive_lex() != SatParameters::ADAPTIVE_LEX_OFF &&
+      !proto.has_objective() && !proto.has_floating_point_objective() &&
+      !proto.has_symmetry() && proto.assumptions().empty() &&
+      !proto.has_solution_hint() &&
+      !context->solution_crush().SolutionIsLoaded() &&
+      context->lrat_proof_handler == nullptr;
+  std::vector<std::vector<int>> orbitope = BasicOrbitopeExtraction(generators);
+  auto try_lex = [&]() {
+    const double start = context->time_limit()->GetElapsedTime();
+    const int added = TryAdaptiveLex(generators, orbitope, context);
+    SOLVER_LOG(context->logger(), "[AdaptiveLex] added=", added, " time=",
+               context->time_limit()->GetElapsedTime() - start);
+    return added != 0;
+  };
+  if (lex_enabled &&
+      params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_FIRST &&
+      try_lex()) {
+    return kOk;
+  }
 
   // Collect the at most ones.
   //
@@ -1352,7 +1837,30 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
   // not.
   //
   // TODO(user): code the generic approach with orbits and stabilizer.
-  std::vector<std::vector<int>> orbitope = BasicOrbitopeExtraction(generators);
+  if (lex_enabled &&
+      params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_AFTER_ORBIT &&
+      can_be_fixed_to_false.empty() && try_lex()) {
+    return kOk;
+  }
+  if (first_iteration &&
+      params.structural_symmetry() != SatParameters::STRUCTURAL_SYMMETRY_OFF &&
+      params.symmetry_level() > 0 && params.cp_model_presolve() &&
+      !params.keep_all_feasible_solutions_in_presolve() &&
+      !params.enumerate_all_solutions() && !params.keep_symmetry_in_presolve() &&
+      !params.fill_tightened_domains_in_response() &&
+      !params.cp_model_direct_solve() && !proto.has_solution_hint() &&
+      !proto.has_symmetry() && proto.assumptions().empty() &&
+      !context->solution_crush().SolutionIsLoaded() &&
+      context->lrat_proof_handler == nullptr &&
+      (params.structural_symmetry() != SatParameters::AUTO_FIXING ||
+       first_heuristic_size == 0)) {
+    bool committed = false;
+    if (TryStructuralFixing(generators, orbitope, can_be_fixed_to_false.size(),
+                            context, &committed).unsat()) {
+      return kUnsat;
+    }
+    if (committed) return kOk;
+  }
   if (!orbitope.empty()) {
     SOLVER_LOG(context->logger(), "[Symmetry] Found orbitope of size ",
                orbitope.size(), " x ", orbitope[0].size());

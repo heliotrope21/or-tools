@@ -1507,6 +1507,11 @@ class LnsSolver : public SubSolver {
       }
       const std::string_view search_info =
           absl::StripPrefix(absl::string_view(local_params.name()), "lns_");
+      // The global presolve already considered these cuts. Do not repeat
+      // matrix recognition for each restricted neighborhood.
+      local_params.clear_add_coloring_clique_cuts();
+      local_params.clear_add_coloring_odd_cycle_cuts();
+      local_params.clear_add_coloring_lower_bound();
       local_params.set_max_deterministic_time(
           std::numeric_limits<double>::infinity());
 
