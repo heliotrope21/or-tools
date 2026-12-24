@@ -1,0 +1,41 @@
+Generator support=512 nonbool=0 involution=1
+Generator support=512 nonbool=0 involution=1
+Generator support=768 nonbool=0 involution=1
+Generator support=768 nonbool=0 involution=1
+Generator support=1022 nonbool=0 involution=0
+Generator support=1024 nonbool=0 involution=0
+Generator support=1020 nonbool=0 involution=0
+Generator support=1022 nonbool=0 involution=0
+Lex prefix 5>10B
+Lex prefix 5>6B
+Lex prefix 1>7B
+Lex prefix 1>7B
+Lex prefix 0>25B
+Lex prefix 0>941B
+Lex prefix 0>418B
+Lex prefix 1>30B
+Initial optimization model 'cod105': (model_fingerprint: 0xc7399b038d084373)
+#Variables: 1'024 (#bools: 1'024 in floating point objective) (1'024 primary variables)
+[Symmetry] Graph for symmetry has 2'068 nodes and 57'378 arcs.
+[Symmetry] Symmetry computation done. time: 0.000753 dtime: 0.0035083
+[Symmetry] Graph for symmetry has 2'054 nodes and 57'074 arcs.
+[Symmetry] Symmetry computation done. time: 0.002411 dtime: 0.00842912
+[Symmetry] #generators: 1, average support size: 512
+[Symmetry] 256 orbits on 512 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Num fixable by intersecting at_most_one with orbits: 9 largest_orbit: 2
+[Symmetry] Graph for symmetry has 2'054 nodes and 56'570 arcs.
+[Symmetry] Symmetry computation done. time: 0.001583 dtime: 0.00547372
+  - rule 'symmetry: fixed to false in general orbit' was applied 9 times.
+Presolved optimization model 'cod105': (model_fingerprint: 0x1d142d1ccb86a8a1)
+#Variables: 1'010 (#bools: 1'010 in objective) (1'010 primary variables)
+#kAtMostOne: 1'024 (#literals: 56'560)
+[Symmetry] Graph for symmetry has 2'040 nodes and 56'570 arcs.
+[Symmetry] Symmetry computation done. time: 0.001568 dtime: 0.00547288
+#Bound   0.51s best:inf   next:[-1010,0]  initial_domain
+#Bound   0.77s best:inf   next:[-20,0]    main
+status: UNKNOWN
+objective: 0
+best_bound: -20
+conflicts: 0
+lp_iterations: 759
+deterministic_time: 2.00612

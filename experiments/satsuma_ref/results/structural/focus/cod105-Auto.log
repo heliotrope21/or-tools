@@ -1,0 +1,23 @@
+[Symmetry] Graph for symmetry has 2'048 nodes and 57'344 arcs.
+[Symmetry] Symmetry computation done. time: 0.040309 dtime: 0.191027
+[Symmetry] #generators: 11, average support size: 578.909
+[Symmetry] 1 orbits on 1024 variables with sizes: 1024
+[Symmetry] Num fixable by binary propagation in orbit: 385 / 1024
+[Symmetry] Found orbitope of size 256 x 2
+[Symmetry] Graph for symmetry has 1'992 nodes and 35'728 arcs.
+[Symmetry] Symmetry computation done. time: 0.023477 dtime: 0.102256
+[Symmetry] #generators: 10, average support size: 326
+[Symmetry] 3 orbits on 638 variables with sizes: 462,165,11
+[Symmetry] Num fixable by binary propagation in orbit: 180 / 462
+[Symmetry] Found orbitope of size 163 x 2
+[Symmetry] Graph for symmetry has 1'878 nodes and 25'079 arcs.
+[Symmetry] Symmetry computation done. time: 0.009637 dtime: 0.0413402
+[Symmetry] #generators: 8, average support size: 230
+[Symmetry] 20 orbits on 457 variables with sizes: 120,40,40,40,40,40,30,30,20,12,...
+[Symmetry] Num fixable by binary propagation in orbit: 49 / 120
+[Symmetry] Found orbitope of size 112 x 2
+  - rule 'symmetry: added orbit symmetry breaking implications' was applied 3 times.
+  - rule 'symmetry: fixed to false in general orbit' was applied 614 times.
+[Symmetry] Graph for symmetry has 1'261 nodes and 22'470 arcs.
+[Symmetry] Symmetry computation done. time: 0.000584 dtime: 0.00190547
+#RootLP   0.48s -410

@@ -1,0 +1,68 @@
+{
+  "suite": "portfolio",
+  "modes": {
+    "mps/cod105.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase18.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--csplib12-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--UD6-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 8,
+  "jobs": 1,
+  "extra": [],
+  "dt": 0,
+  "seconds": 1.5,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "f90a5c0b06f41e2b354da908e17bc248627ce7f450e2c1cc028e47ecf2c4174a",
+  "sources": {
+    "experiments/satsuma_ref/reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "05a60e961fa35cae7b608539bad82d06d4fbcaaeda37c969cdcb9d74a85c985f",
+    "experiments/satsuma_ref/CMakeLists.txt": "f2e31087633dff2d7b5bb14fb2c1eff9f61cf4ac84e1e22098a81894ab5bbd72",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "ortools/sat/cp_model_symmetries.cc": "15cf3bfc3480d9bd1d1a413f19628fa38496ac0fa70c6af9b8836f3cf91afebc",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "6e3515f1f380e3203ad94f3bae8a22408a9a4b8269589e3ead6ebcc83e86bb51",
+    "ortools/sat/cp_model_presolve.cc": "cda9e31e4b444e9f13c9abc2d510f0d0a8085f1e58921188db3ccbf8be98e73f",
+    "ortools/sat/cp_model_solver_helpers.cc": "a31d3e5efb44023b11e13fbc26683ed3ac715b5ffb3e6675d7f95bba427476cc",
+    "experiments/satsuma_ref/structural_bench.py": "250a795dfc464fb273387107abe9088bdc397ba10305c00ad2a0a9ad0abad3f5",
+    "ortools/sat/symmetry_util.cc": "ce4b40d91aaa5c3a70bc65d3bd87459b24f039faa94dace8c8123b25d9c25d61",
+    "ortools/sat/symmetry_util.h": "db56c2a043d191618b19f21f48376c4c35a4522d6ec8348fe0645c8b6476ac58",
+    "ortools/sat/linear_programming_constraint.cc": "9a9ff718a8ee5f1de2c6de3ddabc9f8787415acbe69199d823803f8ad30f3d56"
+  },
+  "core": "3b8bbee9ccbd32d941f188b478f7dcb2a9090efcbc3ea23f67eb608459ebf4d6",
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

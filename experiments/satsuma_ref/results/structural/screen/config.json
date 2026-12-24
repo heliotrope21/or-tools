@@ -1,0 +1,1618 @@
+{
+  "suite": "screen",
+  "modes": {
+    "mps/30n20b8.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/CMS750_4.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/academictimetablesmall.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/bnatt400.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/bnatt500.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/bppc4-08.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/brazil3.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/chromaticindex1024-7.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/chromaticindex512-7.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/cod105.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/comp07-2idx.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/csched008.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/eil33-2.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/ex10.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/fhnw-binpack4-4.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/fiball.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/gen-ip036.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/gfd-schedulen180f7d50m30k18.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/graph20-20-1rand.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/graph20-80-1rand.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/hypothyroid-k1.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/irp.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/k1mushroom.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/lectsched-5-obj.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/map10.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/map16715-04.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/mushroom-best.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/mzzv11.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/mzzv42z.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-1445765.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-1456979.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-1582420.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-2075418-temuka.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-2626858-aoos.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-2656603-coxs.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-2746589-doon.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3083819-nubu.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3211096-shag.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3214367-sovi.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3216931-puriri.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3381206-awhea.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3555904-turama.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-3988577-wolgan.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-4382714-ruvuma.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-4532248-waihi.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-4738912-atrato.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-5052403-cygnet.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-5149806-wieprz.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-827175.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-859770.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-933966.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-950242.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-954925.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-957323.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos-960392.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/neos8.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/netdiversion.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/no-ip-64999.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/no-ip-65059.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/ns1208400.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/ns1830653.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/nu25-pr12.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/nursesched-sprint02.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/nw04.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/peg-solitaire-a3.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/piperout-08.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/proteindesign121hz512p9.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/proteindesign121pgb11p9.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/proteindesign122trx11p8.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/qap10.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/radiationm18-12-05.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/rail01.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/rail02.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/reblock115.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/reblock420.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/rmatr100-p10.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/rococoB10-011000.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/rococoC10-001000.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/rococoC11-011100.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/s100.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/s1234.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/seymour.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/sp97ar.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/sp98ic.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/splice1k1.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/splice1k1i.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase10.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase18.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase21i.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase29.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase33.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/supportcase6.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/tanglegram4.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/tbfp-network.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/toll-like.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/traininstance2.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/vpphard.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "mps/wachplan.mps": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/atp-stage2--instance1-stage2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/atp-stage2--instance2-stage2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/atp-stage2--instance5-stage2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/atp-stage2--instance6-stage2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/atp-stage2--instance9-stage2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e1000_s50_d30_c8_p70.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e5000_s100_d70_c4_p90.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s10_d5_c9_p70.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s50_d30_c10_p50.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/community-detection-2021--rnd_n50_e100_s10_d5_c7_p90.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/filters--ar_4_2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/filters--dct_3_3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/filters--dct_4_3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/filters--ewf_1_3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/filters--fir_4_2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--UD1-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--UD6-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--csplib12-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--reduced_UD1-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gbac--reduced_UD9-gbac.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gcc-benchmark--instance-i24.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gcc-benchmark--instance-l35_1.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gcc-benchmark--instance-l42_3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gcc-benchmark--instance-l42_6.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/gcc-benchmark--toy-instance.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/kitchen--kitchen_b1.instance.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/kitchen--larger.instance.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/kitchen--linear.instance.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/kitchen--real_kitchen_b1.instance.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/kitchen--tall_complex.instance.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/multiple-constant-multiplication--CHEN99_28B.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/multiple-constant-multiplication--HIGHPASS_15.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/multiple-constant-multiplication--JOHANSSON08_28.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/multiple-constant-multiplication--LOWPASS_9.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/multiple-constant-multiplication--XU07_28.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nonogram--easy_01.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nonogram--hard_01.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nonogram--hard_02.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nonogram--hard_03.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nonogram--medium_05.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nside--EASY_1000_100.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nside--EASY_2000_500.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nside--HARD_1000_100.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nside--MEDIUM_2000_500.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/nside--MEDIUM_5_3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/orthorio--challenge_01.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/orthorio--challenge_03.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/orthorio--challenge_04.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/orthorio--challenge_12.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/orthorio--challenge_13.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/rect-euler--3venn_combined_model_input.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/rect-euler--EU_combined_model_input.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/rect-euler--Vitamins_combined_model_input.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/rect-euler--british_isles_combined_model_input.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/rect-euler--harrypotter_combined_model_input.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/saeling--instance__j0005_m001_w01_g2x2_s018.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/saeling--instance__j0010_m003_w01_g2x2_s018.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/saeling--instance__j0010_m008_w02_g2x2_s021.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/saeling--instance__j0050_m003_w01_g5x5_s022.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/saeling--instance__j0050_m016_w04_g5x5_s027.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/sdn-chain--d10n780-7.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/sdn-chain--d15n180-1.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/sdn-chain--d26n600-5.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/sdn-chain--d28n600-6.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/sdn-chain--d30n600-7.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/spot5--1403.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/spot5--1407.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/spot5--1504.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/spot5--408.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/spot5--505.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/surface-based-tsp--berlin52.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/surface-based-tsp--burma14.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/surface-based-tsp--ch130.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/surface-based-tsp--st70.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/surface-based-tsp--ulysses16.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/tdtsp--inst_10_1_20.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/tdtsp--inst_10_51_10.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/tdtsp--inst_10_53_00.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/tdtsp--inst_10_58_20.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/tdtsp--inst_20_56_00.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/vrplc--vrplc10_5_15_s4.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/vrplc--vrplc11_5_20_s2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/vrplc--vrplc13_11_20_s3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/vrplc--vrplc9_5_20_s2.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/vrplc--vrplc9_8_15_s3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/warehouse--olal41.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/warehouse--olil4.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/warehouse--oly20.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/warehouse--wlp02.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/warehouse--wlp22.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/workforce-alloc--instance_174.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/workforce-alloc--instance_19.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/workforce-alloc--instance_202.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/workforce-alloc--instance_24_56.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/workforce-alloc--instance_71.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/zephyrus-2016--12__10__10__3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/zephyrus-2016--12__6__10__3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/zephyrus-2016--14__10__10__3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/zephyrus-2016--14__6__10__3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ],
+    "fzn/zephyrus-2016--14__8__8__3.fzn": [
+      "Baseline",
+      "Hybrid",
+      "Stabilizer",
+      "RowColumn",
+      "Combined",
+      "Auto"
+    ]
+  },
+  "seeds": [
+    1
+  ],
+  "workers": 1,
+  "jobs": 5,
+  "extra": [],
+  "dt": 0.5,
+  "seconds": 60,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "f90a5c0b06f41e2b354da908e17bc248627ce7f450e2c1cc028e47ecf2c4174a",
+  "sources": {
+    "experiments/satsuma_ref/reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "05a60e961fa35cae7b608539bad82d06d4fbcaaeda37c969cdcb9d74a85c985f",
+    "experiments/satsuma_ref/CMakeLists.txt": "f2e31087633dff2d7b5bb14fb2c1eff9f61cf4ac84e1e22098a81894ab5bbd72",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "ortools/sat/cp_model_symmetries.cc": "15cf3bfc3480d9bd1d1a413f19628fa38496ac0fa70c6af9b8836f3cf91afebc",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "6e3515f1f380e3203ad94f3bae8a22408a9a4b8269589e3ead6ebcc83e86bb51",
+    "ortools/sat/cp_model_presolve.cc": "cda9e31e4b444e9f13c9abc2d510f0d0a8085f1e58921188db3ccbf8be98e73f",
+    "ortools/sat/cp_model_solver_helpers.cc": "a31d3e5efb44023b11e13fbc26683ed3ac715b5ffb3e6675d7f95bba427476cc",
+    "experiments/satsuma_ref/structural_bench.py": "250a795dfc464fb273387107abe9088bdc397ba10305c00ad2a0a9ad0abad3f5",
+    "ortools/sat/symmetry_util.cc": "ce4b40d91aaa5c3a70bc65d3bd87459b24f039faa94dace8c8123b25d9c25d61",
+    "ortools/sat/symmetry_util.h": "db56c2a043d191618b19f21f48376c4c35a4522d6ec8348fe0645c8b6476ac58",
+    "ortools/sat/linear_programming_constraint.cc": "9a9ff718a8ee5f1de2c6de3ddabc9f8787415acbe69199d823803f8ad30f3d56"
+  },
+  "core": "3b8bbee9ccbd32d941f188b478f7dcb2a9090efcbc3ea23f67eb608459ebf4d6",
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

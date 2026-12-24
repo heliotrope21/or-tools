@@ -1,0 +1,1681 @@
+{
+  "suite": "screen",
+  "modes": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "C": [
+      "Stabilizer",
+      0
+    ],
+    "G": [
+      "Auto",
+      0
+    ],
+    "L": [
+      "Baseline",
+      7
+    ],
+    "CL": [
+      "Stabilizer",
+      7
+    ],
+    "GL": [
+      "Auto",
+      7
+    ],
+    "B": [
+      "Baseline",
+      4
+    ],
+    "GB": [
+      "Auto",
+      4
+    ],
+    "R": [
+      "Baseline",
+      3
+    ],
+    "GR": [
+      "Auto",
+      3
+    ]
+  },
+  "arms": {
+    "mps/30n20b8.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/CMS750_4.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/academictimetablesmall.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/bnatt400.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/bnatt500.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/bppc4-08.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/brazil3.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/chromaticindex1024-7.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/chromaticindex512-7.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/cod105.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/comp07-2idx.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/csched008.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/eil33-2.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/ex10.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/fhnw-binpack4-4.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/fiball.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/gen-ip036.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/gfd-schedulen180f7d50m30k18.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/graph20-20-1rand.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/graph20-80-1rand.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/hypothyroid-k1.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/irp.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/k1mushroom.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/lectsched-5-obj.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/map10.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/map16715-04.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/mushroom-best.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/mzzv11.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/mzzv42z.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-1445765.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-1456979.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-1582420.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-2075418-temuka.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-2626858-aoos.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-2656603-coxs.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-2746589-doon.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3083819-nubu.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3211096-shag.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3214367-sovi.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3216931-puriri.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3381206-awhea.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3555904-turama.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-3988577-wolgan.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-4382714-ruvuma.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-4532248-waihi.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-4738912-atrato.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-5052403-cygnet.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-5149806-wieprz.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-827175.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-859770.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-933966.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-950242.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-954925.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-957323.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos-960392.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/neos8.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/netdiversion.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/no-ip-64999.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/no-ip-65059.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/ns1208400.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/ns1830653.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/nu25-pr12.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/nursesched-sprint02.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/nw04.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/peg-solitaire-a3.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/piperout-08.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/proteindesign121hz512p9.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/proteindesign121pgb11p9.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/proteindesign122trx11p8.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/qap10.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/radiationm18-12-05.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/rail01.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/rail02.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/reblock115.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/reblock420.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/rmatr100-p10.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/rococoB10-011000.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/rococoC10-001000.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/rococoC11-011100.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/s100.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/s1234.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/seymour.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/sp97ar.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/sp98ic.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/splice1k1.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/splice1k1i.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/supportcase10.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/supportcase18.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/supportcase21i.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/supportcase29.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/supportcase33.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/supportcase6.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/tanglegram4.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/tbfp-network.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/toll-like.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/traininstance2.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/vpphard.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "mps/wachplan.mps": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/atp-stage2--instance1-stage2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/atp-stage2--instance2-stage2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/atp-stage2--instance5-stage2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/atp-stage2--instance6-stage2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/atp-stage2--instance9-stage2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e1000_s50_d30_c8_p70.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e5000_s100_d70_c4_p90.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s10_d5_c9_p70.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s50_d30_c10_p50.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/community-detection-2021--rnd_n50_e100_s10_d5_c7_p90.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/filters--ar_4_2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/filters--dct_3_3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/filters--dct_4_3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/filters--ewf_1_3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/filters--fir_4_2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gbac--UD1-gbac.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gbac--UD6-gbac.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gbac--csplib12-gbac.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gbac--reduced_UD1-gbac.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gbac--reduced_UD9-gbac.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gcc-benchmark--instance-i24.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gcc-benchmark--instance-l35_1.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gcc-benchmark--instance-l42_3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gcc-benchmark--instance-l42_6.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/gcc-benchmark--toy-instance.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/kitchen--kitchen_b1.instance.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/kitchen--larger.instance.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/kitchen--linear.instance.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/kitchen--real_kitchen_b1.instance.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/kitchen--tall_complex.instance.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/multiple-constant-multiplication--CHEN99_28B.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/multiple-constant-multiplication--HIGHPASS_15.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/multiple-constant-multiplication--JOHANSSON08_28.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/multiple-constant-multiplication--LOWPASS_9.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/multiple-constant-multiplication--XU07_28.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nonogram--easy_01.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nonogram--hard_01.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nonogram--hard_02.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nonogram--hard_03.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nonogram--medium_05.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nside--EASY_1000_100.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nside--EASY_2000_500.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nside--HARD_1000_100.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nside--MEDIUM_2000_500.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/nside--MEDIUM_5_3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/orthorio--challenge_01.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/orthorio--challenge_03.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/orthorio--challenge_04.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/orthorio--challenge_12.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/orthorio--challenge_13.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/rect-euler--3venn_combined_model_input.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/rect-euler--EU_combined_model_input.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/rect-euler--Vitamins_combined_model_input.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/rect-euler--british_isles_combined_model_input.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/rect-euler--harrypotter_combined_model_input.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/saeling--instance__j0005_m001_w01_g2x2_s018.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/saeling--instance__j0010_m003_w01_g2x2_s018.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/saeling--instance__j0010_m008_w02_g2x2_s021.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/saeling--instance__j0050_m003_w01_g5x5_s022.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/saeling--instance__j0050_m016_w04_g5x5_s027.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/sdn-chain--d10n780-7.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/sdn-chain--d15n180-1.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/sdn-chain--d26n600-5.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/sdn-chain--d28n600-6.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/sdn-chain--d30n600-7.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/spot5--1403.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/spot5--1407.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/spot5--1504.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/spot5--408.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/spot5--505.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/surface-based-tsp--berlin52.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/surface-based-tsp--burma14.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/surface-based-tsp--ch130.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/surface-based-tsp--st70.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/surface-based-tsp--ulysses16.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/tdtsp--inst_10_1_20.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/tdtsp--inst_10_51_10.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/tdtsp--inst_10_53_00.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/tdtsp--inst_10_58_20.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/tdtsp--inst_20_56_00.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/vrplc--vrplc10_5_15_s4.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/vrplc--vrplc11_5_20_s2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/vrplc--vrplc13_11_20_s3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/vrplc--vrplc9_5_20_s2.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/vrplc--vrplc9_8_15_s3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/warehouse--olal41.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/warehouse--olil4.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/warehouse--oly20.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/warehouse--wlp02.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/warehouse--wlp22.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/workforce-alloc--instance_174.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/workforce-alloc--instance_19.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/workforce-alloc--instance_202.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/workforce-alloc--instance_24_56.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/workforce-alloc--instance_71.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/zephyrus-2016--12__10__10__3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/zephyrus-2016--12__6__10__3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/zephyrus-2016--14__10__10__3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/zephyrus-2016--14__6__10__3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ],
+    "fzn/zephyrus-2016--14__8__8__3.fzn": [
+      "A",
+      "C",
+      "G",
+      "L",
+      "CL",
+      "GL"
+    ]
+  },
+  "seeds": [
+    1
+  ],
+  "dt": 0.5,
+  "seconds": 60,
+  "workers": 1,
+  "jobs": 5,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "sources": {
+    "experiments/satsuma_ref/reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "05a60e961fa35cae7b608539bad82d06d4fbcaaeda37c969cdcb9d74a85c985f",
+    "experiments/satsuma_ref/CMakeLists.txt": "f2e31087633dff2d7b5bb14fb2c1eff9f61cf4ac84e1e22098a81894ab5bbd72",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "ortools/sat/cp_model_symmetries.cc": "15cf3bfc3480d9bd1d1a413f19628fa38496ac0fa70c6af9b8836f3cf91afebc",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "58a36477d9ae6fc78d15eb94e2839e2b05fc6acecf536299daa201ce231c8db6",
+    "ortools/sat/cp_model_presolve.cc": "9accbe6d0edc6adb4fb81d87da769ed76a5c5e15de9aa08283b8f07d58253e8f",
+    "ortools/sat/cp_model_solver_helpers.cc": "0b25014e08d813afb24e06ccb49dc2bc7012b5dda324d275aad047dc5a4d1ea8",
+    "experiments/satsuma_ref/structural_bench.py": "250a795dfc464fb273387107abe9088bdc397ba10305c00ad2a0a9ad0abad3f5",
+    "ortools/sat/symmetry_util.cc": "ce4b40d91aaa5c3a70bc65d3bd87459b24f039faa94dace8c8123b25d9c25d61",
+    "ortools/sat/symmetry_util.h": "db56c2a043d191618b19f21f48376c4c35a4522d6ec8348fe0645c8b6476ac58",
+    "ortools/sat/linear_programming_constraint.cc": "9a9ff718a8ee5f1de2c6de3ddabc9f8787415acbe69199d823803f8ad30f3d56",
+    "experiments/satsuma_ref/holdout/bench.py": "5062596bf0e378da7f7591c6234ab9fc75872551dd614412b9d221cb7f38bc37",
+    "experiments/satsuma_ref/holdout/holdout.cmake": "73c82c1fc0e04e92a1ab6fcb71b84ff236085f630276d5f7592dda385cea7f84",
+    "experiments/satsuma_ref/holdout/instrument.py": "e842a8a98d29c2202577ce969ae9f7258a390b6ba8ffcb47e37ea2eea5976209",
+    "experiments/satsuma_ref/holdout/bip.h": "a0d69007d835ce0568550f84bc27fd2782ea4a4362123559169ed2cd41dcf426",
+    "experiments/satsuma_ref/holdout/relax.cc": "6422bf5665e0560eaf206ed85478e039358fa3cd8428fd96aeffad073d37350c",
+    "experiments/satsuma_ref/holdout/manifest.json": "c92bd41be2079ea717076d0296d3392d6125d4954697fa2c7668f53619d58520",
+    "experiments/satsuma_ref/holdout/protocol.json": "f5dd79df9a31662e767756a75a0fd96d39fb11b68e22a137399160178f2468eb",
+    "experiments/satsuma_ref/holdout/models.py": "2d33ed4692b177d6952f88a46264ef58fbeed6a2caf1bd9aca500651ce5ba853",
+    "experiments/satsuma_ref/holdout/packing.py": "a3bb57b6dadaf1c8f3cd3c711b0065c3bed1a04a0c018f0d0b7c74c49a4e5460",
+    "experiments/satsuma_ref/fallback.patch": "5c3ead8ece8c872814053ac7d81ed3cee699a5a4904b3008ced8763e7277d149",
+    "experiments/satsuma_ref/fallback.cmake": "602afe8c055b8cfd04138304212aa8982945fa0ce116b6834358b3880a4c41bc",
+    "experiments/satsuma_ref/native_cuts/cuts.cmake": "dc4fab283dd416b5c4a99ffc160b74b29e230c53959c39b1ed6e102112953e7c",
+    "experiments/satsuma_ref/native_cuts/measure.py": "ce162571409d2b168a2f544944bb132459c25665e209dd2a37d31051779c6d18",
+    "experiments/satsuma_ref/holdout/density.py": "ea8b0daf30fed21e79a6bbf62648b62ea2bd7bd3c8ad137495fcfd9fa27b46b6",
+    "experiments/satsuma_ref/holdout/results/density/config.json": "e331a64db8eb4b5323d935e3c984c894ce11bd8e20bb5cd665d47833cdeca348",
+    "ortools/sat/coloring_cuts.cc": "7a8a5ae49b98fbf8aae8821762bbcbdfc6b7d08d34c8a80866cd9a9d538f6384",
+    "ortools/sat/coloring_cuts.h": "96d336a1b9c97b32698236fb8aa9589da518e26cb9d1fc1fa8de86a23d1654b8",
+    "ortools/sat/cp_model_solver.cc": "a1510f3800b7091dcf0b3a3df384cf211cc3b9797059546b8112097b58da50ce"
+  },
+  "binaries": {
+    "holdout_runner": "00af259d0d584d9b7361df98c6664325ba3b17ac3a2f82488c4032cef181e9e1",
+    "libortools_core.dylib": "97baeb3900193ab2a1a5c718d7cd6806b6ead5ce41d61554c984d14f1a64d025",
+    "holdout_runner.cc": "29463aedab7924d0c0ae93621f0d6b95d8470034e170101e06d509830ad2c4ec",
+    "symmetries_with_fallback.cc": "678215ff560cef9fcd1d8ac838750c2443df89e47dde39ff18caa9457dd69f7a"
+  },
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

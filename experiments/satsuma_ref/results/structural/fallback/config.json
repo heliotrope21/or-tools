@@ -1,0 +1,19 @@
+{
+  "experiment": {
+    "inputs": {
+      "screen": "c2fab27f6bd5d61659743a9991a930029a1812a010f405a8dc0e744e69de0ff8",
+      "focus": "180195d757762e1486277b1474a85c79ca0a56d4f488ea6360dfa4209c1e6362",
+      "long": "c17c1563b30b9c84693cf5d01f815d230ab048e2a37a4bee664ce42f878e3619"
+    },
+    "files": {
+      "structural_fallback.py": "a0cfb2aeb3127713c49da4d9ccd6f7bb4602bda7d366bb74d2be96b24fb686ef",
+      "fallback.patch": "5c3ead8ece8c872814053ac7d81ed3cee699a5a4904b3008ced8763e7277d149",
+      "fallback.cmake": "602afe8c055b8cfd04138304212aa8982945fa0ce116b6834358b3880a4c41bc"
+    }
+  },
+  "variant": "a54880bc6fddbf5229d85f0ae0269480edcf5118cca47c4a404a3ca6051ace60",
+  "binary": "f90a5c0b06f41e2b354da908e17bc248627ce7f450e2c1cc028e47ecf2c4174a",
+  "core": "20e1728ede1bf3f2c8a5c50951c362f37e7bcdb95f872d39fde39555499f8c4f",
+  "workers": 1,
+  "jobs": 5
+}

@@ -1,0 +1,38 @@
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=2172 nonbool=42 involution=0
+Lex prefix 0>3I
+Lex prefix 3>6I
+Lex prefix 6>9I
+Lex prefix 9>12I
+Lex prefix 12>15I
+Lex prefix 15>18I
+Lex prefix 18>21I
+Lex prefix 21>24I
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0xc5dbb69b42eb2e7)
+#Variables: 2'232 (2'232 primary variables)
+[Symmetry] Graph for symmetry has 9'672 nodes and 18'644 arcs.
+[Symmetry] Symmetry computation done. time: 0.002863 dtime: 0.007484
+[Symmetry] #generators: 1, average support size: 1710
+[Symmetry] 855 orbits on 1710 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Graph for symmetry has 9'190 nodes and 17'056 arcs.
+[Symmetry] Symmetry computation done. time: 0.001546 dtime: 0.00314889
+[Symmetry] Graph for symmetry has 9'218 nodes and 16'551 arcs.
+[Symmetry] Symmetry computation done. time: 0.001328 dtime: 0.00280624
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0x735c7fee4879fd23)
+#Variables: 2'202 (2'181 primary variables)
+#kAtMostOne: 125 (#literals: 435)
+[Symmetry] Graph for symmetry has 9'103 nodes and 16'506 arcs.
+[Symmetry] Symmetry computation done. time: 0.001251 dtime: 0.00279309
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 11526
+lp_iterations: 7338
+deterministic_time: 2.0001

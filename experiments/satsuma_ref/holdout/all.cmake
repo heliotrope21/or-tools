@@ -1,0 +1,6 @@
+include("${CMAKE_CURRENT_LIST_DIR}/holdout.cmake")
+function(holdout_prices)
+  add_executable(holdout_price "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/price.cc")
+  target_link_libraries(holdout_price PRIVATE ortools)
+endfunction()
+cmake_language(DEFER CALL holdout_prices)

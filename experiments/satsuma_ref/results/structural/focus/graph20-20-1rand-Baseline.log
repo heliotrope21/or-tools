@@ -1,0 +1,11 @@
+[Symmetry] Graph for symmetry has 9'398 nodes and 20'202 arcs.
+[Symmetry] Symmetry computation done. time: 0.004548 dtime: 0.0108532
+[Symmetry] #generators: 36, average support size: 114
+[Symmetry] 57 orbits on 2109 variables with sizes: 37,37,37,37,37,37,37,37,37,37,...
+[Symmetry] Num fixable by intersecting at_most_one with orbits: 36 largest_orbit: 37
+[Symmetry] Found orbitope of size 57 x 37
+[Symmetry] Graph for symmetry has 8'658 nodes and 18'498 arcs.
+[Symmetry] Symmetry computation done. time: 0.003389 dtime: 0.0167241
+  - rule 'symmetry: objective is one orbitope row.' was applied 1 time.
+[Symmetry] Graph for symmetry has 8'436 nodes and 18'461 arcs.
+[Symmetry] Symmetry computation done. time: 0.003297 dtime: 0.0167006

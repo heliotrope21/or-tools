@@ -1,0 +1,44 @@
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=2232 nonbool=45 involution=0
+Lex prefix 21>24I
+Lex prefix 18>21I
+Lex prefix 15>18I
+Lex prefix 12>15I
+Lex prefix 9>12I
+Lex prefix 6>9I
+Lex prefix 0>3I
+Lex prefix 3>6I
+Initial satisfaction model 'no-ip-64999': (model_fingerprint: 0xa12ee717affd1242)
+#Variables: 2'232 (2'232 primary variables)
+[Symmetry] Graph for symmetry has 9'978 nodes and 18'797 arcs.
+[Symmetry] Symmetry computation done. time: 0.002618 dtime: 0.00779519
+[Symmetry] #generators: 1, average support size: 1692
+[Symmetry] 846 orbits on 1692 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Graph for symmetry has 9'084 nodes and 16'366 arcs.
+[Symmetry] Symmetry computation done. time: 0.001385 dtime: 0.00322474
+[Symmetry] #generators: 1, average support size: 336
+[Symmetry] 168 orbits on 336 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Graph for symmetry has 9'115 nodes and 15'909 arcs.
+[Symmetry] Symmetry computation done. time: 0.001396 dtime: 0.00317023
+[Symmetry] #generators: 1, average support size: 330
+[Symmetry] 165 orbits on 330 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+Presolved satisfaction model 'no-ip-64999': (model_fingerprint: 0xab122bd11399cca0)
+#Variables: 2'081 (2'058 primary variables)
+#kAtMostOne: 106 (#literals: 364)
+[Symmetry] Graph for symmetry has 8'925 nodes and 15'897 arcs.
+[Symmetry] Symmetry computation done. time: 0.001395 dtime: 0.00317544
+[Symmetry] #generators: 1, average support size: 330
+[Symmetry] 165 orbits on 330 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+status: INFEASIBLE
+objective: NA
+best_bound: NA
+conflicts: 3006
+lp_iterations: 2310
+deterministic_time: 0.514

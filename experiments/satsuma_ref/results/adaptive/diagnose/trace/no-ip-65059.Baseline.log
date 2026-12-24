@@ -1,0 +1,24 @@
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0x5fd2c3888e38d34)
+#Variables: 2'232 (2'232 primary variables)
+[Symmetry] Graph for symmetry has 9'648 nodes and 18'612 arcs.
+[Symmetry] Symmetry computation done. time: 0.006717 dtime: 0.0143432
+[Symmetry] #generators: 9, average support size: 639.778
+[Symmetry] 158 orbits on 2277 variables with sizes: 18,18,18,18,18,18,18,18,18,18,...
+[Symmetry] Found orbitope of size 253 x 8
+[Symmetry] Graph for symmetry has 9'626 nodes and 17'571 arcs.
+[Symmetry] Symmetry computation done. time: 0.001615 dtime: 0.0039013
+[Symmetry] #generators: 1, average support size: 510
+[Symmetry] 255 orbits on 510 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Graph for symmetry has 9'644 nodes and 17'255 arcs.
+[Symmetry] Symmetry computation done. time: 0.00133 dtime: 0.00322728
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0x8889f103b21314f7)
+#Variables: 2'307 (2'283 primary variables)
+#kAtMostOne: 2 (#literals: 6)
+[Symmetry] Graph for symmetry has 9'652 nodes and 17'193 arcs.
+[Symmetry] Symmetry computation done. time: 0.001269 dtime: 0.00317122
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 16157
+lp_iterations: 4467
+deterministic_time: 2.00024

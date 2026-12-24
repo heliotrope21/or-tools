@@ -1,0 +1,40 @@
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=2172 nonbool=42 involution=0
+Lex prefix 0>21I 1>22I 2>23I 21>0I 22>1I 23>2I 27>34I 34>27I
+Lex prefix 0>12I 1>13I 2>14I 12>0I 13>1I 14>2I 27>31I 31>27I
+Lex prefix 0>18I 1>19I 2>20I 18>0I 19>1I 20>2I 27>33I 33>27I
+Lex prefix 0>6I 1>7I 2>8I 6>0I 7>1I 8>2I 27>29I 29>27I
+Lex prefix 0>15I 1>16I 2>17I 15>0I 16>1I 17>2I 27>32I 32>27I
+Lex prefix 0>9I 1>10I 2>11I 9>0I 10>1I 11>2I 27>30I 30>27I
+Lex prefix 0>3I 1>4I 2>5I 3>0I 4>1I 5>2I 27>28I 28>27I
+Lex prefix 0>24I 1>25I 2>26I 24>0I 25>1I 26>2I 27>35I 35>27I
+Lex prefix 0>24I 1>26I 2>25I 4>5I 5>4I 6>18I 7>20I 8>19I
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0xad9e6dac92da6b6b)
+#Variables: 2'295 (2'295 primary variables)
+[Symmetry] Graph for symmetry has 10'140 nodes and 19'329 arcs.
+[Symmetry] Symmetry computation done. time: 0.002942 dtime: 0.00656043
+[Symmetry] #generators: 3, average support size: 518
+[Symmetry] 259 orbits on 1036 variables with sizes: 4,4,4,4,4,4,4,4,4,4,...
+[Symmetry] Found orbitope of size 259 x 4
+[Symmetry] Graph for symmetry has 10'191 nodes and 18'173 arcs.
+[Symmetry] Symmetry computation done. time: 0.001288 dtime: 0.00344799
+[Symmetry] Graph for symmetry has 10'175 nodes and 18'067 arcs.
+[Symmetry] Symmetry computation done. time: 0.001334 dtime: 0.00337167
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0xa5d1e3d351a8264f)
+#Variables: 2'355 (2'333 primary variables)
+#kAtMostOne: 12 (#literals: 36)
+[Symmetry] Graph for symmetry has 10'177 nodes and 17'948 arcs.
+[Symmetry] Symmetry computation done. time: 0.001324 dtime: 0.00339935
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 13368
+lp_iterations: 6776
+deterministic_time: 2.00025

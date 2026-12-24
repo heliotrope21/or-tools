@@ -1,0 +1,23 @@
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0x5fd2c3888e38d34)
+#Variables: 2'232 (2'232 primary variables)
+[Symmetry] Graph for symmetry has 9'648 nodes and 18'612 arcs.
+[Symmetry] Symmetry computation done. time: 0.010347 dtime: 0.0143432
+[Symmetry] #generators: 9, average support size: 639.778
+[AdaptiveLex] columns=9 before=8 rows=253 depth=3 first=0,1,2
+[AdaptiveLex] added=8 time=7.3e-05
+[Symmetry] Graph for symmetry has 8'977 nodes and 16'070 arcs.
+[Symmetry] Symmetry computation done. time: 0.001772 dtime: 0.00279497
+[Symmetry] Graph for symmetry has 8'912 nodes and 15'784 arcs.
+[Symmetry] Symmetry computation done. time: 0.001808 dtime: 0.00273296
+  - rule 'symmetry: adaptive lex order' was applied 8 times.
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0x63c6c08026c16cca)
+#Variables: 2'062 (2'047 primary variables)
+#kAtMostOne: 64 (#literals: 224)
+[Symmetry] Graph for symmetry has 8'646 nodes and 15'729 arcs.
+[Symmetry] Symmetry computation done. time: 0.001752 dtime: 0.00270048
+status: INFEASIBLE
+objective: NA
+best_bound: NA
+conflicts: 712
+lp_iterations: 743
+deterministic_time: 0.248863

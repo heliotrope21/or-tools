@@ -1,0 +1,36 @@
+Generator support=512 nonbool=0 involution=1
+Generator support=512 nonbool=0 involution=1
+Generator support=768 nonbool=0 involution=1
+Generator support=768 nonbool=0 involution=1
+Generator support=1022 nonbool=0 involution=0
+Generator support=1024 nonbool=0 involution=0
+Generator support=1020 nonbool=0 involution=0
+Generator support=1022 nonbool=0 involution=0
+Lex prefix 5>10B 10>5B 14>19B 19>14B 22>27B 27>22B 29>34B 34>29B
+Lex prefix 5>6B 6>5B 14>15B 15>14B 22>23B 23>22B 29>30B 30>29B
+Lex prefix 1>7B 5>6B 6>5B 7>1B 11>24B 12>31B 13>37B 14>46B
+Lex prefix 1>7B 2>4B 4>2B 7>1B 11>37B 12>31B 13>24B 14>42B
+Lex prefix 0>25B 1>180B 2>263B 3>278B 4>20B 5>275B 6>268B 7>32B
+Lex prefix 0>941B 1>856B 2>939B 3>516B 4>555B 5>535B 6>514B 7>772B
+Lex prefix 0>418B 1>690B 2>439B 3>416B 4>894B 5>564B 6>494B 7>865B
+Lex prefix 1>30B 2>28B 3>33B 4>3B 5>31B 6>29B 7>32B 8>34B
+Initial optimization model 'cod105': (model_fingerprint: 0xe81aa7ec1ee92bd3)
+#Variables: 1'080 (#bools: 1'024 in floating point objective) (1'080 primary variables)
+[Symmetry] Graph for symmetry has 2'330 nodes and 57'870 arcs.
+[Symmetry] Symmetry computation done. time: 0.000557 dtime: 0.00293818
+[Symmetry] Graph for symmetry has 2'181 nodes and 56'269 arcs.
+[Symmetry] Symmetry computation done. time: 0.000635 dtime: 0.00301779
+[Symmetry] Graph for symmetry has 2'171 nodes and 56'251 arcs.
+[Symmetry] Symmetry computation done. time: 0.00067 dtime: 0.00301213
+Presolved optimization model 'cod105': (model_fingerprint: 0x946abb8212b877ef)
+#Variables: 1'009 (#bools: 1'002 in objective) (1'009 primary variables)
+#kAtMostOne: 1'024 (#literals: 56'112)
+[Symmetry] Graph for symmetry has 2'096 nodes and 56'241 arcs.
+[Symmetry] Symmetry computation done. time: 0.00066 dtime: 0.0030065
+#Bound   0.54s best:inf   next:[-1002,0]  initial_domain
+status: FEASIBLE
+objective: -9
+best_bound: -1002
+conflicts: 1911
+lp_iterations: 0
+deterministic_time: 2.00009

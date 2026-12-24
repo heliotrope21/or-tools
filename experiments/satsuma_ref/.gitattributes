@@ -1,0 +1,2 @@
+# Python's CSV writer emits CRLF record separators.
+*.csv whitespace=cr-at-eol

@@ -1,0 +1,17 @@
+name,clique_rows,odd_rows,lower_bound,rows_checked
+myciel4,0,75,3,76
+myciel5,0,222,3,223
+myciel6,0,581,3,582
+queen5_5,75,0,5,76
+queen6_6,108,0,6,109
+queen7_7,143,0,7,144
+queen8_8,180,0,8,181
+queen9_9,221,0,9,222
+queen10_10,266,0,10,267
+anna,847,0,11,848
+david,440,0,11,441
+huck,264,0,11,265
+jean,250,0,10,251
+DSJC125.1,558,0,4,559
+DSJC125.5,2178,0,10,2179
+DSJC125.9,4641,0,34,4642

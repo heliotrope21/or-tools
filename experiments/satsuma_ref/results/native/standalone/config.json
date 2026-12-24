@@ -1,0 +1,25 @@
+{
+  "binary": "61ac7b6230763350a0b9261ff01fc1772a4c7f5a6edd83d066b199044360327e",
+  "libraries": {
+    "libortools.10.0.dylib": "e2a4d21da6c19b9a100a94b0fac30e68cb850b18195f749ef889b84368d0cbd8",
+    "libortools_core.10.0.dylib": "2b5f2d298db358310fba9df1a649661467ecf057cb5758a0970c54b2d353b530"
+  },
+  "jobs": 4,
+  "fields": [
+    "status",
+    "objective",
+    "bound",
+    "raw_bound",
+    "conflicts",
+    "branches",
+    "lp_iterations",
+    "dtime",
+    "proto_sha256",
+    "native_lex",
+    "checked",
+    "vars",
+    "cts",
+    "sense"
+  ],
+  "screen_config": "2d4a1afdd2796ba5c9f1bcbe7d79863cdd95976ba36a10146adb2d038de0677e"
+}

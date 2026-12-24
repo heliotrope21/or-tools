@@ -1,0 +1,15 @@
+test_agent_specific_capacity_and_profit_sign (experiments.satsuma_ref.holdout.test_models.AssignmentTest.test_agent_specific_capacity_and_profit_sign) ... ok
+test_minimal_covers (experiments.satsuma_ref.holdout.test_models.AssignmentTest.test_minimal_covers) ... ok
+test_activation_and_global_lower_bound (experiments.satsuma_ref.holdout.test_models.ColoringTest.test_activation_and_global_lower_bound) ... ok
+test_all_five_vertex_graphs (experiments.satsuma_ref.holdout.test_models.ColoringTest.test_all_five_vertex_graphs) ... ok
+test_cycle_path_prefix_and_clique_priority (experiments.satsuma_ref.holdout.test_models.ColoringTest.test_cycle_path_prefix_and_clique_priority) ... ok
+test_all_five_job_loads (experiments.satsuma_ref.holdout.test_models.PackingTest.test_all_five_job_loads) ... ok
+test_all_four_item_packings (experiments.satsuma_ref.holdout.test_models.PackingTest.test_all_four_item_packings) ... ok
+test_integerization_and_witnesses (experiments.satsuma_ref.holdout.test_models.PackingTest.test_integerization_and_witnesses) ... ok
+test_large_items_strict_threshold (experiments.satsuma_ref.holdout.test_models.PackingTest.test_large_items_strict_threshold) ... ok
+test_threshold_boundaries (experiments.satsuma_ref.holdout.test_models.PackingTest.test_threshold_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.285s
+
+OK

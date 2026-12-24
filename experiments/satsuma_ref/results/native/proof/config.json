@@ -1,0 +1,44 @@
+{
+  "suite": "proof",
+  "modes": {
+    "mps/no-ip-64999.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/no-ip-65059.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 1,
+  "jobs": 1,
+  "dt": 180,
+  "seconds": 120,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "346396c2fc8d702acd97fbe2ba7efee41428503034175c8f7c62b68ce8f3b167",
+  "sources": {
+    "experiments/satsuma_ref/reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "457b3af96a4fd24c16b23ba0be6ef74b278d9fd99feeba748ffc08549daeb8b2",
+    "experiments/satsuma_ref/CMakeLists.txt": "7d1f49c87821405072b512689318a61f701fbae85c08b81984f1f700b486201b",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "ortools/sat/cp_model_symmetries.cc": "89eeed1304f37970fc2ee226897ec250dba96e802dbd9b078eda27e91fcdce8e",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "664b1119bbeb43592a860b501fd080c28d103b721459725c13936506fd57ddd6",
+    "ortools/sat/cp_model_presolve.cc": "cda9e31e4b444e9f13c9abc2d510f0d0a8085f1e58921188db3ccbf8be98e73f",
+    "ortools/sat/cp_model_solver_helpers.cc": "3cc6140d7a4e0a52b7193cd55e13fc65c57c22de88b578d42d249f79edcf4842"
+  },
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

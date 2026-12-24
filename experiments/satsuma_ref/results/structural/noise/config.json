@@ -1,0 +1,21 @@
+{
+  "driver": "ccb459aab2c3e51dfbdb94cc111c7647d80c718242f1766c680157371089b206",
+  "file": "fzn/gbac--UD6-gbac.fzn",
+  "portfolio_config": "c39064d52612763ab9472414722df274cfdfb83d90639adf417a7d35faec69b4",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "modes": {
+    "A1": "Baseline",
+    "A2": "Baseline",
+    "F": "Auto"
+  }
+}

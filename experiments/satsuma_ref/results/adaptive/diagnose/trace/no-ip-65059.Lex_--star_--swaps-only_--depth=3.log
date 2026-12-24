@@ -1,0 +1,46 @@
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=2172 nonbool=42 involution=0
+Lex prefix 0>3I 1>4I 2>5I
+Lex prefix 0>6I 1>7I 2>8I
+Lex prefix 0>9I 1>10I 2>11I
+Lex prefix 0>12I 1>13I 2>14I
+Lex prefix 0>15I 1>16I 2>17I
+Lex prefix 0>18I 1>19I 2>20I
+Lex prefix 0>21I 1>22I 2>23I
+Lex prefix 0>24I 1>25I 2>26I
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0x70ccda9b04177e9c)
+#Variables: 2'248 (2'248 primary variables)
+[Symmetry] Graph for symmetry has 9'800 nodes and 18'828 arcs.
+[Symmetry] Symmetry computation done. time: 0.004578 dtime: 0.00871773
+[Symmetry] #generators: 7, average support size: 510
+[Symmetry] 255 orbits on 2040 variables with sizes: 8,8,8,8,8,8,8,8,8,8,...
+[Symmetry] Found orbitope of size 255 x 8
+[Symmetry] Graph for symmetry has 9'796 nodes and 17'785 arcs.
+[Symmetry] Symmetry computation done. time: 0.002679 dtime: 0.00525445
+[Symmetry] #generators: 3, average support size: 514
+[Symmetry] 514 orbits on 1285 variables with sizes: 3,3,3,3,3,3,3,3,3,3,...
+[Symmetry] Found orbitope of size 257 x 3
+[Symmetry] Graph for symmetry has 9'766 nodes and 17'415 arcs.
+[Symmetry] Symmetry computation done. time: 0.001702 dtime: 0.00374974
+[Symmetry] #generators: 1, average support size: 516
+[Symmetry] 258 orbits on 516 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0xbb385c33e44cb33b)
+#Variables: 2'319 (2'297 primary variables)
+#kAtMostOne: 13 (#literals: 39)
+[Symmetry] Graph for symmetry has 9'735 nodes and 17'284 arcs.
+[Symmetry] Symmetry computation done. time: 0.001676 dtime: 0.00372595
+[Symmetry] #generators: 1, average support size: 516
+[Symmetry] 258 orbits on 516 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 12527
+lp_iterations: 6427
+deterministic_time: 2.00012

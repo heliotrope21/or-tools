@@ -1,0 +1,17 @@
+fzn/gcc-benchmark--instance-l35_1.fzn
+fzn/gcc-benchmark--instance-l42_3.fzn
+fzn/nonogram--easy_01.fzn
+fzn/filters--fir_4_2.fzn
+fzn/gbac--csplib12-gbac.fzn
+fzn/kitchen--tall_complex.instance.fzn
+fzn/community-detection-2021--rnd_n50_e100_s10_d5_c7_p90.fzn
+fzn/workforce-alloc--instance_202.fzn
+fzn/zephyrus-2016--12__6__10__3.fzn
+mps/cod105.mps
+mps/graph20-20-1rand.mps
+mps/no-ip-64999.mps
+mps/supportcase18.mps
+mps/seymour.mps
+mps/neos-3381206-awhea.mps
+mps/neos-950242.mps
+mps/gen-ip036.mps

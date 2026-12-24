@@ -1,0 +1,13 @@
+Initial optimization model 'cod105': (model_fingerprint: 0x90b2b82a720aef4b)
+#Variables: 1'024 (#bools: 1'024 in floating point objective) (1'024 primary variables)
+Presolved optimization model 'cod105': (model_fingerprint: 0x236c8cccdea5821a)
+#Variables: 1'024 (#bools: 1'024 in objective) (1'024 primary variables)
+#kAtMostOne: 1'024 (#literals: 57'344)
+#Bound   0.31s best:inf   next:[-1024,0]  initial_domain
+#Bound   0.80s best:inf   next:[-19,0]    main
+status: UNKNOWN
+objective: 0
+best_bound: -19
+conflicts: 0
+lp_iterations: 1299
+deterministic_time: 2.02177

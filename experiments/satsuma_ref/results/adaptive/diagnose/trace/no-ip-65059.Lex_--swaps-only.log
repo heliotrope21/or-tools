@@ -1,0 +1,45 @@
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=2172 nonbool=42 involution=0
+Lex prefix 0>21I 1>22I 2>23I 21>0I 22>1I 23>2I 27>34I 34>27I
+Lex prefix 0>12I 1>13I 2>14I 12>0I 13>1I 14>2I 27>31I 31>27I
+Lex prefix 0>18I 1>19I 2>20I 18>0I 19>1I 20>2I 27>33I 33>27I
+Lex prefix 0>6I 1>7I 2>8I 6>0I 7>1I 8>2I 27>29I 29>27I
+Lex prefix 0>15I 1>16I 2>17I 15>0I 16>1I 17>2I 27>32I 32>27I
+Lex prefix 0>9I 1>10I 2>11I 9>0I 10>1I 11>2I 27>30I 30>27I
+Lex prefix 0>3I 1>4I 2>5I 3>0I 4>1I 5>2I 27>28I 28>27I
+Lex prefix 0>24I 1>25I 2>26I 24>0I 25>1I 26>2I 27>35I 35>27I
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0x89a1ff5fc27acfd3)
+#Variables: 2'288 (2'288 primary variables)
+[Symmetry] Graph for symmetry has 10'088 nodes and 19'252 arcs.
+[Symmetry] Symmetry computation done. time: 0.004625 dtime: 0.00954989
+[Symmetry] #generators: 7, average support size: 518
+[Symmetry] 259 orbits on 2072 variables with sizes: 8,8,8,8,8,8,8,8,8,8,...
+[Symmetry] Found orbitope of size 259 x 8
+[Symmetry] Graph for symmetry has 10'118 nodes and 18'147 arcs.
+[Symmetry] Symmetry computation done. time: 0.001822 dtime: 0.00392646
+[Symmetry] #generators: 1, average support size: 522
+[Symmetry] 261 orbits on 522 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Graph for symmetry has 10'093 nodes and 17'845 arcs.
+[Symmetry] Symmetry computation done. time: 0.001811 dtime: 0.00386048
+[Symmetry] #generators: 1, average support size: 522
+[Symmetry] 261 orbits on 522 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0xd851b945e6c4cea8)
+#Variables: 2'351 (2'329 primary variables)
+#kAtMostOne: 12 (#literals: 36)
+[Symmetry] Graph for symmetry has 10'082 nodes and 17'766 arcs.
+[Symmetry] Symmetry computation done. time: 0.001794 dtime: 0.00385908
+[Symmetry] #generators: 1, average support size: 522
+[Symmetry] 261 orbits on 522 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 13957
+lp_iterations: 6172
+deterministic_time: 2.00009

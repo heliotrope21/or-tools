@@ -1,0 +1,39 @@
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=496 nonbool=10 involution=1
+Generator support=2172 nonbool=42 involution=0
+Lex prefix 2230>2223B 2223>2230B 2221>2214B 2214>2221B 2212>2205B 2205>2212B 2203>2196B 2196>2203B
+Lex prefix 2227>2223B 2223>2227B 2218>2214B 2214>2218B 2209>2205B 2205>2209B 2200>2196B 2196>2200B
+Lex prefix 2229>2223B 2223>2229B 2220>2214B 2214>2220B 2211>2205B 2205>2211B 2202>2196B 2196>2202B
+Lex prefix 2225>2223B 2223>2225B 2216>2214B 2214>2216B 2207>2205B 2205>2207B 2198>2196B 2196>2198B
+Lex prefix 2228>2223B 2223>2228B 2219>2214B 2214>2219B 2210>2205B 2205>2210B 2201>2196B 2196>2201B
+Lex prefix 2226>2223B 2223>2226B 2217>2214B 2214>2217B 2208>2205B 2205>2208B 2199>2196B 2196>2199B
+Lex prefix 2224>2223B 2223>2224B 2215>2214B 2214>2215B 2206>2205B 2205>2206B 2197>2196B 2196>2197B
+Lex prefix 2231>2223B 2223>2231B 2222>2214B 2214>2222B 2213>2205B 2205>2213B 2204>2196B 2196>2204B
+Lex prefix 2231>2230B 2230>2223B 2229>2226B 2228>2227B 2227>2228B 2226>2225B 2225>2229B 2223>2231B
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0x68961606a0c596ad)
+#Variables: 2'295 (2'295 primary variables)
+[Symmetry] Graph for symmetry has 9'944 nodes and 19'185 arcs.
+[Symmetry] Symmetry computation done. time: 0.0029 dtime: 0.00747006
+[Symmetry] #generators: 1, average support size: 1710
+[Symmetry] 855 orbits on 1710 variables with sizes: 2,2,2,2,2,2,2,2,2,2,...
+[Symmetry] Graph for symmetry has 9'699 nodes and 17'595 arcs.
+[Symmetry] Symmetry computation done. time: 0.001596 dtime: 0.00339874
+[Symmetry] Graph for symmetry has 9'712 nodes and 17'512 arcs.
+[Symmetry] Symmetry computation done. time: 0.00161 dtime: 0.00339285
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0x9c617b9ba1eb78f8)
+#Variables: 2'303 (2'280 primary variables)
+#kAtMostOne: 2 (#literals: 6)
+[Symmetry] Graph for symmetry has 9'625 nodes and 17'157 arcs.
+[Symmetry] Symmetry computation done. time: 0.001603 dtime: 0.00350936
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 14831
+lp_iterations: 5607
+deterministic_time: 2.05546

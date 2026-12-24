@@ -1,0 +1,7 @@
+screen 1188 checked solutions 402 matched graphs 0 longest solve 35.250688000000004
+holdout 1020 checked solutions 820 matched graphs 16 longest solve 7.801612
+focus 54 checked solutions 0 matched graphs 0 longest solve 4.6427830000000005
+extended 108 checked solutions 102 matched graphs 6 longest solve 12.131870000000001
+proof 9 checked solutions 0 matched graphs 0 longest solve 7.530284000000001
+2379 runs, 3774 comparisons, 1324 checked solutions
+Verified inputs, base model fingerprints, solver modes, returned solutions and bounds.

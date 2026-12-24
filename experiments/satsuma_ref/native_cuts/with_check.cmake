@@ -1,0 +1,6 @@
+include("${CMAKE_CURRENT_LIST_DIR}/cuts.cmake")
+function(satsuma_validate_rows)
+  add_executable(validate_rows "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/validate_rows.cc")
+  target_link_libraries(validate_rows PRIVATE ortools)
+endfunction()
+cmake_language(DEFER CALL satsuma_validate_rows)

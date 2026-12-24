@@ -1,0 +1,50 @@
+{
+  "screen_config": "c2fab27f6bd5d61659743a9991a930029a1812a010f405a8dc0e744e69de0ff8",
+  "binary": "f90a5c0b06f41e2b354da908e17bc248627ce7f450e2c1cc028e47ecf2c4174a",
+  "core": "3b8bbee9ccbd32d941f188b478f7dcb2a9090efcbc3ea23f67eb608459ebf4d6",
+  "driver": "5103f42c96ed2872015b6da403e92694cd9d2cadca51c03be05388da0f993948",
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 1,
+  "plan": {
+    "mps/no-ip-64999.mps": {
+      "dt": 180,
+      "seconds": 120,
+      "modes": [
+        "Baseline",
+        "Hybrid",
+        "Auto"
+      ]
+    },
+    "mps/no-ip-65059.mps": {
+      "dt": 180,
+      "seconds": 120,
+      "modes": [
+        "Baseline",
+        "Hybrid",
+        "Auto"
+      ]
+    },
+    "mps/neos-933966.mps": {
+      "dt": 10,
+      "seconds": 60,
+      "modes": [
+        "Baseline",
+        "Stabilizer",
+        "Auto"
+      ]
+    },
+    "mps/graph20-20-1rand.mps": {
+      "dt": 10,
+      "seconds": 60,
+      "modes": [
+        "Baseline",
+        "Stabilizer",
+        "Auto"
+      ]
+    }
+  }
+}

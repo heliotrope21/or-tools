@@ -1,0 +1,26 @@
+--- a/ortools/sat/cp_model_symmetries.cc
++++ b/ortools/sat/cp_model_symmetries.cc
+@@ -1566,6 +1566,23 @@
+   if (!rows.empty() && mode != SatParameters::ROW_COLUMN_FIXING) {
+     PlanStabilizerFixings(generators, rows, context, &plan);
+   }
++  // A triangular plan can consume all remaining exchanges. If it
++  // would be rejected by Auto, also price a pure stabilizer plan from
++  // the original generators, before touching any domains. Never combine
++  // commitments made using different residual groups.
++  if (automatic && !plan.dual_axis && plan.rounds.empty() &&
++      plan.matrix_fixed > native_fixable &&
++      !context->time_limit()->LimitReached()) {
++    FixingPlan alternative(n);
++    PlanStabilizerFixings(generators, rows, context, &alternative);
++    if (alternative.rounds.size() >= 2 && alternative.variables.size() >= 4 &&
++        alternative.variables.size() > native_fixable) {
++      SOLVER_LOG(context->logger(), "[StabilizerFallback] triangle=",
++                 plan.matrix_fixed, " native=", native_fixable,
++                 " independent=", alternative.variables.size());
++      plan = std::move(alternative);
++    }
++  }
+   const int gain = plan.variables.size();
+   bool use = gain > 0 && !context->time_limit()->LimitReached();
+   if (automatic) {

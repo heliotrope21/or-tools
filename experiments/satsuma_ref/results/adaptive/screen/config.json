@@ -1,0 +1,814 @@
+{
+  "suite": "screen",
+  "modes": {
+    "mps/30n20b8.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/CMS750_4.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/academictimetablesmall.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/bnatt400.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/bnatt500.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/bppc4-08.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/brazil3.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/chromaticindex1024-7.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/chromaticindex512-7.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/cod105.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/comp07-2idx.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/csched008.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/eil33-2.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/ex10.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/fhnw-binpack4-4.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/fiball.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/gen-ip036.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/gfd-schedulen180f7d50m30k18.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/graph20-20-1rand.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/graph20-80-1rand.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/hypothyroid-k1.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/irp.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/k1mushroom.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/lectsched-5-obj.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/map10.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/map16715-04.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/mushroom-best.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/mzzv11.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/mzzv42z.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-1445765.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-1456979.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-1582420.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-2075418-temuka.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-2626858-aoos.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-2656603-coxs.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-2746589-doon.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3083819-nubu.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3211096-shag.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3214367-sovi.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3216931-puriri.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3381206-awhea.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3555904-turama.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-3988577-wolgan.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-4382714-ruvuma.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-4532248-waihi.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-4738912-atrato.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-5052403-cygnet.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-5149806-wieprz.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-827175.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-859770.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-933966.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-950242.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-954925.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-957323.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos-960392.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/neos8.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/netdiversion.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/no-ip-64999.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/no-ip-65059.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/ns1208400.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/ns1830653.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/nu25-pr12.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/nursesched-sprint02.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/nw04.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/peg-solitaire-a3.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/piperout-08.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/proteindesign121hz512p9.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/proteindesign121pgb11p9.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/proteindesign122trx11p8.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/qap10.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/radiationm18-12-05.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/rail01.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/rail02.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/reblock115.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/reblock420.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/rmatr100-p10.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/rococoB10-011000.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/rococoC10-001000.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/rococoC11-011100.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/s100.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/s1234.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/seymour.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/sp97ar.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/sp98ic.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/splice1k1.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/splice1k1i.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/supportcase10.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/supportcase18.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/supportcase21i.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/supportcase29.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/supportcase33.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/supportcase6.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/tanglegram4.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/tbfp-network.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/toll-like.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/traininstance2.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/vpphard.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "mps/wachplan.mps": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/atp-stage2--instance1-stage2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/atp-stage2--instance2-stage2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/atp-stage2--instance5-stage2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/atp-stage2--instance6-stage2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/atp-stage2--instance9-stage2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e1000_s50_d30_c8_p70.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e5000_s100_d70_c4_p90.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s10_d5_c9_p70.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s50_d30_c10_p50.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/community-detection-2021--rnd_n50_e100_s10_d5_c7_p90.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/filters--ar_4_2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/filters--dct_3_3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/filters--dct_4_3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/filters--ewf_1_3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/filters--fir_4_2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gbac--UD1-gbac.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gbac--UD6-gbac.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gbac--csplib12-gbac.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gbac--reduced_UD1-gbac.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gbac--reduced_UD9-gbac.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gcc-benchmark--instance-i24.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gcc-benchmark--instance-l35_1.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gcc-benchmark--instance-l42_3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gcc-benchmark--instance-l42_6.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/gcc-benchmark--toy-instance.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/kitchen--kitchen_b1.instance.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/kitchen--larger.instance.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/kitchen--linear.instance.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/kitchen--real_kitchen_b1.instance.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/kitchen--tall_complex.instance.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/multiple-constant-multiplication--CHEN99_28B.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/multiple-constant-multiplication--HIGHPASS_15.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/multiple-constant-multiplication--JOHANSSON08_28.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/multiple-constant-multiplication--LOWPASS_9.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/multiple-constant-multiplication--XU07_28.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nonogram--easy_01.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nonogram--hard_01.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nonogram--hard_02.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nonogram--hard_03.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nonogram--medium_05.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nside--EASY_1000_100.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nside--EASY_2000_500.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nside--HARD_1000_100.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nside--MEDIUM_2000_500.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/nside--MEDIUM_5_3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/orthorio--challenge_01.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/orthorio--challenge_03.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/orthorio--challenge_04.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/orthorio--challenge_12.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/orthorio--challenge_13.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/rect-euler--3venn_combined_model_input.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/rect-euler--EU_combined_model_input.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/rect-euler--Vitamins_combined_model_input.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/rect-euler--british_isles_combined_model_input.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/rect-euler--harrypotter_combined_model_input.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/saeling--instance__j0005_m001_w01_g2x2_s018.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/saeling--instance__j0010_m003_w01_g2x2_s018.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/saeling--instance__j0010_m008_w02_g2x2_s021.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/saeling--instance__j0050_m003_w01_g5x5_s022.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/saeling--instance__j0050_m016_w04_g5x5_s027.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/sdn-chain--d10n780-7.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/sdn-chain--d15n180-1.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/sdn-chain--d26n600-5.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/sdn-chain--d28n600-6.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/sdn-chain--d30n600-7.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/spot5--1403.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/spot5--1407.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/spot5--1504.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/spot5--408.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/spot5--505.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/surface-based-tsp--berlin52.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/surface-based-tsp--burma14.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/surface-based-tsp--ch130.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/surface-based-tsp--st70.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/surface-based-tsp--ulysses16.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/tdtsp--inst_10_1_20.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/tdtsp--inst_10_51_10.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/tdtsp--inst_10_53_00.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/tdtsp--inst_10_58_20.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/tdtsp--inst_20_56_00.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/vrplc--vrplc10_5_15_s4.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/vrplc--vrplc11_5_20_s2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/vrplc--vrplc13_11_20_s3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/vrplc--vrplc9_5_20_s2.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/vrplc--vrplc9_8_15_s3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/warehouse--olal41.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/warehouse--olil4.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/warehouse--oly20.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/warehouse--wlp02.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/warehouse--wlp22.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/workforce-alloc--instance_174.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/workforce-alloc--instance_19.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/workforce-alloc--instance_202.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/workforce-alloc--instance_24_56.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/workforce-alloc--instance_71.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/zephyrus-2016--12__10__10__3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/zephyrus-2016--12__6__10__3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/zephyrus-2016--14__10__10__3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/zephyrus-2016--14__6__10__3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ],
+    "fzn/zephyrus-2016--14__8__8__3.fzn": [
+      "Baseline",
+      "Adaptive"
+    ]
+  },
+  "seeds": [
+    1
+  ],
+  "workers": 1,
+  "jobs": 3,
+  "dt": 0.5,
+  "seconds": 60,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "4d661da60e4950df9df33707b1964fd07a9a883576a2ba2ccb42f6f1e4d83153",
+  "sources": {
+    "reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "runner.cc": "bce6f544bb02afc436e9469c4fe949c3f3aa52ae686cc2dbca1a6b3d1915ec56",
+    "CMakeLists.txt": "171b779858b3e1d8d4563d86958ed6f6dd6ffdd87a1b6ba5b50aeea6ae9e9fb8"
+  },
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

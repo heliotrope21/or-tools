@@ -1,0 +1,10 @@
+Initial satisfaction model 'no-ip-64999': (model_fingerprint: 0xf66695728365f1c4)
+#Variables: 2'232 (2'232 primary variables)
+Presolved satisfaction model 'no-ip-64999': (model_fingerprint: 0x2cae6ffb65c8ff34)
+#Variables: 2'266 (2'235 primary variables)
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 13427
+lp_iterations: 5858
+deterministic_time: 2

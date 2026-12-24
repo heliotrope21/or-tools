@@ -1,0 +1,30 @@
+{
+  "suite": "portfolio",
+  "modes": {
+    "mps/cod105.mps": [
+      "Baseline",
+      "Adaptive",
+      "NoSym",
+      "Lex"
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 0,
+  "jobs": 1,
+  "dt": 0,
+  "seconds": 1.5,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "4d661da60e4950df9df33707b1964fd07a9a883576a2ba2ccb42f6f1e4d83153",
+  "sources": {
+    "reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "runner.cc": "bce6f544bb02afc436e9469c4fe949c3f3aa52ae686cc2dbca1a6b3d1915ec56",
+    "CMakeLists.txt": "171b779858b3e1d8d4563d86958ed6f6dd6ffdd87a1b6ba5b50aeea6ae9e9fb8"
+  },
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

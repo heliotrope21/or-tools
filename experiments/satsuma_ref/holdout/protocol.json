@@ -1,0 +1,23 @@
+{
+  "base": "v10.0-rc.1",
+  "cohort": "Pinned before the first holdout solve",
+  "manifest": "manifest.json",
+  "modes": {
+    "A": ["Baseline", false, false],
+    "C": ["Stabilizer", false, false],
+    "F": ["Auto", false, false],
+    "G": ["Auto", true, false],
+    "L": ["Baseline", false, true],
+    "FL": ["Auto", false, true],
+    "GL": ["Auto", true, true]
+  },
+  "native_arms": ["A", "C", "F", "G"],
+  "single_worker": true,
+  "suites": {
+    "screen": {"dt": 0.5, "seeds": [1], "seconds": 60},
+    "main": {"dt": 2, "seeds": [1, 2, 3], "seconds": 60}
+  },
+  "primary": "G vs F, same model and budget. Count status, incumbent and bound gains and regressions independently, including missing metrics. Never score UNKNOWN as proof.",
+  "secondary": "G vs A and C vs A. L vs A, GL vs G, GL vs FL. LP on original and strengthened rows via two GLOP solves. No LP overlays on pre-existing MPS/FZN.",
+  "extended": "10 dt, seeds 1 through 3, F/G if fallback fired on base, FL/GL if it fired with cuts in either suite. Diagnostic only."
+}

@@ -1,0 +1,11 @@
+Initial satisfaction model 'no-ip-65059': (model_fingerprint: 0x5fd2c3888e38d34)
+#Variables: 2'232 (2'232 primary variables)
+Presolved satisfaction model 'no-ip-65059': (model_fingerprint: 0x8889f103b21314f7)
+#Variables: 2'307 (2'283 primary variables)
+#kAtMostOne: 2 (#literals: 6)
+status: UNKNOWN
+objective: NA
+best_bound: NA
+conflicts: 16157
+lp_iterations: 4467
+deterministic_time: 2.00024

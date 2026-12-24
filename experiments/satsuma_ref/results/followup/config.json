@@ -1,0 +1,28 @@
+{
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "files": [
+    "mps/no-ip-64999.mps",
+    "mps/no-ip-65059.mps",
+    "mps/cod105.mps",
+    "fzn/gbac--csplib12-gbac.fzn",
+    "mps/seymour.mps"
+  ],
+  "modes": [
+    "Baseline",
+    "NoSym",
+    "Ref",
+    "RefNoSym"
+  ],
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 1,
+  "dt": 2.0,
+  "seconds": 15,
+  "cpu_count": 8,
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "cb962b770002d2f12505b7ace4a8fb268e292c4d0c73d1840bc696f239c16abb",
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

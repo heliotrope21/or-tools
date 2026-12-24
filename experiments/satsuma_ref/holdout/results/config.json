@@ -1,0 +1,37 @@
+{
+  "sources": {
+    "experiments/satsuma_ref/reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "05a60e961fa35cae7b608539bad82d06d4fbcaaeda37c969cdcb9d74a85c985f",
+    "experiments/satsuma_ref/CMakeLists.txt": "f2e31087633dff2d7b5bb14fb2c1eff9f61cf4ac84e1e22098a81894ab5bbd72",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "ortools/sat/cp_model_symmetries.cc": "15cf3bfc3480d9bd1d1a413f19628fa38496ac0fa70c6af9b8836f3cf91afebc",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "6e3515f1f380e3203ad94f3bae8a22408a9a4b8269589e3ead6ebcc83e86bb51",
+    "ortools/sat/cp_model_presolve.cc": "cda9e31e4b444e9f13c9abc2d510f0d0a8085f1e58921188db3ccbf8be98e73f",
+    "ortools/sat/cp_model_solver_helpers.cc": "a31d3e5efb44023b11e13fbc26683ed3ac715b5ffb3e6675d7f95bba427476cc",
+    "experiments/satsuma_ref/structural_bench.py": "250a795dfc464fb273387107abe9088bdc397ba10305c00ad2a0a9ad0abad3f5",
+    "ortools/sat/symmetry_util.cc": "ce4b40d91aaa5c3a70bc65d3bd87459b24f039faa94dace8c8123b25d9c25d61",
+    "ortools/sat/symmetry_util.h": "db56c2a043d191618b19f21f48376c4c35a4522d6ec8348fe0645c8b6476ac58",
+    "ortools/sat/linear_programming_constraint.cc": "9a9ff718a8ee5f1de2c6de3ddabc9f8787415acbe69199d823803f8ad30f3d56",
+    "experiments/satsuma_ref/holdout/bench.py": "5062596bf0e378da7f7591c6234ab9fc75872551dd614412b9d221cb7f38bc37",
+    "experiments/satsuma_ref/holdout/holdout.cmake": "73c82c1fc0e04e92a1ab6fcb71b84ff236085f630276d5f7592dda385cea7f84",
+    "experiments/satsuma_ref/holdout/instrument.py": "e842a8a98d29c2202577ce969ae9f7258a390b6ba8ffcb47e37ea2eea5976209",
+    "experiments/satsuma_ref/holdout/bip.h": "a0d69007d835ce0568550f84bc27fd2782ea4a4362123559169ed2cd41dcf426",
+    "experiments/satsuma_ref/holdout/relax.cc": "6422bf5665e0560eaf206ed85478e039358fa3cd8428fd96aeffad073d37350c",
+    "experiments/satsuma_ref/holdout/manifest.json": "c92bd41be2079ea717076d0296d3392d6125d4954697fa2c7668f53619d58520",
+    "experiments/satsuma_ref/holdout/protocol.json": "f5dd79df9a31662e767756a75a0fd96d39fb11b68e22a137399160178f2468eb",
+    "experiments/satsuma_ref/holdout/models.py": "2d33ed4692b177d6952f88a46264ef58fbeed6a2caf1bd9aca500651ce5ba853",
+    "experiments/satsuma_ref/holdout/packing.py": "a3bb57b6dadaf1c8f3cd3c711b0065c3bed1a04a0c018f0d0b7c74c49a4e5460",
+    "experiments/satsuma_ref/fallback.patch": "5c3ead8ece8c872814053ac7d81ed3cee699a5a4904b3008ced8763e7277d149",
+    "experiments/satsuma_ref/fallback.cmake": "602afe8c055b8cfd04138304212aa8982945fa0ce116b6834358b3880a4c41bc"
+  },
+  "binaries": {
+    "holdout_runner": "e0f5819b27019611a4c6851d1a8b782c747dff7f95dc77155da663d92159a3d2",
+    "holdout_lp": "ee4989f5ef2e5e4c2d72de1a97128cfbde9a86187d60b0d10be2cf3e8a925409",
+    "libortools_core.dylib": "859abddf955d35d605904f1521429389a591f474def7f1b39b9742f70c3b2a8f"
+  },
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "jobs": 5,
+  "git": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

@@ -1,0 +1,1414 @@
+{
+  "suite": "screen",
+  "modes": {
+    "mps/30n20b8.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/CMS750_4.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/academictimetablesmall.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/bnatt400.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/bnatt500.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/bppc4-08.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/brazil3.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/chromaticindex1024-7.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/chromaticindex512-7.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/cod105.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/comp07-2idx.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/csched008.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/eil33-2.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/ex10.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/fhnw-binpack4-4.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/fiball.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/gen-ip036.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/gfd-schedulen180f7d50m30k18.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/graph20-20-1rand.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/graph20-80-1rand.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/hypothyroid-k1.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/irp.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/k1mushroom.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/lectsched-5-obj.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/map10.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/map16715-04.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/mushroom-best.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/mzzv11.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/mzzv42z.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-1445765.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-1456979.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-1582420.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-2075418-temuka.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-2626858-aoos.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-2656603-coxs.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-2746589-doon.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3083819-nubu.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3211096-shag.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3214367-sovi.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3216931-puriri.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3381206-awhea.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3555904-turama.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-3988577-wolgan.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-4382714-ruvuma.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-4532248-waihi.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-4738912-atrato.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-5052403-cygnet.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-5149806-wieprz.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-827175.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-859770.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-933966.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-950242.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-954925.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-957323.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos-960392.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/neos8.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/netdiversion.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/no-ip-64999.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/no-ip-65059.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/ns1208400.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/ns1830653.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/nu25-pr12.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/nursesched-sprint02.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/nw04.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/peg-solitaire-a3.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/piperout-08.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/proteindesign121hz512p9.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/proteindesign121pgb11p9.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/proteindesign122trx11p8.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/qap10.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/radiationm18-12-05.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/rail01.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/rail02.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/reblock115.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/reblock420.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/rmatr100-p10.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/rococoB10-011000.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/rococoC10-001000.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/rococoC11-011100.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/s100.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/s1234.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/seymour.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/sp97ar.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/sp98ic.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/splice1k1.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/splice1k1i.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/supportcase10.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/supportcase18.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/supportcase21i.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/supportcase29.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/supportcase33.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/supportcase6.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/tanglegram4.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/tbfp-network.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/toll-like.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/traininstance2.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/vpphard.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "mps/wachplan.mps": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/atp-stage2--instance1-stage2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/atp-stage2--instance2-stage2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/atp-stage2--instance5-stage2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/atp-stage2--instance6-stage2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/atp-stage2--instance9-stage2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e1000_s50_d30_c8_p70.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e5000_s100_d70_c4_p90.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s10_d5_c9_p70.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/community-detection-2021--rnd_n100_e50_s50_d30_c10_p50.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/community-detection-2021--rnd_n50_e100_s10_d5_c7_p90.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/filters--ar_4_2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/filters--dct_3_3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/filters--dct_4_3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/filters--ewf_1_3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/filters--fir_4_2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gbac--UD1-gbac.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gbac--UD6-gbac.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gbac--csplib12-gbac.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gbac--reduced_UD1-gbac.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gbac--reduced_UD9-gbac.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gcc-benchmark--instance-i24.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gcc-benchmark--instance-l35_1.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gcc-benchmark--instance-l42_3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gcc-benchmark--instance-l42_6.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/gcc-benchmark--toy-instance.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/kitchen--kitchen_b1.instance.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/kitchen--larger.instance.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/kitchen--linear.instance.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/kitchen--real_kitchen_b1.instance.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/kitchen--tall_complex.instance.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/multiple-constant-multiplication--CHEN99_28B.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/multiple-constant-multiplication--HIGHPASS_15.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/multiple-constant-multiplication--JOHANSSON08_28.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/multiple-constant-multiplication--LOWPASS_9.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/multiple-constant-multiplication--XU07_28.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nonogram--easy_01.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nonogram--hard_01.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nonogram--hard_02.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nonogram--hard_03.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nonogram--medium_05.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nside--EASY_1000_100.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nside--EASY_2000_500.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nside--HARD_1000_100.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nside--MEDIUM_2000_500.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/nside--MEDIUM_5_3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/orthorio--challenge_01.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/orthorio--challenge_03.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/orthorio--challenge_04.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/orthorio--challenge_12.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/orthorio--challenge_13.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/rect-euler--3venn_combined_model_input.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/rect-euler--EU_combined_model_input.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/rect-euler--Vitamins_combined_model_input.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/rect-euler--british_isles_combined_model_input.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/rect-euler--harrypotter_combined_model_input.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/saeling--instance__j0005_m001_w01_g2x2_s018.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/saeling--instance__j0010_m003_w01_g2x2_s018.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/saeling--instance__j0010_m008_w02_g2x2_s021.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/saeling--instance__j0050_m003_w01_g5x5_s022.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/saeling--instance__j0050_m016_w04_g5x5_s027.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/sdn-chain--d10n780-7.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/sdn-chain--d15n180-1.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/sdn-chain--d26n600-5.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/sdn-chain--d28n600-6.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/sdn-chain--d30n600-7.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/spot5--1403.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/spot5--1407.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/spot5--1504.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/spot5--408.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/spot5--505.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/surface-based-tsp--berlin52.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/surface-based-tsp--burma14.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/surface-based-tsp--ch130.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/surface-based-tsp--st70.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/surface-based-tsp--ulysses16.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/tdtsp--inst_10_1_20.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/tdtsp--inst_10_51_10.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/tdtsp--inst_10_53_00.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/tdtsp--inst_10_58_20.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/tdtsp--inst_20_56_00.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/vrplc--vrplc10_5_15_s4.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/vrplc--vrplc11_5_20_s2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/vrplc--vrplc13_11_20_s3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/vrplc--vrplc9_5_20_s2.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/vrplc--vrplc9_8_15_s3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/warehouse--olal41.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/warehouse--olil4.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/warehouse--oly20.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/warehouse--wlp02.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/warehouse--wlp22.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/workforce-alloc--instance_174.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/workforce-alloc--instance_19.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/workforce-alloc--instance_202.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/workforce-alloc--instance_24_56.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/workforce-alloc--instance_71.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/zephyrus-2016--12__10__10__3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/zephyrus-2016--12__6__10__3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/zephyrus-2016--14__10__10__3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/zephyrus-2016--14__6__10__3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ],
+    "fzn/zephyrus-2016--14__8__8__3.fzn": [
+      "Baseline",
+      "Level4",
+      "NativeLex",
+      "Adaptive",
+      "Hybrid"
+    ]
+  },
+  "seeds": [
+    1
+  ],
+  "workers": 1,
+  "jobs": 5,
+  "dt": 0.5,
+  "seconds": 60,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "binary": "346396c2fc8d702acd97fbe2ba7efee41428503034175c8f7c62b68ce8f3b167",
+  "sources": {
+    "experiments/satsuma_ref/reference.cc": "552dfd394cb11ea060f2e3687c840e3cb2e604678fbd544fb993b61c276f95a2",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "457b3af96a4fd24c16b23ba0be6ef74b278d9fd99feeba748ffc08549daeb8b2",
+    "experiments/satsuma_ref/CMakeLists.txt": "7d1f49c87821405072b512689318a61f701fbae85c08b81984f1f700b486201b",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "ortools/sat/cp_model_symmetries.cc": "89eeed1304f37970fc2ee226897ec250dba96e802dbd9b078eda27e91fcdce8e",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "664b1119bbeb43592a860b501fd080c28d103b721459725c13936506fd57ddd6",
+    "ortools/sat/cp_model_presolve.cc": "cda9e31e4b444e9f13c9abc2d510f0d0a8085f1e58921188db3ccbf8be98e73f",
+    "ortools/sat/cp_model_solver_helpers.cc": "3cc6140d7a4e0a52b7193cd55e13fc65c57c22de88b578d42d249f79edcf4842"
+  },
+  "commit": "ffea732ce3b6f928e117914521b1f4be67ebcad9"
+}

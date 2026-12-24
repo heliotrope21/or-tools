@@ -1,0 +1,28 @@
+Initial optimization model 'cod105': (model_fingerprint: 0x90b2b82a720aef4b)
+#Variables: 1'024 (#bools: 1'024 in floating point objective) (1'024 primary variables)
+[Symmetry] Graph for symmetry has 2'048 nodes and 57'344 arcs.
+[Symmetry] Symmetry computation done. time: 0.062081 dtime: 0.191027
+[Symmetry] #generators: 11, average support size: 578.909
+[Symmetry] 1 orbits on 1024 variables with sizes: 1024
+[Symmetry] Num fixable by binary propagation in orbit: 385 / 1024
+[Symmetry] Found orbitope of size 256 x 2
+[Symmetry] Graph for symmetry has 1'992 nodes and 35'728 arcs.
+[Symmetry] Time limit reached: Some automorphisms were found, but probably not all.
+[Symmetry] Symmetry computation done. time: 0.004622 dtime: 0.0155472
+[Symmetry] #generators: 2, average support size: 326
+[Symmetry] 163 orbits on 489 variables with sizes: 3,3,3,3,3,3,3,3,3,3,...
+[Symmetry] Num fixable by binary propagation in orbit: 2 / 3
+[Symmetry] Num fixable by intersecting at_most_one with orbits: 18 largest_orbit: 3
+[Symmetry] Found orbitope of size 163 x 2
+  - rule 'symmetry: added orbit symmetry breaking implications' was applied 1 time.
+  - rule 'symmetry: fixed to false in general orbit' was applied 403 times.
+Presolved optimization model 'cod105': (model_fingerprint: 0xee91c7a66c2a67ad)
+#Variables: 620 (#bools: 620 in objective) (620 primary variables)
+#kAtMostOne: 968 (#literals: 34'720)
+#Bound   0.31s best:inf   next:[-621,-1]  initial_domain
+status: UNKNOWN
+objective: -1
+best_bound: -621
+conflicts: 0
+lp_iterations: 0
+deterministic_time: 0.516286
