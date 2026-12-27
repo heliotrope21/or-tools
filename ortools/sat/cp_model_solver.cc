@@ -1512,6 +1512,7 @@ class LnsSolver : public SubSolver {
       local_params.clear_add_coloring_clique_cuts();
       local_params.clear_add_coloring_odd_cycle_cuts();
       local_params.clear_add_coloring_lower_bound();
+      local_params.clear_add_coloring_forced_bound();
       local_params.set_max_deterministic_time(
           std::numeric_limits<double>::infinity());
 

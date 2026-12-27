@@ -8126,7 +8126,8 @@ CpSolverStatus CpModelPresolver::Presolve() {
   // This uses implications in the model, independently of symmetry breaking.
   if (context_->params().add_coloring_clique_cuts() ||
       context_->params().add_coloring_odd_cycle_cuts() ||
-      context_->params().add_coloring_lower_bound()) {
+      context_->params().add_coloring_lower_bound() ||
+      context_->params().add_coloring_forced_bound()) {
     AddColoringCuts(context_);
   }
 

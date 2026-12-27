@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <utility>
@@ -95,7 +96,10 @@ bool FindRows(const PresolveContext& context, Matrix* matrix,
     }
     if (++n > kMaxVertices) return false;
   }
-  if (n < 3) return false;
+  // A single edge is already decisive for a two-color activation vector.
+  const bool accept_pair =
+      context.params().add_coloring_forced_bound() && m == 2;
+  if (n < (accept_pair ? 2 : 3)) return false;
   matrix->cell.assign(n, std::vector<int>(m, -1));
   return true;
 }
@@ -174,13 +178,18 @@ bool RecoverGraph(const PresolveContext& context, Matrix* matrix) {
 
 // Grow a clique from each start vertex. Every candidate is a neighbor of
 // all previous choices. Prefer high induced degree, then graph degree.
-Groups FindCliques(const Graph& adj, int64_t* work) {
+Groups FindCliques(const Graph& adj, std::size_t target, TimeLimit* limit,
+                   int64_t* work) {
   Groups groups;
   const int n = adj.size();
   for (int root = 0; root < n; ++root) {
+    if (limit->LimitReached()) break;
     std::vector<int> clique = {root};
     auto candidates = adj[root];
     while (candidates.any()) {
+      // Bound-only search can discard partial cliques that cannot force
+      // every color. A zero target asks for the original full collection.
+      if (clique.size() + candidates.count() < target) break;
       int best = -1;
       std::pair<int, int> score(-1, -1);
       *work += n;
@@ -196,20 +205,22 @@ Groups FindCliques(const Graph& adj, int64_t* work) {
       clique.push_back(best);
       candidates &= adj[best];
     }
-    if (clique.size() < 3) continue;
+    if (clique.size() < 3 || clique.size() < target) continue;
     std::sort(clique.begin(), clique.end());
     groups.insert(std::move(clique));
+    if (target > 0) break;
   }
   return groups;
 }
 
 // An edge between vertices at equal BFS depth closes a simple odd cycle
 // through the lowest common ancestor. Triangles are handled as cliques.
-Groups FindOddCycles(const Graph& adj, int64_t* work) {
+Groups FindOddCycles(const Graph& adj, TimeLimit* limit, int64_t* work) {
   Groups groups;
   const int n = adj.size();
   std::vector<int> parent(n), depth(n), queue(n);
   for (int root = 0; root < n; ++root) {
+    if (limit->LimitReached()) break;
     std::fill(depth.begin(), depth.end(), -1);
     depth[root] = 0;
     queue[0] = root;
@@ -273,7 +284,9 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   const SatParameters& p = context->params();
   const bool clique = p.add_coloring_clique_cuts();
   const bool odd = p.add_coloring_odd_cycle_cuts();
-  const bool bound = p.add_coloring_lower_bound();
+  const bool forced_only =
+      p.add_coloring_forced_bound() && !p.add_coloring_lower_bound();
+  const bool bound = p.add_coloring_lower_bound() || forced_only;
   ColoringCutStats stats;
   TimeLimit* limit = context->time_limit();
   if ((!clique && !odd && !bound) || !p.cp_model_presolve() ||
@@ -288,6 +301,9 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   if (!RecoverGraph(*context, &matrix) || limit->LimitReached()) return stats;
   int64_t work = 2LL * context->NumConstraints() + context->NumVariables();
   const int m = matrix.activation.size();
+  // RecoverGraph() witnessed at least one edge in every column. Summing
+  // that edge across columns forces both activations when m == 2.
+  if (p.add_coloring_forced_bound() && m == 2) stats.lower_bound = 2;
   int added_terms = 0;
   auto process = [&](const Groups& groups, bool is_clique, bool add_rows,
                      int* count) {
@@ -298,7 +314,10 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
       // Project the SAME group over all columns using its exactly-one rows:
       // |group| <= k * sum(y). The column rows need not be materialized.
       if (bound) {
-        stats.lower_bound = std::max(stats.lower_bound, (size + k - 1) / k);
+        const int projected = (size + k - 1) / k;
+        if (!forced_only || projected >= m) {
+          stats.lower_bound = std::max(stats.lower_bound, projected);
+        }
       }
       const int terms = (size + 1) * m;
       if (!add_rows || added_terms + terms > kMaxAddedTerms) continue;
@@ -309,14 +328,18 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   };
   Groups cliques;
   if (clique || bound) {
-    cliques = FindCliques(matrix.adj, &work);
+    const int target = forced_only && !clique ? m : 0;
+    cliques = FindCliques(matrix.adj, target, limit, &work);
     process(cliques, true, clique, &stats.clique_rows);
   }
   // Prefer clique rows when both families are requested. Any triangle
   // already proves the lower bound of three provided by an odd cycle.
-  if (((odd && !clique) || ((odd || bound) && cliques.empty())) &&
-      !limit->LimitReached()) {
-    process(FindOddCycles(matrix.adj, &work), false, odd, &stats.odd_rows);
+  const bool need_odd_rows = odd && (!clique || cliques.empty());
+  const bool need_odd_bound =
+      bound && cliques.empty() && (!forced_only || m <= 3);
+  if ((need_odd_rows || need_odd_bound) && !limit->LimitReached()) {
+    process(FindOddCycles(matrix.adj, limit, &work), false, odd,
+            &stats.odd_rows);
   }
   if (stats.lower_bound > 0) {
     auto* linear = context->AddConstraint()->mutable_linear();

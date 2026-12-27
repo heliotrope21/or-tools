@@ -1,0 +1,174 @@
+Running main() from gmock_main.cc
+[==========] Running 73 tests from 12 test suites.
+[----------] Global test environment set-up.
+[----------] 11 tests from ColoringCutsTest
+[ RUN      ] ColoringCutsTest.OffByDefault
+[       OK ] ColoringCutsTest.OffByDefault
+[ RUN      ] ColoringCutsTest.IndependentSwitchesStrengthenRelaxation
+[       OK ] ColoringCutsTest.IndependentSwitchesStrengthenRelaxation
+[ RUN      ] ColoringCutsTest.ForcedBoundOnlyWhenAllColumnsAreNecessary
+[       OK ] ColoringCutsTest.ForcedBoundOnlyWhenAllColumnsAreNecessary
+[ RUN      ] ColoringCutsTest.TwoColorsRequireEdgeEvidenceInBothColumns
+[       OK ] ColoringCutsTest.TwoColorsRequireEdgeEvidenceInBothColumns
+[ RUN      ] ColoringCutsTest.PreferCliquesAndSkipEvenCycles
+[       OK ] ColoringCutsTest.PreferCliquesAndSkipEvenCycles
+[ RUN      ] ColoringCutsTest.AtMostOneWithNegatedActivation
+[       OK ] ColoringCutsTest.AtMostOneWithNegatedActivation
+[ RUN      ] ColoringCutsTest.InconsistentColumnIncidence
+[       OK ] ColoringCutsTest.InconsistentColumnIncidence
+[ RUN      ] ColoringCutsTest.ReorderedInputPreservesEveryColoring
+[       OK ] ColoringCutsTest.ReorderedInputPreservesEveryColoring
+[ RUN      ] ColoringCutsTest.IncompleteOrNonbindingEdges
+[       OK ] ColoringCutsTest.IncompleteOrNonbindingEdges
+[ RUN      ] ColoringCutsTest.OptionalOrMixedPolarityAssignment
+[       OK ] ColoringCutsTest.OptionalOrMixedPolarityAssignment
+[ RUN      ] ColoringCutsTest.DifferentCliquesAcrossColorsCannotBePooled
+[       OK ] ColoringCutsTest.DifferentCliquesAcrossColorsCannotBePooled
+[----------] 6 tests from ColoringCutsIntegrationTest
+[ RUN      ] ColoringCutsIntegrationTest.AllSwitchesWithoutSymmetryDetection
+[       OK ] ColoringCutsIntegrationTest.AllSwitchesWithoutSymmetryDetection
+[ RUN      ] ColoringCutsIntegrationTest.TwoColorsCannotCoverFiveCycle
+[       OK ] ColoringCutsIntegrationTest.TwoColorsCannotCoverFiveCycle
+[ RUN      ] ColoringCutsIntegrationTest.ObjectiveScalingAndOffset
+[       OK ] ColoringCutsIntegrationTest.ObjectiveScalingAndOffset
+[ RUN      ] ColoringCutsIntegrationTest.ForcedBoundRespectsSuppliedSymmetry
+[       OK ] ColoringCutsIntegrationTest.ForcedBoundRespectsSuppliedSymmetry
+[ RUN      ] ColoringCutsIntegrationTest.DisabledPresolveBypassesCuts
+[       OK ] ColoringCutsIntegrationTest.DisabledPresolveBypassesCuts
+[ RUN      ] ColoringCutsIntegrationTest.EnumerateEveryActivation
+[       OK ] ColoringCutsIntegrationTest.EnumerateEveryActivation
+[----------] 34 tests from FindCpModelSymmetries
+[ RUN      ] FindCpModelSymmetries.FindsSymmetry
+[       OK ] FindCpModelSymmetries.FindsSymmetry
+[ RUN      ] FindCpModelSymmetries.NoSymmetryIfDifferentVariableBounds
+[       OK ] FindCpModelSymmetries.NoSymmetryIfDifferentVariableBounds
+[ RUN      ] FindCpModelSymmetries.NoSymmetryIfDifferentConstraintCoefficients
+[       OK ] FindCpModelSymmetries.NoSymmetryIfDifferentConstraintCoefficients
+[ RUN      ] FindCpModelSymmetries.NoSymmetryIfDifferentObjectiveCoefficients
+[       OK ] FindCpModelSymmetries.NoSymmetryIfDifferentObjectiveCoefficients
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryIfSameConstraintBounds
+[       OK ] FindCpModelSymmetries.FindsSymmetryIfSameConstraintBounds
+[ RUN      ] FindCpModelSymmetries.NoSymmetryIfDifferentConstraintEnforcementLiterals
+[       OK ] FindCpModelSymmetries.NoSymmetryIfDifferentConstraintEnforcementLiterals
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryIfSameConstraintEnforcementLiterals
+[       OK ] FindCpModelSymmetries.FindsSymmetryIfSameConstraintEnforcementLiterals
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryIfSameNegativeConstraintEnforcementLiterals
+[       OK ] FindCpModelSymmetries.FindsSymmetryIfSameNegativeConstraintEnforcementLiterals
+[ RUN      ] FindCpModelSymmetries.LinMaxConstraint
+[       OK ] FindCpModelSymmetries.LinMaxConstraint
+[ RUN      ] FindCpModelSymmetries.CanMapLinearToItsNegation
+[       OK ] FindCpModelSymmetries.CanMapLinearToItsNegation
+[ RUN      ] FindCpModelSymmetries.UnsupportedConstraintTypeReturnsNoGenerators
+[       OK ] FindCpModelSymmetries.UnsupportedConstraintTypeReturnsNoGenerators
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryIfNoConstraints
+[       OK ] FindCpModelSymmetries.FindsSymmetryIfNoConstraints
+[ RUN      ] FindCpModelSymmetries.NoSymmetryIfDuplicateConstraints
+[       OK ] FindCpModelSymmetries.NoSymmetryIfDuplicateConstraints
+[ RUN      ] FindCpModelSymmetries.ImplicationTestThatUsedToFail
+[       OK ] FindCpModelSymmetries.ImplicationTestThatUsedToFail
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolOr
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolOr
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInNegatedBoolOr
+[       OK ] FindCpModelSymmetries.FindsSymmetryInNegatedBoolOr
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolOrWithEnforcementLiteral
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolOrWithEnforcementLiteral
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolXor
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolXor
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInNegatedBoolXor
+[       OK ] FindCpModelSymmetries.FindsSymmetryInNegatedBoolXor
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolXorWithEnforcementLiteral
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolXorWithEnforcementLiteral
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolAnd
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolAnd
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInNegatedBoolAnd
+[       OK ] FindCpModelSymmetries.FindsSymmetryInNegatedBoolAnd
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolAndWithEnforcementLiteral
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolAndWithEnforcementLiteral
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInBoolOrsAndBoolAndWithEnforcementLiteral
+[       OK ] FindCpModelSymmetries.FindsSymmetryInBoolOrsAndBoolAndWithEnforcementLiteral
+[ RUN      ] FindCpModelSymmetries.BasicSchedulingCase
+[       OK ] FindCpModelSymmetries.BasicSchedulingCase
+[ RUN      ] FindCpModelSymmetries.BinPacking
+[Symmetry] Graph for symmetry has 150 nodes and 203 arcs.
+[Symmetry] Symmetry computation done. time: 5.9e-05 dtime: 9.938e-05
+[Symmetry] #generators: 6, average support size: 20
+[Symmetry] 10 orbits on 70 variables with sizes: 7,7,7,7,7,7,7,7,7,7
+[Symmetry] Num fixable by binary propagation in orbit: 6 / 7
+[Symmetry] Found orbitope of size 10 x 7
+
+Presolve summary:
+  - 0 affine relations were detected.
+  - rule 'symmetry: fixed all but one to false in orbitope row' was applied 6 times.
+[       OK ] FindCpModelSymmetries.BinPacking
+[ RUN      ] FindCpModelSymmetries.FindsSymmetryInReservoir
+[       OK ] FindCpModelSymmetries.FindsSymmetryInReservoir
+[ RUN      ] FindCpModelSymmetries.ReservoirAsymmetricReservoirs
+[       OK ] FindCpModelSymmetries.ReservoirAsymmetricReservoirs
+[ RUN      ] FindCpModelSymmetries.ReservoirActiveVariableAsymmetry
+[       OK ] FindCpModelSymmetries.ReservoirActiveVariableAsymmetry
+[ RUN      ] FindCpModelSymmetries.ReservoirTimeVariableAsymmetry
+[       OK ] FindCpModelSymmetries.ReservoirTimeVariableAsymmetry
+[ RUN      ] FindCpModelSymmetries.ReservoirLevelChangeAsymmetry
+[       OK ] FindCpModelSymmetries.ReservoirLevelChangeAsymmetry
+[ RUN      ] FindCpModelSymmetries.RoutesSymmetricNonDepotNodesAndNotDepot
+[       OK ] FindCpModelSymmetries.RoutesSymmetricNonDepotNodesAndNotDepot
+[ RUN      ] FindCpModelSymmetries.RoutesDirectedCycleHasNoSymmetry
+[       OK ] FindCpModelSymmetries.RoutesDirectedCycleHasNoSymmetry
+[ RUN      ] FindCpModelSymmetries.RoutesWithEnforcementLiteral
+[       OK ] FindCpModelSymmetries.RoutesWithEnforcementLiteral
+[----------] 1 test from DetectAndAddSymmetryToProto
+[ RUN      ] DetectAndAddSymmetryToProto.BasicTest
+[       OK ] DetectAndAddSymmetryToProto.BasicTest
+[----------] 1 test from DetectAndExploitSymmetriesInPresolveTest
+[ RUN      ] DetectAndExploitSymmetriesInPresolveTest.SkipsUnusedNonRepresentativeAffineVariables
+[       OK ] DetectAndExploitSymmetriesInPresolveTest.SkipsUnusedNonRepresentativeAffineVariables
+[----------] 4 tests from AdaptiveLexTest
+[ RUN      ] AdaptiveLexTest.OffByDefaultAndOnlyTriedInFirstRound
+[       OK ] AdaptiveLexTest.OffByDefaultAndOnlyTriedInFirstRound
+[ RUN      ] AdaptiveLexTest.ProjectedKeysAreExactlyTheSortedTuples
+[       OK ] AdaptiveLexTest.ProjectedKeysAreExactlyTheSortedTuples
+[ RUN      ] AdaptiveLexTest.PreferOrbitFixingsWhenRequested
+[       OK ] AdaptiveLexTest.PreferOrbitFixingsWhenRequested
+[ RUN      ] AdaptiveLexTest.CheckGuardsBeforeModelCopy
+[       OK ] AdaptiveLexTest.CheckGuardsBeforeModelCopy
+[----------] 6 tests from StructuralSymmetryTest
+[ RUN      ] StructuralSymmetryTest.PartialMatchingAllowsEveryCardinality
+[       OK ] StructuralSymmetryTest.PartialMatchingAllowsEveryCardinality
+[ RUN      ] StructuralSymmetryTest.SimultaneousAxisExchangeDoesNotJustifyDiagonal
+[       OK ] StructuralSymmetryTest.SimultaneousAxisExchangeDoesNotJustifyDiagonal
+[ RUN      ] StructuralSymmetryTest.NegativeLiteralsAndIndependentCovers
+[       OK ] StructuralSymmetryTest.NegativeLiteralsAndIndependentCovers
+[ RUN      ] StructuralSymmetryTest.ConditionalCoverCannotForceARepresentative
+[       OK ] StructuralSymmetryTest.ConditionalCoverCannotForceARepresentative
+[ RUN      ] StructuralSymmetryTest.ConservativeObjectiveAndRoundGuards
+[       OK ] StructuralSymmetryTest.ConservativeObjectiveAndRoundGuards
+[ RUN      ] StructuralSymmetryTest.CheckGuardsBeforeModelCopy
+[       OK ] StructuralSymmetryTest.CheckGuardsBeforeModelCopy
+[----------] 3 tests from PointStabilizerTest
+[ RUN      ] PointStabilizerTest.RecoversExchangeWhenEveryGeneratorMovesPoint
+[       OK ] PointStabilizerTest.RecoversExchangeWhenEveryGeneratorMovesPoint
+[ RUN      ] PointStabilizerTest.NonInvolutionsAndSuccessivePoints
+[       OK ] PointStabilizerTest.NonInvolutionsAndSuccessivePoints
+[ RUN      ] PointStabilizerTest.BudgetFallbackOnlyKeepsSafeSubgroup
+[       OK ] PointStabilizerTest.BudgetFallbackOnlyKeepsSafeSubgroup
+[----------] 1 test from GetOrbitsTest
+[ RUN      ] GetOrbitsTest.BasicExample
+[       OK ] GetOrbitsTest.BasicExample
+[----------] 2 tests from BasicOrbitopeExtractionTest
+[ RUN      ] BasicOrbitopeExtractionTest.BasicExample
+[       OK ] BasicOrbitopeExtractionTest.BasicExample
+[ RUN      ] BasicOrbitopeExtractionTest.NotAnOrbitopeBecauseOfDuplicates
+[       OK ] BasicOrbitopeExtractionTest.NotAnOrbitopeBecauseOfDuplicates
+[----------] 3 tests from GetSchreierVectorTest
+[ RUN      ] GetSchreierVectorTest.Square
+[       OK ] GetSchreierVectorTest.Square
+[ RUN      ] GetSchreierVectorTest.ComplicatedGroup
+[       OK ] GetSchreierVectorTest.ComplicatedGroup
+[ RUN      ] GetSchreierVectorTest.ProjectivePlaneOrderTwo
+[       OK ] GetSchreierVectorTest.ProjectivePlaneOrderTwo
+[----------] 1 test from CreateSparsePermutationFromProtoTest
+[ RUN      ] CreateSparsePermutationFromProtoTest.BasicReading
+[       OK ] CreateSparsePermutationFromProtoTest.BasicReading
+[----------] Global test environment tear-down
+[==========] 73 tests from 12 test suites ran.
+[  PASSED  ] 73 tests.

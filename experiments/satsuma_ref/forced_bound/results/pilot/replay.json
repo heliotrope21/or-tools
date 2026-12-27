@@ -1,0 +1,22 @@
+{
+  "replayed": 136,
+  "mismatches": {
+    "proto_sha256": 0,
+    "primal": 0,
+    "checked": 0,
+    "witness": 0,
+    "status": 0,
+    "objective": 0,
+    "bound": 0,
+    "raw_bound": 0,
+    "conflicts": 0,
+    "branches": 0,
+    "lp_iterations": 0,
+    "dtime": 0
+  },
+  "cmake_binaries": {
+    "holdout_runner": "3c3944974c6f59b3986ef10217126c4aea5b8596f91741a6f155529d2651faa2",
+    "libortools_core.dylib": "6e785772404fd737034ffe777899d878ef22243ba49d53511de3738989833ffd",
+    "coloring_primal.cc": "0a94ed5c32b460819b15b365559766a613311b98774b52b61336c18946461f38"
+  }
+}

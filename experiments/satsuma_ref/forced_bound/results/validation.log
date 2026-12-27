@@ -1,0 +1,8 @@
+fresh 22 models 264 runs 150 solutions
+screen 198 models 396 runs 134 solutions
+holdout 46 models 276 runs 214 solutions
+extended 6 models 36 runs 36 solutions
+focus 3 models 18 runs 0 solutions
+proof 1 models 6 runs 0 solutions
+long_graphs 22 models 44 runs 30 solutions
+1040 runs 718 pairs 564 checked solutions, no inconsistent bounds or proofs.

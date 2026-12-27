@@ -1,5 +1,7 @@
 # Satsuma 对称性策略在 CP-SAT v10.0-rc.1 的评测
 
+**候选 H 和 H+**　[强制启用全部颜色时的全局界与可行解提示](forced_bound/README.md)包含 22 个新图、前轮回归对照和提示构造失败的反例。
+
 **原生着色推导**　[团、奇圈和全局下界的分组实验](native_cuts/README.md)包含 CP-SAT2027 对照、46 个独立模型和逐例退化分析。
 
 基准输入保留在本地。复现前按 [43 例清单](holdout/manifest.json)和 [3 个补测图](holdout/results/density/config.json)中的 source、raw 和 source_sha256 字段准备并校验 `holdout/raw/` 下的独立源数据。固定 FZN、MPS 和原生对照的路径见[复现说明](native_cuts/reproduce.md)。

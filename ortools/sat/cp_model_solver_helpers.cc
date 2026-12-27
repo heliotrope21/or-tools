@@ -2111,6 +2111,7 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
     params->clear_add_coloring_clique_cuts();
     params->clear_add_coloring_odd_cycle_cuts();
     params->clear_add_coloring_lower_bound();
+    params->clear_add_coloring_forced_bound();
   }
 
   // Check the input before copying can clear symmetry, hints or assumptions.

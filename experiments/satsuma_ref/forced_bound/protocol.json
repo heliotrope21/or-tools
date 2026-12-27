@@ -1,0 +1,106 @@
+{
+  "policy": "H requests add_coloring_forced_bound and ADAPTIVE_LEX_AFTER_ORBIT with structural_symmetry off. No names or thresholds learned from the holdout.",
+  "comparison": "Pair against A on the same original model, budget and seed. Report status, incumbent, dual bound, loss of witnesses, dt, wall and resource use separately. Any observed regression disqualifies enabling by default.",
+  "suites": {
+    "fresh": {
+      "arms": [
+        "A",
+        "H",
+        "B",
+        "GL"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "H"
+      ],
+      "dt": 0.5,
+      "seeds": [
+        1
+      ]
+    },
+    "holdout": {
+      "arms": [
+        "A",
+        "H"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "extended": {
+      "arms": [
+        "A",
+        "H"
+      ],
+      "dt": 10,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "focus": {
+      "arms": [
+        "A",
+        "H"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "proof": {
+      "arms": [
+        "A",
+        "H"
+      ],
+      "dt": 40,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "workers": 1,
+  "seconds": 60,
+  "fresh": [
+    "mulsol.i.1",
+    "mulsol.i.2",
+    "mulsol.i.3",
+    "mulsol.i.4",
+    "mulsol.i.5",
+    "zeroin.i.1",
+    "zeroin.i.2",
+    "zeroin.i.3",
+    "games120",
+    "miles250",
+    "miles500",
+    "miles750",
+    "miles1000",
+    "miles1500",
+    "queen8_12",
+    "queen11_11",
+    "queen12_12",
+    "queen13_13",
+    "queen14_14",
+    "queen15_15",
+    "queen16_16",
+    "myciel7"
+  ],
+  "source": "https://mat.tepper.cmu.edu/COLOR/instances.html",
+  "formulation": "Same DSATUR capacity and x_i,j + x_k,j <= y_j rows as in the 16-graph study. No hints. Check sources, CP model hashes and witnesses."
+}
