@@ -1289,6 +1289,7 @@ or_cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":clause",
+        ":coloring_cuts",
         ":combine_solutions",
         ":cp_model_cc_proto",
         ":cp_model_checker",
@@ -1771,6 +1772,7 @@ or_cc_library(
     hdrs = ["coloring_cuts.h"],
     deps = [
         ":cp_model_cc_proto",
+        ":cp_model_checker",
         ":cp_model_utils",
         ":presolve_context",
         ":sat_parameters_cc_proto",

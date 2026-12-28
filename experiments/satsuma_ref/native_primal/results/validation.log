@@ -1,0 +1,8 @@
+blind 1392 runs 1245 solutions 246 early
+fresh 264 runs 198 solutions 78 early
+holdout 414 runs 321 solutions 12 early
+screen 594 runs 201 solutions 0 early
+focus 27 runs 0 solutions 0 early
+proof 9 runs 0 solutions 0 early
+Matched hashes, original model witnesses, objective and bound checks passed.
+382 distinct models, 3114 pairs, 24 regression pairs across all comparisons.

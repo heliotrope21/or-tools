@@ -14,9 +14,10 @@ def instrument(source, dest):
     code = change(code, '#include "ortools/sat/coloring_cuts.h"',
                   '#include "ortools/sat/coloring_cuts.h"\n'
                   '#include "experiments/satsuma_ref/forced_bound/primal.h"')
-    code = change(code, "struct Matrix {", "struct Matrix {\n  std::vector<int> first;")
-    code = change(code, "    if (++n > kMaxVertices)",
-                  "    matrix->first.push_back(vars.Get(0));\n    if (++n > kMaxVertices)")
+    if "std::vector<int> first;" not in code:
+        code = change(code, "struct Matrix {", "struct Matrix {\n  std::vector<int> first;")
+        code = change(code, "    if (++n > kMaxVertices)",
+                      "    matrix->first.push_back(vars.Get(0));\n    if (++n > kMaxVertices)")
     code = change(code, "  const double dtime = 1e-8", """  bool hint = false;
   if (forced_only && !clique && !odd && stats.lower_bound == m &&
       !cliques.empty()) {

@@ -1,0 +1,104 @@
+{
+  "manifest_sha256": "0e466f3dbb9cff151402e08f6d3afae4a9ecba5dfa84bbc4e58cba4eb888b91e",
+  "design": "One frozen attempt on the original proto. Require a clique as large as the palette, maximum cardinality order, degree then row tie-break, first available color, full validation. No name-based filters, tuning or retries.",
+  "primary": "P against A and H within model and seed on all blind rows. U isolates the primal switch. Count base graphs separately from variants and seeds. Regressions include lost or worse status, incumbent or effective bound in either direction. Any regression disqualifies a default rollout. Missing values do not prove equality.",
+  "timing": "One worker, 60 s, rotate arms. Shift 1 for SGM. For proof speed use matching proven runs only. Include capped runs in total budget metrics.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "H": [
+      "Hybrid",
+      8
+    ],
+    "U": [
+      "Baseline",
+      16
+    ],
+    "P": [
+      "Hybrid",
+      24
+    ]
+  },
+  "suites": {
+    "blind": {
+      "arms": [
+        "A",
+        "H",
+        "U",
+        "P"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "fresh": {
+      "arms": [
+        "A",
+        "H",
+        "U",
+        "P"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "holdout": {
+      "arms": [
+        "A",
+        "H",
+        "P"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "H",
+        "P"
+      ],
+      "dt": 0.5,
+      "seeds": [
+        1
+      ]
+    },
+    "focus": {
+      "arms": [
+        "A",
+        "H",
+        "P"
+      ],
+      "dt": 2,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    "proof": {
+      "arms": [
+        "A",
+        "H",
+        "P"
+      ],
+      "dt": 40,
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    }
+  }
+}

@@ -18,10 +18,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <set>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "ortools/sat/cp_model.pb.h"
+#include "ortools/sat/cp_model_checker.h"
 #include "ortools/sat/cp_model_utils.h"
 #include "ortools/sat/presolve_context.h"
 #include "ortools/sat/sat_parameters.pb.h"
@@ -40,6 +42,7 @@ using Groups = std::set<std::vector<int>>;
 
 struct Matrix {
   std::vector<int> activation;
+  std::vector<int> first;  // One choice per row, including isolated vertices.
   std::vector<std::vector<int>> cell;
   Graph adj;
 };
@@ -51,23 +54,33 @@ bool FreeBoolean(const PresolveContext& context, int v) {
 
 // A uniform objective is a cheap filter for the activation variables. Its
 // coefficients are never used as evidence of a constraint or a symmetry.
-bool FindRows(const PresolveContext& context, Matrix* matrix,
-              std::vector<int>* row, std::vector<int>* color) {
+bool FindActivations(const PresolveContext& context, Matrix* matrix) {
   const auto& objective = context.ObjectiveMap();
   if (objective.size() < 2 || objective.size() > kMaxColors) return false;
-  const int m = objective.size();
   const int64_t unit = objective.begin()->second;
   for (const auto& [v, coeff] : objective) {
     if (unit <= 0 || coeff != unit || !FreeBoolean(context, v)) return false;
     matrix->activation.push_back(v);
   }
+  return true;
+}
+
+template <typename IsFreeBoolean>
+bool FindRows(const CpModelProto& model, IsFreeBoolean is_free_boolean,
+              bool accept_pair, Matrix* matrix, std::vector<int>* row,
+              std::vector<int>* color) {
+  const int m = matrix->activation.size();
   std::sort(matrix->activation.begin(), matrix->activation.end());
-  color->assign(context.NumVariables(), -1);
-  row->assign(context.NumVariables(), -1);
+  if (std::adjacent_find(matrix->activation.begin(), matrix->activation.end()) !=
+      matrix->activation.end()) {
+    return false;
+  }
+  color->assign(model.variables_size(), -1);
+  row->assign(model.variables_size(), -1);
   for (int j = 0; j < m; ++j) (*color)[matrix->activation[j]] = j;
 
   int n = 0;
-  for (const ConstraintProto& ct : context.WorkingModel().constraints()) {
+  for (const ConstraintProto& ct : model.constraints()) {
     if (!ct.enforcement_literal().empty()) continue;
     if (!ct.has_exactly_one() && !ct.has_linear()) continue;
     const auto& vars = ct.has_exactly_one() ? ct.exactly_one().literals()
@@ -84,7 +97,7 @@ bool FindRows(const PresolveContext& context, Matrix* matrix,
     // Greedily retain disjoint rows. Repeated variables do not prove cover.
     int used = 0;
     for (int v : vars) {
-      if (!FreeBoolean(context, v) || (*color)[v] >= 0 || (*row)[v] >= 0) {
+      if (!is_free_boolean(v) || (*color)[v] >= 0 || (*row)[v] >= 0) {
         break;
       }
       (*row)[v] = n;
@@ -94,12 +107,11 @@ bool FindRows(const PresolveContext& context, Matrix* matrix,
       for (int i = 0; i < used; ++i) (*row)[vars.Get(i)] = -1;
       continue;
     }
+    matrix->first.push_back(vars.Get(0));
     if (++n > kMaxVertices) return false;
   }
   // A single edge is already decisive for a two-color activation vector.
-  const bool accept_pair =
-      context.params().add_coloring_forced_bound() && m == 2;
-  if (n < (accept_pair ? 2 : 3)) return false;
+  if (n < (accept_pair && m == 2 ? 2 : 3)) return false;
   matrix->cell.assign(n, std::vector<int>(m, -1));
   return true;
 }
@@ -136,14 +148,18 @@ bool ReadEdge(const ConstraintProto& ct, int* a, int* b, int* y) {
   return *a >= 0 && *b >= 0 && *y >= 0;
 }
 
-bool RecoverGraph(const PresolveContext& context, Matrix* matrix) {
+template <typename IsFreeBoolean>
+bool RecoverGraph(const CpModelProto& model, IsFreeBoolean is_free_boolean,
+                  bool accept_pair, Matrix* matrix) {
   std::vector<int> row, color;
-  if (!FindRows(context, matrix, &row, &color)) return false;
+  if (!FindRows(model, is_free_boolean, accept_pair, matrix, &row, &color)) {
+    return false;
+  }
   const int n = matrix->cell.size();
   const int m = matrix->activation.size();
   std::vector<std::bitset<kMaxColors>> witnesses(n * n);
-  std::vector<int> column(context.NumVariables(), -1);
-  for (const ConstraintProto& ct : context.WorkingModel().constraints()) {
+  std::vector<int> column(model.variables_size(), -1);
+  for (const ConstraintProto& ct : model.constraints()) {
     int a = -1, b = -1, y = -1;
     if (!ReadEdge(ct, &a, &b, &y)) continue;
     const int j = color[y];
@@ -278,7 +294,114 @@ void AddColumnRows(const Matrix& matrix, const std::vector<int>& group,
   }
 }
 
+// Maximum cardinality order after the seed clique. This is a single greedy
+// attempt. In particular, failure is never a proof of infeasibility.
+std::vector<int64_t> GreedyColoring(const Matrix& matrix,
+                                    const std::vector<int>& clique) {
+  const int n = matrix.cell.size();
+  const int m = matrix.activation.size();
+  std::vector<int64_t> values(m * (n + 1), 0);
+  for (int y : matrix.activation) values[y] = 1;
+  std::vector<int> colors(n, -1);
+  std::vector<int> count(n, 0);
+  for (int step = 0; step < n; ++step) {
+    int v = -1;
+    if (step < m) {
+      v = clique[step];
+    } else {
+      std::tuple<int, int, int> best(-1, -1, 0);
+      for (int i = 0; i < n; ++i) {
+        if (colors[i] >= 0) continue;
+        const std::tuple<int, int, int> score(count[i], matrix.adj[i].count(),
+                                              -i);
+        if (score > best) {
+          best = score;
+          v = i;
+        }
+      }
+    }
+    std::bitset<kMaxColors> forbidden;
+    for (int i = 0; i < n; ++i) {
+      if (!matrix.adj[v].test(i)) continue;
+      ++count[i];
+      if (colors[i] >= 0) forbidden.set(colors[i]);
+    }
+    int j = 0;
+    while (j < m && forbidden.test(j)) ++j;
+    if (j == m) return {};
+    colors[v] = j;
+    // An isolated vertex has no edge-derived column mapping.
+    const int x = matrix.adj[v].none() ? matrix.first[v] : matrix.cell[v][j];
+    values[x] = 1;
+  }
+  return values;
+}
+
 }  // namespace
+
+std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
+                                         TimeLimit* limit, SolverLogger* logger) {
+  const auto& obj = model.objective();
+  const int m = obj.vars_size();
+  const int size = model.variables_size();
+  if (m < 3 || m > kMaxColors || size % m != 0 || size / m - 1 < m ||
+      size / m - 1 > kMaxVertices || model.constraints_size() > 500000 ||
+      obj.integer_scaling_factor() != 0 || obj.integer_before_offset() != 0 ||
+      obj.integer_after_offset() != 0 || limit->LimitReached()) {
+    return {};
+  }
+  const auto is_boolean = [&](int v) {
+    if (v < 0) return false;
+    const auto& var = model.variables(v);
+    return var.domain_size() == 2 && var.domain(0) == 0 && var.domain(1) == 1;
+  };
+  Matrix matrix;
+  for (int j = 0; j < m; ++j) {
+    if (!is_boolean(obj.vars(j)) || obj.coeffs(j) <= 0 ||
+        obj.coeffs(j) != obj.coeffs(0)) {
+      return {};
+    }
+    matrix.activation.push_back(obj.vars(j));
+  }
+
+  const double start = limit->GetElapsedTime();
+  double dtime = 0;
+  auto charge = [&](int64_t work) {
+    dtime += 1e-8 * work;
+    limit->AdvanceDeterministicTime(1e-8 * work);
+  };
+  auto attempt = [&]() -> std::vector<int64_t> {
+    const bool found =
+        RecoverGraph(model, is_boolean, /*accept_pair=*/false, &matrix);
+    charge(2LL * model.constraints_size() + size);
+    const int n = matrix.cell.size();
+    if (!found || size != m * (n + 1) || limit->LimitReached()) return {};
+
+    // For every column j, at most y[j] vertices of this clique can use
+    // that column. Its m exactly-one rows therefore imply m <= sum(y).
+    // Every feasible assignment has the same entire objective vector.
+    int64_t work = 0;
+    const Groups cliques = FindCliques(matrix.adj, m, limit, &work);
+    charge(work);
+    if (cliques.empty() || cliques.begin()->size() != m ||
+        limit->LimitReached()) {
+      return {};
+    }
+    auto solution = GreedyColoring(matrix, *cliques.begin());
+    charge(2LL * n * n);
+    if (solution.empty() || limit->LimitReached()) return {};
+    // Check the original domains, all side constraints and objective domain.
+    const bool valid = SolutionIsFeasible(model, solution) &&
+                       SolutionCanBeOptimal(model, solution);
+    charge(model.constraints_size() + size);
+    if (!valid || limit->LimitReached()) return {};
+    return solution;
+  };
+  auto result = attempt();
+  SOLVER_LOG(logger, "[ColoringPrimal] time=", limit->GetElapsedTime() - start,
+             " dtime=", dtime, " verified=", !result.empty());
+  return result;
+}
 
 ColoringCutStats AddColoringCuts(PresolveContext* context) {
   const SatParameters& p = context->params();
@@ -298,7 +421,13 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   }
   const double start = limit->GetElapsedTime();
   Matrix matrix;
-  if (!RecoverGraph(*context, &matrix) || limit->LimitReached()) return stats;
+  if (!FindActivations(*context, &matrix) ||
+      !RecoverGraph(context->WorkingModel(),
+                    [&](int v) { return FreeBoolean(*context, v); },
+                    p.add_coloring_forced_bound(), &matrix) ||
+      limit->LimitReached()) {
+    return stats;
+  }
   int64_t work = 2LL * context->NumConstraints() + context->NumVariables();
   const int m = matrix.activation.size();
   // RecoverGraph() witnessed at least one edge in every column. Summing

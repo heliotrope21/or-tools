@@ -61,6 +61,7 @@
 #include "ortools/base/version.h"  // IWYU pragma: keep
 #include "ortools/port/proto_utils.h"
 #include "ortools/sat/clause.h"
+#include "ortools/sat/coloring_cuts.h"
 #include "ortools/sat/combine_solutions.h"
 #include "ortools/sat/cp_model.pb.h"
 #include "ortools/sat/cp_model_checker.h"
@@ -1513,6 +1514,7 @@ class LnsSolver : public SubSolver {
       local_params.clear_add_coloring_odd_cycle_cuts();
       local_params.clear_add_coloring_lower_bound();
       local_params.clear_add_coloring_forced_bound();
+      local_params.clear_use_coloring_primal_heuristic();
       local_params.set_max_deterministic_time(
           std::numeric_limits<double>::infinity());
 
@@ -3084,6 +3086,25 @@ bool CpModelSolver::Presolve() {
   SOLVER_LOG(logger_, absl::StrFormat("Starting presolve at %.2fs",
                                       model_->GetOrCreate<WallTimer>()->Get()));
   shared_response_manager_->NotifyPresolveStart(*presolved_model_proto_);
+  // Use the original objective and variable indices before any postsolve
+  // mapping is installed. A failed attempt leaves the working copy untouched.
+  if (params_.use_coloring_primal_heuristic() &&
+      presolved_model_proto_->has_objective() &&
+      presolve_lrat_proof_handler_ == nullptr) {
+    const auto solution = FindOptimalColoring(
+        model_proto_, model_->GetOrCreate<TimeLimit>(), logger_);
+    if (!solution.empty()) {
+      const IntegerValue value(
+          ComputeInnerObjective(model_proto_.objective(), solution));
+      shared_response_manager_->InitializeObjective(model_proto_);
+      shared_response_manager_->UpdateInnerObjectiveBounds("coloring_primal",
+                                                           value, value);
+      shared_response_manager_->NewSolution(solution, "coloring_primal", model_);
+      shared_response_manager_->Synchronize();
+      shared_response_manager_->NotifyPresolveEnd(CpModelProto());
+      return false;
+    }
+  }
   // We need a solution crush proto to crush the solution found in parallel of
   // presolve, if any.
   if (params_.cp_model_presolve() && params_.cp_model_direct_solve()) {

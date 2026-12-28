@@ -14,7 +14,13 @@
 #ifndef ORTOOLS_SAT_COLORING_CUTS_H_
 #define ORTOOLS_SAT_COLORING_CUTS_H_
 
+#include <cstdint>
+#include <vector>
+
+#include "ortools/sat/cp_model.pb.h"
 #include "ortools/sat/presolve_context.h"
+#include "ortools/util/logging.h"
+#include "ortools/util/time_limit.h"
 
 namespace operations_research::sat {
 
@@ -29,6 +35,12 @@ struct ColoringCutStats {
 // The added rows are redundant for every integer solution, including solutions
 // that use more colors than necessary. No orbit or objective fixing is done.
 ColoringCutStats AddColoringCuts(PresolveContext* context);
+
+// On a validated input proto, return a complete feasible coloring only if
+// a clique forces all objective variables to one. Otherwise return empty.
+// The values use original indices, before presolve and postsolve mappings.
+std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
+                                         TimeLimit* limit, SolverLogger* logger);
 
 }  // namespace operations_research::sat
 

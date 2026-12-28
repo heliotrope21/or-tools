@@ -424,6 +424,175 @@ SatParameters SolverParameters(int flags) {
   return params;
 }
 
+TEST(ColoringPrimalTest, PublishesVerifiedSolutionAndScaledBoundInPresolve) {
+  for (int flags : {0, kForced}) {
+    SCOPED_TRACE(flags);
+    // Include a vertex outside the seed clique and an isolated row whose
+    // variables have no edge-derived column mapping.
+    Coloring graph(5, /*linear=*/flags == 0, /*permute=*/true);
+    graph.Cycle(0, 3);
+    for (int j = 0; j < graph.m; ++j) {
+      graph.Edge(1, 3, j);
+      graph.proto.mutable_objective()->set_coeffs(j, 2);
+    }
+    graph.proto.mutable_objective()->set_scaling_factor(0.5);
+    graph.proto.mutable_objective()->set_offset(8);
+    auto params = SolverParameters(flags);
+    EXPECT_FALSE(params.use_coloring_primal_heuristic());
+    params.set_use_coloring_primal_heuristic(true);
+    params.set_stop_after_presolve(true);
+    if (flags == kForced) {
+      params.set_num_workers(2);
+      params.set_interleave_search(true);
+    }
+    Model model;
+    model.Add(NewSatParameters(params));
+    int solutions = 0;
+    double last_bound = 0;
+    model.Add(NewBestBoundCallback([&](double b) { last_bound = b; }));
+    model.Add(NewFeasibleSolutionObserver([&](const CpSolverResponse& r) {
+      ++solutions;
+      EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+      EXPECT_EQ(r.objective_value(), 7);
+    }));
+    const auto response = SolveCpModel(graph.proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_EQ(response.solution_info(), "coloring_primal");
+    EXPECT_EQ(solutions, 1);
+    EXPECT_EQ(last_bound, 7);
+    EXPECT_EQ(response.objective_value(), 7);
+    EXPECT_EQ(response.best_objective_bound(), 7);
+    EXPECT_EQ(response.num_branches(), 0);
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+  }
+}
+
+TEST(ColoringPrimalTest, RejectsUnverifiedCandidateWithoutRestrictingSearch) {
+  Coloring graph(3);
+  graph.Cycle(0, 3);
+  // The greedy clique assigns vertex zero to color zero. Another permutation
+  // remains feasible, but this constraint rules out that first assignment.
+  graph.proto.add_constraints()->mutable_bool_or()->add_literals(
+      -graph.X(0, 0) - 1);
+  auto params = SolverParameters(0);
+  params.set_use_coloring_primal_heuristic(true);
+  Model model;
+  model.Add(NewSatParameters(params));
+  model.Add(NewFeasibleSolutionObserver([&](const CpSolverResponse& r) {
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+  }));
+  const auto response = SolveCpModel(graph.proto, &model);
+  ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_NE(response.solution_info(), "coloring_primal");
+  EXPECT_EQ(response.objective_value(), 3);
+  EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+}
+
+TEST(ColoringPrimalTest, FeasibilityAloneCannotCertifyTheBound) {
+  Coloring graph(3);
+  graph.Cycle(0, 3);
+  // The all-active three-color assignment remains feasible. Dropping even
+  // one edge witness permits vertices 0 and 1 to share the first color.
+  graph.proto.mutable_constraints()->DeleteSubrange(3, 1);
+  auto params = SolverParameters(kForced);
+  params.set_use_coloring_primal_heuristic(true);
+  Model model;
+  model.Add(NewSatParameters(params));
+  const auto response = SolveCpModel(graph.proto, &model);
+  ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_NE(response.solution_info(), "coloring_primal");
+  EXPECT_EQ(response.objective_value(), 2);
+  EXPECT_EQ(response.best_objective_bound(), 2);
+  EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+}
+
+TEST(ColoringPrimalTest, CannotColorCliqueLargerThanPalette) {
+  Coloring graph(4);
+  for (int i = 0; i < 4; ++i) {
+    for (int k = 0; k < i; ++k) {
+      for (int j = 0; j < graph.m; ++j) graph.Edge(k, i, j);
+    }
+  }
+  auto params = SolverParameters(0);
+  params.set_use_coloring_primal_heuristic(true);
+  Model model;
+  model.Add(NewSatParameters(params));
+  model.Add(NewFeasibleSolutionObserver(
+      [](const CpSolverResponse&) { ADD_FAILURE() << "Invalid incumbent"; }));
+  EXPECT_EQ(SolveCpModel(graph.proto, &model).status(),
+            CpSolverStatus::INFEASIBLE);
+}
+
+TEST(ColoringPrimalTest, RespectsObjectiveDomain) {
+  Coloring graph(3);
+  graph.Cycle(0, 3);
+  graph.proto.mutable_objective()->add_domain(0);
+  graph.proto.mutable_objective()->add_domain(2);
+  auto params = SolverParameters(0);
+  params.set_use_coloring_primal_heuristic(true);
+  Model model;
+  model.Add(NewSatParameters(params));
+  model.Add(NewFeasibleSolutionObserver(
+      [](const CpSolverResponse&) { ADD_FAILURE() << "Invalid incumbent"; }));
+  EXPECT_EQ(SolveCpModel(graph.proto, &model).status(),
+            CpSolverStatus::INFEASIBLE);
+}
+
+TEST(ColoringPrimalTest, SkipsUnsupportedInputsAndParameters) {
+  const auto check = [](const CpModelProto& proto, const SatParameters& params) {
+    Model model;
+    model.Add(NewSatParameters(params));
+    const auto response = SolveCpModel(proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_NE(response.solution_info(), "coloring_primal");
+    EXPECT_EQ(response.objective_value(), 3);
+    EXPECT_EQ(response.best_objective_bound(), 3);
+    EXPECT_TRUE(SolutionIsFeasible(proto, response.solution()));
+  };
+  Coloring graph(3);
+  graph.Cycle(0, 3);
+  auto params = SolverParameters(0);
+  check(graph.proto, params);
+  params.set_use_coloring_primal_heuristic(true);
+  Coloring slack(3, /*linear=*/false, /*permute=*/false, /*colors=*/4);
+  slack.Cycle(0, 3);
+  check(slack.proto, params);
+  CpModelProto hinted = graph.proto;
+  hinted.mutable_solution_hint()->add_vars(graph.X(0, 1));
+  hinted.mutable_solution_hint()->add_values(1);
+  check(hinted, params);
+  CpModelProto assumed = graph.proto;
+  assumed.add_assumptions(graph.X(0, 1));
+  check(assumed, params);
+  CpModelProto supplied = graph.proto;
+  supplied.mutable_symmetry();
+  check(supplied, params);
+  CpModelProto extra = graph.proto;
+  *extra.add_variables() = graph.proto.variables(0);
+  check(extra, params);
+  CpModelProto floating = graph.proto;
+  floating.clear_objective();
+  for (int j = 0; j < graph.m; ++j) {
+    floating.mutable_floating_point_objective()->add_vars(graph.Y(j));
+    floating.mutable_floating_point_objective()->add_coeffs(1.0);
+  }
+  check(floating, params);
+  params.set_use_optimization_hints(false);
+  check(graph.proto, params);
+  params.set_use_optimization_hints(true);
+  params.set_keep_all_feasible_solutions_in_presolve(true);
+  check(graph.proto, params);
+  params.set_keep_all_feasible_solutions_in_presolve(false);
+  params.set_fill_tightened_domains_in_response(true);
+  check(graph.proto, params);
+  params.set_fill_tightened_domains_in_response(false);
+  params.set_max_presolve_iterations(0);
+  check(graph.proto, params);
+  params.clear_max_presolve_iterations();
+  params.set_cp_model_presolve(false);
+  check(graph.proto, params);
+}
+
 TEST(ColoringCutsIntegrationTest, AllSwitchesWithoutSymmetryDetection) {
   for (int n : {3, 5}) {
     SCOPED_TRACE(n);
@@ -532,6 +701,7 @@ TEST(ColoringCutsIntegrationTest, EnumerateEveryActivation) {
   Model model;
   auto params = SolverParameters(kAll);
   params.set_enumerate_all_solutions(true);
+  params.set_use_coloring_primal_heuristic(true);
   model.Add(NewSatParameters(params));
   model.Add(NewFeasibleSolutionObserver([&](const CpSolverResponse& r) {
     EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
