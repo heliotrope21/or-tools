@@ -1515,6 +1515,7 @@ class LnsSolver : public SubSolver {
       local_params.clear_add_coloring_lower_bound();
       local_params.clear_add_coloring_forced_bound();
       local_params.clear_use_coloring_primal_heuristic();
+      local_params.clear_use_coloring_primal_with_slack();
       local_params.set_max_deterministic_time(
           std::numeric_limits<double>::infinity());
 
@@ -3086,13 +3087,21 @@ bool CpModelSolver::Presolve() {
   SOLVER_LOG(logger_, absl::StrFormat("Starting presolve at %.2fs",
                                       model_->GetOrCreate<WallTimer>()->Get()));
   shared_response_manager_->NotifyPresolveStart(*presolved_model_proto_);
-  // Use the original objective and variable indices before any postsolve
-  // mapping is installed. A failed attempt leaves the working copy untouched.
-  if (params_.use_coloring_primal_heuristic() &&
+  // We need a solution crush proto to crush the solution found in parallel of
+  // presolve, if any.
+  if (params_.cp_model_presolve() && params_.cp_model_direct_solve()) {
+    solution_crush_proto_ = std::make_unique<SolutionCrushProto>();
+  }
+  auto context = std::make_unique<PresolveContext>(
+      model_, presolved_model_proto_, mapping_proto_,
+      solution_crush_proto_.get());
+
+  // Use the original objective and indices before any variable remapping.
+  if ((params_.use_coloring_primal_heuristic() ||
+       params_.use_coloring_primal_with_slack()) &&
       presolved_model_proto_->has_objective() &&
       presolve_lrat_proof_handler_ == nullptr) {
-    const auto solution = FindOptimalColoring(
-        model_proto_, model_->GetOrCreate<TimeLimit>(), logger_);
+    const auto solution = FindOptimalColoring(model_proto_, context.get());
     if (!solution.empty()) {
       const IntegerValue value(
           ComputeInnerObjective(model_proto_.objective(), solution));
@@ -3105,15 +3114,6 @@ bool CpModelSolver::Presolve() {
       return false;
     }
   }
-  // We need a solution crush proto to crush the solution found in parallel of
-  // presolve, if any.
-  if (params_.cp_model_presolve() && params_.cp_model_direct_solve()) {
-    solution_crush_proto_ = std::make_unique<SolutionCrushProto>();
-  }
-  auto context = std::make_unique<PresolveContext>(
-      model_, presolved_model_proto_, mapping_proto_,
-      solution_crush_proto_.get());
-
   // Checks for hints early in case they are forced to be hard constraints.
   const FeasibilityStatus hint_status =
       MaybeFixVariablesToHintValue(context.get());

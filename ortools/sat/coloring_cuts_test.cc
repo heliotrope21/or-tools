@@ -593,6 +593,136 @@ TEST(ColoringPrimalTest, SkipsUnsupportedInputsAndParameters) {
   check(graph.proto, params);
 }
 
+TEST(ColoringPrimalTest, CertifiesSpareColumnsInPresolve) {
+  for (int k : {2, 3}) {
+    SCOPED_TRACE(k);
+    // More columns than vertices. Use either one edge or a triangle with
+    // a pendant vertex, with the row order independent of the column order.
+    Coloring graph(k == 2 ? 2 : 4, /*linear=*/k == 2, /*permute=*/true,
+                   /*colors=*/k + 3);
+    if (k == 3) graph.Cycle(0, 3);
+    auto* obj = graph.proto.mutable_objective();
+    for (int j = 0; j < graph.m; ++j) {
+      graph.Edge(1, k == 2 ? 0 : 3, j);
+      obj->set_coeffs(j, 2);
+    }
+    obj->set_scaling_factor(-0.5);
+    obj->set_offset(-20);
+    auto params = SolverParameters(k == 2 ? 0 : kForced);
+    EXPECT_FALSE(params.use_coloring_primal_with_slack());
+    params.set_use_coloring_primal_with_slack(true);
+    params.set_stop_after_presolve(true);
+    Model model;
+    model.Add(NewSatParameters(params));
+    double bound = 0;
+    model.Add(NewBestBoundCallback([&](double b) { bound = b; }));
+    const auto response = SolveCpModel(graph.proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_EQ(response.solution_info(), "coloring_primal");
+    EXPECT_EQ(response.num_branches(), 0);
+    EXPECT_EQ(response.objective_value(), 10 - k);
+    EXPECT_EQ(response.best_objective_bound(), 10 - k);
+    EXPECT_EQ(bound, 10 - k);
+    ASSERT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+    int active = 0;
+    for (int j = 0; j < graph.m; ++j) active += response.solution(graph.Y(j));
+    EXPECT_EQ(active, k);
+  }
+}
+
+TEST(ColoringPrimalTest, SpareColumnsRequireMatchingProofAndFeasibleSolution) {
+  const auto check = [](const CpModelProto& proto, int optimum) {
+    auto params = SolverParameters(kForced);
+    params.set_use_coloring_primal_with_slack(true);
+    Model model;
+    model.Add(NewSatParameters(params));
+    const auto response = SolveCpModel(proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_NE(response.solution_info(), "coloring_primal");
+    EXPECT_EQ(response.objective_value(), optimum);
+    EXPECT_EQ(response.best_objective_bound(), optimum);
+    EXPECT_TRUE(SolutionIsFeasible(proto, response.solution()));
+  };
+  Coloring odd(5, /*linear=*/true, /*permute=*/false, /*colors=*/4);
+  odd.Cycle(0, 5);
+  check(odd.proto, 3);  // A two-vertex clique cannot certify this coloring.
+
+  Coloring graph(3, /*linear=*/false, /*permute=*/false, /*colors=*/4);
+  graph.Cycle(0, 3);
+  CpModelProto restricted = graph.proto;
+  restricted.mutable_objective()->add_domain(4);
+  restricted.mutable_objective()->add_domain(4);
+  check(restricted, 4);
+  CpModelProto forbidden = graph.proto;
+  forbidden.add_constraints()->mutable_bool_or()->add_literals(
+      -graph.X(0, 0) - 1);
+  check(forbidden, 3);  // A different permutation is feasible.
+
+  CpModelProto weighted = graph.proto;
+  weighted.mutable_objective()->set_coeffs(0, 9);
+  check(weighted, 3);  // Greedily using the first column costs too much.
+  CpModelProto repeated = graph.proto;
+  repeated.mutable_objective()->set_vars(3, graph.Y(0));
+  check(repeated, 2);  // Column 3 is free and column 0 is charged twice.
+
+  // Removing the first column's edge witnesses allows all vertices to use
+  // it without activating any column. The other three triangles prove no LB.
+  for (int i = 2; i >= 0; --i) {
+    graph.proto.mutable_constraints()->DeleteSubrange(graph.n + i * graph.m, 1);
+  }
+  check(graph.proto, 0);
+}
+
+TEST(ColoringPrimalTest, FailedAttemptSharesTheGraphWithCuts) {
+  for (const int flags : {0, kForced, kAll}) {
+    SCOPED_TRACE(flags);
+    Coloring graph(5, /*linear=*/true);
+    graph.Cycle(0, 5);  // Two colors fail. The odd cycle still forces three.
+    auto params = SolverParameters(flags);
+    params.set_use_coloring_primal_with_slack(true);
+    Model model;
+    model.Add(NewSatParameters(params));
+    const auto response = SolveCpModel(graph.proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_EQ(response.objective_value(), 3);
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+    const auto& log = response.solve_log();
+    EXPECT_NE(log.find("[ColoringGraph] normalized"), std::string::npos);
+    EXPECT_EQ(log.find("[ColoringGraph] working"), std::string::npos);
+    EXPECT_EQ(log.find("[ColoringCuts]") != std::string::npos, flags != 0);
+    if (flags != 0) EXPECT_NE(log.find("bound=3 time="), std::string::npos);
+  }
+}
+
+TEST(ColoringPrimalTest, ReusesNormalizedEdgesWithZeroTerms) {
+  Coloring graph(3, /*linear=*/true);
+  graph.Cycle(0, 3);
+  for (int i = 3; i < graph.proto.constraints_size(); ++i) {
+    auto* edge = graph.proto.mutable_constraints(i)->mutable_linear();
+    edge->add_vars(graph.X(0, 0));
+    edge->add_coeffs(0);
+  }
+  auto params = SolverParameters(kForced);
+  params.set_use_coloring_primal_with_slack(true);
+  for (bool forbid_first : {false, true}) {
+    if (forbid_first) {
+      graph.proto.add_constraints()->mutable_bool_or()->add_literals(
+          -graph.X(0, 0) - 1);
+    }
+    Model model;
+    model.Add(NewSatParameters(params));
+    const auto response = SolveCpModel(graph.proto, &model);
+    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_EQ(response.objective_value(), 3);
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+    EXPECT_EQ(response.solution_info() == "coloring_primal", !forbid_first);
+    EXPECT_EQ(response.solve_log().find("[ColoringGraph] working"),
+              std::string::npos);
+    EXPECT_EQ(response.solve_log().find("bound=3 time=") != std::string::npos,
+              forbid_first);
+  }
+}
+
 TEST(ColoringCutsIntegrationTest, AllSwitchesWithoutSymmetryDetection) {
   for (int n : {3, 5}) {
     SCOPED_TRACE(n);

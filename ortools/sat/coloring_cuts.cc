@@ -110,8 +110,7 @@ bool FindRows(const CpModelProto& model, IsFreeBoolean is_free_boolean,
     matrix->first.push_back(vars.Get(0));
     if (++n > kMaxVertices) return false;
   }
-  // A single edge is already decisive for a two-color activation vector.
-  if (n < (accept_pair && m == 2 ? 2 : 3)) return false;
+  if (n < (accept_pair ? 2 : 3)) return false;
   matrix->cell.assign(n, std::vector<int>(m, -1));
   return true;
 }
@@ -195,17 +194,18 @@ bool RecoverGraph(const CpModelProto& model, IsFreeBoolean is_free_boolean,
 // Grow a clique from each start vertex. Every candidate is a neighbor of
 // all previous choices. Prefer high induced degree, then graph degree.
 Groups FindCliques(const Graph& adj, std::size_t target, TimeLimit* limit,
-                   int64_t* work) {
+                   int64_t* work, bool keep_largest = false) {
   Groups groups;
+  std::size_t minimum = keep_largest ? 3 : target;
   const int n = adj.size();
   for (int root = 0; root < n; ++root) {
     if (limit->LimitReached()) break;
     std::vector<int> clique = {root};
     auto candidates = adj[root];
     while (candidates.any()) {
-      // Bound-only search can discard partial cliques that cannot force
-      // every color. A zero target asks for the original full collection.
-      if (clique.size() + candidates.count() < target) break;
+      // In slack mode, only grow a clique if it can improve the best seed.
+      // A zero target with keep_largest=false collects all clique cuts.
+      if (clique.size() + candidates.count() < minimum) break;
       int best = -1;
       std::pair<int, int> score(-1, -1);
       *work += n;
@@ -221,10 +221,15 @@ Groups FindCliques(const Graph& adj, std::size_t target, TimeLimit* limit,
       clique.push_back(best);
       candidates &= adj[best];
     }
-    if (clique.size() < 3 || clique.size() < target) continue;
+    if (clique.size() < 3 || clique.size() < minimum) continue;
+    const bool reached = target > 0 && clique.size() >= target;
+    if (keep_largest) {
+      groups.clear();
+      minimum = clique.size() + 1;
+    }
     std::sort(clique.begin(), clique.end());
     groups.insert(std::move(clique));
-    if (target > 0) break;
+    if (reached) break;
   }
   return groups;
 }
@@ -300,13 +305,15 @@ std::vector<int64_t> GreedyColoring(const Matrix& matrix,
                                     const std::vector<int>& clique) {
   const int n = matrix.cell.size();
   const int m = matrix.activation.size();
+  const int k = clique.size();
+  if (k < 2 || k > m) return {};
   std::vector<int64_t> values(m * (n + 1), 0);
-  for (int y : matrix.activation) values[y] = 1;
+  for (int j = 0; j < k; ++j) values[matrix.activation[j]] = 1;
   std::vector<int> colors(n, -1);
   std::vector<int> count(n, 0);
   for (int step = 0; step < n; ++step) {
     int v = -1;
-    if (step < m) {
+    if (step < k) {
       v = clique[step];
     } else {
       std::tuple<int, int, int> best(-1, -1, 0);
@@ -327,8 +334,8 @@ std::vector<int64_t> GreedyColoring(const Matrix& matrix,
       if (colors[i] >= 0) forbidden.set(colors[i]);
     }
     int j = 0;
-    while (j < m && forbidden.test(j)) ++j;
-    if (j == m) return {};
+    while (j < k && forbidden.test(j)) ++j;
+    if (j == k) return {};
     colors[v] = j;
     // An isolated vertex has no edge-derived column mapping.
     const int x = matrix.adj[v].none() ? matrix.first[v] : matrix.cell[v][j];
@@ -337,15 +344,47 @@ std::vector<int64_t> GreedyColoring(const Matrix& matrix,
   return values;
 }
 
+// A single common edge suffices to certify two colors, even if more columns
+// are available. Keep pairs out of the triangle and odd-cycle cut machinery.
+std::vector<int> ColoringSeed(const Matrix& matrix, const Groups& cliques) {
+  if (!cliques.empty()) {
+    return *std::max_element(cliques.begin(), cliques.end(),
+                             [](const auto& a, const auto& b) {
+                               return a.size() < b.size();
+                             });
+  }
+  const int n = matrix.adj.size();
+  for (int i = 0; i < n; ++i) {
+    if (matrix.adj[i].none()) continue;
+    for (int j = i + 1; j < n; ++j) {
+      if (matrix.adj[i].test(j)) return {i, j};
+    }
+  }
+  return {};
+}
+
+ColoringCutStats ApplyColoringCuts(PresolveContext* context,
+                                   const Matrix& matrix, const Groups& cliques,
+                                   double start, int64_t work);
+
 }  // namespace
 
 std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
-                                         TimeLimit* limit, SolverLogger* logger) {
+                                         PresolveContext* context) {
+  const SatParameters& p = context->params();
+  const bool slack = p.use_coloring_primal_with_slack();
+  TimeLimit* const limit = context->time_limit();
   const auto& obj = model.objective();
   const int m = obj.vars_size();
   const int size = model.variables_size();
-  if (m < 3 || m > kMaxColors || size % m != 0 || size / m - 1 < m ||
-      size / m - 1 > kMaxVertices || model.constraints_size() > 500000 ||
+  // CopyModel removes zero terms and merges duplicates. In slack mode this
+  // is our only graph scan, so use these normalized rows even for cuts.
+  // The objective, Boolean eligibility and final check stay on the input.
+  const auto& rows = slack ? context->WorkingModel() : model;
+  if (m < 3 || m > kMaxColors || size % m != 0 ||
+      size / m - 1 < (slack ? 2 : m) || size / m - 1 > kMaxVertices ||
+      rows.variables_size() != size || rows.constraints_size() > 500000 ||
+      model.constraints_size() > 500000 ||
       obj.integer_scaling_factor() != 0 || obj.integer_before_offset() != 0 ||
       obj.integer_after_offset() != 0 || limit->LimitReached()) {
     return {};
@@ -365,29 +404,34 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
   }
 
   const double start = limit->GetElapsedTime();
+  SOLVER_LOG(context->logger(),
+             slack ? "[ColoringGraph] normalized" : "[ColoringGraph] original");
+  const bool all_cliques =
+      slack && (p.add_coloring_clique_cuts() || p.add_coloring_lower_bound());
+  const bool reuse = slack && (all_cliques || p.add_coloring_forced_bound() ||
+                               p.add_coloring_odd_cycle_cuts());
+  Groups cliques;
   double dtime = 0;
   auto charge = [&](int64_t work) {
     dtime += 1e-8 * work;
     limit->AdvanceDeterministicTime(1e-8 * work);
   };
+  const bool found = RecoverGraph(rows, is_boolean, slack, &matrix);
+  charge(2LL * rows.constraints_size() + size);
   auto attempt = [&]() -> std::vector<int64_t> {
-    const bool found =
-        RecoverGraph(model, is_boolean, /*accept_pair=*/false, &matrix);
-    charge(2LL * model.constraints_size() + size);
-    const int n = matrix.cell.size();
-    if (!found || size != m * (n + 1) || limit->LimitReached()) return {};
-
-    // For every column j, at most y[j] vertices of this clique can use
-    // that column. Its m exactly-one rows therefore imply m <= sum(y).
-    // Every feasible assignment has the same entire objective vector.
+    if (!found || limit->LimitReached()) return {};
     int64_t work = 0;
-    const Groups cliques = FindCliques(matrix.adj, m, limit, &work);
+    cliques = FindCliques(matrix.adj, all_cliques ? 0 : m, limit, &work,
+                          /*keep_largest=*/slack && !all_cliques);
     charge(work);
-    if (cliques.empty() || cliques.begin()->size() != m ||
-        limit->LimitReached()) {
-      return {};
-    }
-    auto solution = GreedyColoring(matrix, *cliques.begin());
+    const int n = matrix.cell.size();
+    if (size != m * (n + 1) || limit->LimitReached()) return {};
+    if (!slack && cliques.empty()) return {};
+    // In each column j at most y[j] vertices of this same clique can be
+    // assigned. Summing all k exactly-one rows proves k <= sum(y). With
+    // distinct activations and equal positive costs, attaining k is optimal.
+    const std::vector<int> seed = ColoringSeed(matrix, cliques);
+    auto solution = GreedyColoring(matrix, seed);
     charge(2LL * n * n);
     if (solution.empty() || limit->LimitReached()) return {};
     // Check the original domains, all side constraints and objective domain.
@@ -398,8 +442,18 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
     return solution;
   };
   auto result = attempt();
-  SOLVER_LOG(logger, "[ColoringPrimal] time=", limit->GetElapsedTime() - start,
-             " dtime=", dtime, " verified=", !result.empty());
+  SOLVER_LOG(context->logger(), "[ColoringPrimal] time=",
+             limit->GetElapsedTime() - start, " dtime=", dtime,
+             " verified=", !result.empty());
+  if (reuse && result.empty()) {
+    // CopyModel preserves the original variable indices. Add only redundant
+    // rows here, before fixed variables can be removed. No graph, indices or
+    // failed candidate survive the call. A negative scan is also final.
+    context->coloring_cuts_processed = true;
+    if (found && !limit->LimitReached()) {
+      ApplyColoringCuts(context, matrix, cliques, limit->GetElapsedTime(), 0);
+    }
+  }
   return result;
 }
 
@@ -412,7 +466,8 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   const bool bound = p.add_coloring_lower_bound() || forced_only;
   ColoringCutStats stats;
   TimeLimit* limit = context->time_limit();
-  if ((!clique && !odd && !bound) || !p.cp_model_presolve() ||
+  if (context->coloring_cuts_processed || (!clique && !odd && !bound) ||
+      !p.cp_model_presolve() ||
       p.max_presolve_iterations() == 0 || p.cp_model_pure_sat_presolve() ||
       p.cp_model_direct_solve() || context->lrat_proof_handler != nullptr ||
       context->WorkingModel().has_symmetry() || context->NumVariables() > 200000 ||
@@ -421,14 +476,37 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   }
   const double start = limit->GetElapsedTime();
   Matrix matrix;
-  if (!FindActivations(*context, &matrix) ||
-      !RecoverGraph(context->WorkingModel(),
+  if (!FindActivations(*context, &matrix)) return stats;
+  SOLVER_LOG(context->logger(), "[ColoringGraph] working");
+  if (!RecoverGraph(context->WorkingModel(),
                     [&](int v) { return FreeBoolean(*context, v); },
-                    p.add_coloring_forced_bound(), &matrix) ||
+                    p.add_coloring_forced_bound() && matrix.activation.size() == 2,
+                    &matrix) ||
       limit->LimitReached()) {
     return stats;
   }
   int64_t work = 2LL * context->NumConstraints() + context->NumVariables();
+  Groups cliques;
+  if (clique || bound) {
+    const int target = forced_only && !clique ? matrix.activation.size() : 0;
+    cliques = FindCliques(matrix.adj, target, limit, &work);
+  }
+  return ApplyColoringCuts(context, matrix, cliques, start, work);
+}
+
+namespace {
+
+ColoringCutStats ApplyColoringCuts(PresolveContext* context,
+                                   const Matrix& matrix, const Groups& cliques,
+                                   double start, int64_t work) {
+  const SatParameters& p = context->params();
+  const bool clique = p.add_coloring_clique_cuts();
+  const bool odd = p.add_coloring_odd_cycle_cuts();
+  const bool forced_only =
+      p.add_coloring_forced_bound() && !p.add_coloring_lower_bound();
+  const bool bound = p.add_coloring_lower_bound() || forced_only;
+  ColoringCutStats stats;
+  TimeLimit* limit = context->time_limit();
   const int m = matrix.activation.size();
   // RecoverGraph() witnessed at least one edge in every column. Summing
   // that edge across columns forces both activations when m == 2.
@@ -455,10 +533,7 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
       *count += m;
     }
   };
-  Groups cliques;
   if (clique || bound) {
-    const int target = forced_only && !clique ? m : 0;
-    cliques = FindCliques(matrix.adj, target, limit, &work);
     process(cliques, true, clique, &stats.clique_rows);
   }
   // Prefer clique rows when both families are requested. Any triangle
@@ -491,4 +566,5 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   return stats;
 }
 
+}  // namespace
 }  // namespace operations_research::sat

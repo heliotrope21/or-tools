@@ -1,0 +1,116 @@
+{
+  "manifest_sha256": "9a1cfe08e20815f0d5459d79d42213a8b9c97fcc54c694fd9171d15b14fdc674",
+  "design": "Q requests forced bound and feasibility-only lex with the new slack heuristic. S requests the heuristic alone. One maximum-cardinality greedy attempt seeded by the first largest greedy clique up to the palette size. Reuse the graph once for enabled cuts if unsuccessful. No per-family exceptions or retries.",
+  "primary": "Blind Q-A and Q-P on identical original CP protos, seeds and limits. Missing or worse status, incumbent or effective dual bound is a regression. Preserve the previous missing-bound rule. A single such event vetoes default activation. No extrapolation from a finite test.",
+  "timing": "Single worker. 60 s cap per run. Rotate arms. Report shift-1 geometric means. Serial repeat all new model-seed combinations solved by every arm for proof speed. Other cohorts are controls, not blind.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "P": [
+      "Hybrid",
+      24
+    ],
+    "S": [
+      "Baseline",
+      32
+    ],
+    "Q": [
+      "Hybrid",
+      40
+    ]
+  },
+  "suites": {
+    "blind": {
+      "arms": [
+        "A",
+        "P",
+        "S",
+        "Q"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "prior": {
+      "arms": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "fresh": {
+      "arms": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "holdout": {
+      "arms": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 0.5
+    },
+    "focus": {
+      "arms": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "proof": {
+      "arms": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 40
+    }
+  }
+}

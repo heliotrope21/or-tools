@@ -1,0 +1,74 @@
+--- a/ortools/sat/coloring_cuts.cc
++++ b/ortools/sat/coloring_cuts.cc
+@@ -378,12 +378,7 @@
+   const int m = obj.vars_size();
+   const int size = model.variables_size();
+-  // CopyModel removes zero terms and merges duplicates. In slack mode this
+-  // is our only graph scan, so use these normalized rows even for cuts.
+-  // The objective, Boolean eligibility and final check stay on the input.
+-  const auto& rows = slack ? context->WorkingModel() : model;
+   if (m < 3 || m > kMaxColors || size % m != 0 ||
+-      size / m - 1 < (slack ? 2 : m) || size / m - 1 > kMaxVertices ||
+-      rows.variables_size() != size || rows.constraints_size() > 500000 ||
+-      model.constraints_size() > 500000 ||
++      size / m - 1 < (slack ? 2 : m) ||
++      size / m - 1 > kMaxVertices || model.constraints_size() > 500000 ||
+       obj.integer_scaling_factor() != 0 || obj.integer_before_offset() != 0 ||
+       obj.integer_after_offset() != 0 || limit->LimitReached()) {
+@@ -406,5 +401,4 @@
+   const double start = limit->GetElapsedTime();
+-  SOLVER_LOG(context->logger(),
+-             slack ? "[ColoringGraph] normalized" : "[ColoringGraph] original");
++  SOLVER_LOG(context->logger(), "[ColoringGraph] original");
+   const bool all_cliques =
+       slack && (p.add_coloring_clique_cuts() || p.add_coloring_lower_bound());
+@@ -417,6 +411,6 @@
+     limit->AdvanceDeterministicTime(1e-8 * work);
+   };
+-  const bool found = RecoverGraph(rows, is_boolean, slack, &matrix);
+-  charge(2LL * rows.constraints_size() + size);
++  const bool found = RecoverGraph(model, is_boolean, slack, &matrix);
++  charge(2LL * model.constraints_size() + size);
+   auto attempt = [&]() -> std::vector<int64_t> {
+     if (!found || limit->LimitReached()) return {};
+--- a/ortools/sat/coloring_cuts_test.cc
++++ b/ortools/sat/coloring_cuts_test.cc
+@@ -688,37 +688,8 @@
+     EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+     const auto& log = response.solve_log();
+-    EXPECT_NE(log.find("[ColoringGraph] normalized"), std::string::npos);
++    EXPECT_NE(log.find("[ColoringGraph] original"), std::string::npos);
+     EXPECT_EQ(log.find("[ColoringGraph] working"), std::string::npos);
+     EXPECT_EQ(log.find("[ColoringCuts]") != std::string::npos, flags != 0);
+     if (flags != 0) EXPECT_NE(log.find("bound=3 time="), std::string::npos);
+-  }
+-}
+-
+-TEST(ColoringPrimalTest, ReusesNormalizedEdgesWithZeroTerms) {
+-  Coloring graph(3, /*linear=*/true);
+-  graph.Cycle(0, 3);
+-  for (int i = 3; i < graph.proto.constraints_size(); ++i) {
+-    auto* edge = graph.proto.mutable_constraints(i)->mutable_linear();
+-    edge->add_vars(graph.X(0, 0));
+-    edge->add_coeffs(0);
+-  }
+-  auto params = SolverParameters(kForced);
+-  params.set_use_coloring_primal_with_slack(true);
+-  for (bool forbid_first : {false, true}) {
+-    if (forbid_first) {
+-      graph.proto.add_constraints()->mutable_bool_or()->add_literals(
+-          -graph.X(0, 0) - 1);
+-    }
+-    Model model;
+-    model.Add(NewSatParameters(params));
+-    const auto response = SolveCpModel(graph.proto, &model);
+-    ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+-    EXPECT_EQ(response.objective_value(), 3);
+-    EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+-    EXPECT_EQ(response.solution_info() == "coloring_primal", !forbid_first);
+-    EXPECT_EQ(response.solve_log().find("[ColoringGraph] working"),
+-              std::string::npos);
+-    EXPECT_EQ(response.solve_log().find("bound=3 time=") != std::string::npos,
+-              forbid_first);
+   }
+ }

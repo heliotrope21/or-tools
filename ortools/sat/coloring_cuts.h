@@ -19,8 +19,6 @@
 
 #include "ortools/sat/cp_model.pb.h"
 #include "ortools/sat/presolve_context.h"
-#include "ortools/util/logging.h"
-#include "ortools/util/time_limit.h"
 
 namespace operations_research::sat {
 
@@ -36,11 +34,11 @@ struct ColoringCutStats {
 // that use more colors than necessary. No orbit or objective fixing is done.
 ColoringCutStats AddColoringCuts(PresolveContext* context);
 
-// On a validated input proto, return a complete feasible coloring only if
-// a clique forces all objective variables to one. Otherwise return empty.
-// The values use original indices, before presolve and postsolve mappings.
+// On a validated input and its initial copy, before any variable remapping,
+// return a complete feasible coloring only if it attains a clique lower bound.
+// In slack mode, reuse the same evidence for requested cuts on failure.
 std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
-                                         TimeLimit* limit, SolverLogger* logger);
+                                         PresolveContext* context);
 
 }  // namespace operations_research::sat
 

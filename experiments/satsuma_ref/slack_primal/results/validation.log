@@ -1,0 +1,11 @@
+blind 1236 runs, 1236 solutions, 219 early in Q
+prior 1044 runs, 969 solutions, 246 early in Q
+fresh 198 runs, 165 solutions, 39 early in Q
+holdout 414 runs, 321 solutions, 12 early in Q
+screen 594 runs, 201 solutions, 0 early in Q
+focus 27 runs, 0 solutions, 0 early in Q
+proof 9 runs, 0 solutions, 0 early in Q
+485 distinct models, 3522 frozen runs, 2892 solutions verified
+results 3831 pairs, 6 regressions across all comparisons 0 Q vs A or P
+normalized 3831 pairs, 6 regressions across all comparisons 0 Q vs A or P
+1380 normalized runs, 78 changed records, 0 changes other than deterministic time

@@ -2113,8 +2113,10 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
     params->clear_add_coloring_lower_bound();
     params->clear_add_coloring_forced_bound();
     params->clear_use_coloring_primal_heuristic();
+    params->clear_use_coloring_primal_with_slack();
   }
-  if (params->use_coloring_primal_heuristic() &&
+  if ((params->use_coloring_primal_heuristic() ||
+       params->use_coloring_primal_with_slack()) &&
       (!model_proto.has_objective() || model_proto.has_solution_hint() ||
        !model_proto.assumptions().empty() || params->enumerate_all_solutions() ||
        params->keep_all_feasible_solutions_in_presolve() ||
@@ -2124,6 +2126,7 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
        !params->cp_model_presolve() || params->max_presolve_iterations() == 0 ||
        params->cp_model_pure_sat_presolve())) {
     params->clear_use_coloring_primal_heuristic();
+    params->clear_use_coloring_primal_with_slack();
   }
 
   // Check the input before copying can clear symmetry, hints or assumptions.

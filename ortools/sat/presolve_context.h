@@ -1088,6 +1088,10 @@ class PresolveContext {
   // applicable, during the pure SAT presolve.
   LratProofHandler* lrat_proof_handler = nullptr;
 
+  // The early coloring heuristic may have already handled the requested
+  // cuts before any variable remapping. Do not identify the graph twice.
+  bool coloring_cuts_processed = false;
+
   // Number of "rules" applied. This should be equal to the sum of all numbers
   // in stats_by_rule_name. This is used to decide if we should do one more pass
   // of the presolve or not. Note that depending on the presolve transformation,
