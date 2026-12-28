@@ -35,10 +35,14 @@ struct ColoringCutStats {
 ColoringCutStats AddColoringCuts(PresolveContext* context);
 
 // On a validated input and its initial copy, before any variable remapping,
-// return a complete feasible coloring only if it attains a clique lower bound.
+// return a complete feasible coloring only if it attains a proven lower bound
+// from a clique or from exhaustive exclusions on the common graph.
 // In slack mode, reuse the same evidence for requested cuts on failure.
+// A positive deferred_bound is an activation count certified on the graph
+// but not injected into the working LP. Publish it after the search.
 std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
-                                         PresolveContext* context);
+                                         PresolveContext* context,
+                                         int* deferred_bound);
 
 }  // namespace operations_research::sat
 

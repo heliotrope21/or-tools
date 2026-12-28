@@ -1,0 +1,2 @@
+{"suite": "prior", "name": "1-FullIns_3-general", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 33, "trace": "[ColoringBound] seed=3 lower=4 nodes=33 found=1 time=1.1e-05 dtime=3.187e-05"}
+{"suite": "prior", "name": "MANN_a9-general", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 429, "trace": "[ColoringBound] seed=16 lower=18 nodes=429 found=1 time=0.000162 dtime=0.00066211"}

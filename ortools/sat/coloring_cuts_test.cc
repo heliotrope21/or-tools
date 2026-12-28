@@ -813,6 +813,167 @@ TEST(ColoringPrimalTest, RetryChecksEveryCandidateAndRespectsGuards) {
   }
 }
 
+TEST(ColoringPrimalTest, KempeExchangeAfterFourFailedStarts) {
+  // At vertex 5 exchange colors 0 and 2 in the component {6, 8, 9}.
+  Coloring graph(10, true, false, 5);
+  const std::vector<std::pair<int, int>> edges = {
+      {0, 1}, {0, 7}, {1, 6}, {1, 7}, {1, 9}, {2, 6}, {2, 8}, {2, 9},
+      {3, 4}, {3, 5}, {3, 6}, {3, 7}, {3, 8}, {5, 7}, {5, 9}, {6, 8},
+      {6, 9}};
+  for (auto [i, j] : edges) {
+    for (int c = 0; c < graph.m; ++c) graph.Edge(i, j, c);
+  }
+  auto params = SolverParameters(0);
+  EXPECT_FALSE(params.use_coloring_kempe());
+  EXPECT_FALSE(params.add_coloring_search_bound());
+  params.set_use_coloring_primal_with_slack(true);
+  params.set_coloring_primal_retry_level(3);
+  params.set_stop_after_presolve(true);
+  auto solve = [&]() {
+    Model model;
+    model.Add(NewSatParameters(params));
+    return SolveCpModel(graph.proto, &model);
+  };
+  EXPECT_NE(solve().solution_info(), "coloring_primal");
+  params.set_use_coloring_kempe(true);
+  auto r = solve();
+  ASSERT_EQ(r.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_EQ(r.solution_info(), "coloring_primal");
+  EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+  EXPECT_EQ(r.objective_value(), 3);
+  EXPECT_EQ(r.best_objective_bound(), 3);
+  EXPECT_EQ(r.num_branches(), 0);
+  EXPECT_NE(r.solve_log().find("tries=1 swaps=1 winner=1"), std::string::npos);
+  EXPECT_EQ(r.solve_log().find("[ColoringBound]"), std::string::npos);
+  // The first two palettes cannot give the same verified solution.
+  graph.proto.add_constraints()->mutable_bool_or()->add_literals(
+      -graph.X(0, 0) - 1);
+  r = solve();
+  ASSERT_EQ(r.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+  EXPECT_NE(r.solve_log().find("tries=3 swaps=2 winner=3"), std::string::npos);
+  params.clear_use_coloring_primal_with_slack();
+  params.clear_coloring_primal_retry_level();
+  EXPECT_EQ(solve().solution_info(), "coloring_primal");
+  graph.proto.mutable_solution_hint()->add_vars(graph.Y(0));
+  graph.proto.mutable_solution_hint()->add_values(1);
+  EXPECT_EQ(solve().solve_log().find("[ColoringKempe]"), std::string::npos);
+}
+
+TEST(ColoringCutsTest, SearchIndependentlyExcludesTooFewColors) {
+  // A 5-cycle joined to zero, one or two universal vertices has clique
+  // number 2+h and chromatic number 3+h, even with spare columns.
+  for (int h : {0, 1, 2}) {
+    Coloring graph(5 + h, true, true, 6);
+    graph.Cycle(0, 5);
+    for (int i = 5; i < graph.n; ++i) {
+      for (int j = 0; j < i; ++j) {
+        for (int c = 0; c < graph.m; ++c) graph.Edge(j, i, c);
+      }
+    }
+    CpModelProto copy = graph.proto;
+    Model model;
+    model.GetOrCreate<SatParameters>()->set_add_coloring_search_bound(true);
+    CpModelProto mapping;
+    PresolveContext context(&model, &copy, &mapping);
+    ASSERT_EQ(context.InitializeNewDomains(), kOk);
+    context.ReadObjectiveFromProto();
+    const auto stats = AddColoringCuts(&context);
+    EXPECT_EQ(stats.lower_bound, 3 + h);
+    ASSERT_EQ(copy.constraints_size(), graph.proto.constraints_size() + 1);
+    EXPECT_EQ(copy.constraints(copy.constraints_size() - 1).linear().domain(0),
+              3 + h);
+    auto params = SolverParameters(0);
+    params.set_add_coloring_search_bound(true);
+    params.set_use_coloring_primal_with_slack(true);
+    params.set_stop_after_presolve(true);
+    Model solve;
+    solve.Add(NewSatParameters(params));
+    const auto r = SolveCpModel(graph.proto, &solve);
+    ASSERT_EQ(r.status(), CpSolverStatus::OPTIMAL);
+    EXPECT_EQ(r.solution_info(), "coloring_primal");
+    EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+    EXPECT_EQ(r.objective_value(), 3 + h);
+    EXPECT_EQ(r.best_objective_bound(), 3 + h);
+    EXPECT_EQ(r.num_branches(), 0);
+    EXPECT_EQ(r.solve_log().find("[ColoringKempe]"), std::string::npos);
+  }
+}
+
+TEST(ColoringCutsTest, SearchBoundSurvivesFailedOrIncompleteAssignments) {
+  Coloring graph(5, true, false, 4);
+  graph.Cycle(0, 5);
+  auto params = SolverParameters(0);
+  params.set_add_coloring_search_bound(true);
+  params.set_use_coloring_kempe(true);
+  auto solve = [&]() {
+    Model model;
+    model.Add(NewSatParameters(params));
+    return SolveCpModel(graph.proto, &model);
+  };
+  // An abstract graph solution using three colors violates this objective.
+  graph.proto.mutable_objective()->add_domain(4);
+  graph.proto.mutable_objective()->add_domain(4);
+  auto r = solve();
+  ASSERT_EQ(r.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_NE(r.solution_info(), "coloring_primal");
+  EXPECT_EQ(r.objective_value(), 4);
+  EXPECT_NE(r.solve_log().find("seed=2 lower=3"), std::string::npos);
+  graph.proto.mutable_objective()->clear_domain();
+  for (int i = 0; i < 4; ++i) {
+    auto* var = graph.proto.add_variables();
+    var->add_domain(0);
+    var->add_domain(1);
+  }
+  r = solve();
+  EXPECT_NE(r.solution_info(), "coloring_primal");
+  EXPECT_NE(r.solve_log().find("odd=0 bound=3"), std::string::npos);
+  EXPECT_EQ(r.objective_value(), 3);
+}
+
+TEST(ColoringCutsTest, InterruptedGraphSearchKeepsCertifiedScaledBound) {
+  // Mycielski lifts of C5 preserve the largest clique of size two and
+  // increase the chromatic number by one at each step.
+  int n = 5;
+  std::vector<std::pair<int, int>> edges = {
+      {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0, 4}};
+  for (int step = 0; step < 4; ++step) {
+    const int count = edges.size();
+    for (int i = 0; i < count; ++i) {
+      const auto [a, b] = edges[i];
+      edges.emplace_back(a, b + n);
+      edges.emplace_back(b, a + n);
+    }
+    for (int i = n; i < 2 * n; ++i) edges.emplace_back(i, 2 * n);
+    n = 2 * n + 1;
+  }
+  Coloring graph(n, true, false, 9);
+  for (auto [a, b] : edges) {
+    for (int j = 0; j < graph.m; ++j) graph.Edge(a, b, j);
+  }
+  auto* obj = graph.proto.mutable_objective();
+  for (int j = 0; j < graph.m; ++j) obj->set_coeffs(j, 3);
+  obj->set_offset(2);
+  for (double scale : {2.0, -2.0}) {
+    obj->set_scaling_factor(scale);
+    auto params = SolverParameters(kForced);
+    params.set_use_coloring_primal_with_slack(true);
+    params.set_add_coloring_search_bound(true);
+    params.set_stop_after_presolve(true);
+    Model model;
+    model.Add(NewSatParameters(params));
+    const auto r = SolveCpModel(graph.proto, &model);
+    EXPECT_EQ(r.status(), CpSolverStatus::UNKNOWN);
+    EXPECT_NE(r.solve_log().find("nodes=512 found=0"), std::string::npos);
+    EXPECT_NE(r.solve_log().find("odd=0 bound=0"), std::string::npos);
+    // Three colors are impossible. The partial search cannot exclude seven.
+    EXPECT_GE(r.inner_objective_lower_bound(), 3 * 4);
+    EXPECT_LE(r.inner_objective_lower_bound(), 3 * 7);
+    EXPECT_EQ(r.best_objective_bound(),
+              scale * (2 + r.inner_objective_lower_bound()));
+  }
+}
+
 TEST(ColoringCutsIntegrationTest, AllSwitchesWithoutSymmetryDetection) {
   for (int n : {3, 5}) {
     SCOPED_TRACE(n);

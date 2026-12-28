@@ -1,0 +1,11 @@
+{"suite": "holdout", "name": "DSJC125.1", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=4 lower=5 nodes=512 found=0 time=0.000495 dtime=0.00195041"}
+{"suite": "holdout", "name": "DSJC125.5", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=10 lower=11 nodes=512 found=0 time=0.000795 dtime=0.00198867"}
+{"suite": "holdout", "name": "DSJC125.9", "dt": 2, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=34 lower=35 nodes=512 found=0 time=0.000546 dtime=0.0021413"}
+{"suite": "holdout", "name": "myciel4", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=2 lower=4 nodes=512 found=0 time=0.000137 dtime=0.00037392"}
+{"suite": "holdout", "name": "myciel5", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=2 lower=4 nodes=512 found=0 time=0.000247 dtime=0.000743"}
+{"suite": "holdout", "name": "myciel6", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=2 lower=4 nodes=512 found=0 time=0.000431 dtime=0.00148116"}
+{"suite": "holdout", "name": "queen10_10", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=10 lower=10 nodes=512 found=0 time=0.000558 dtime=0.0015972"}
+{"suite": "holdout", "name": "queen6_6", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=6 lower=7 nodes=512 found=0 time=0.000254 dtime=0.0005891"}
+{"suite": "holdout", "name": "queen7_7", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=7 lower=7 nodes=512 found=0 time=0.000325 dtime=0.00079191"}
+{"suite": "holdout", "name": "queen8_8", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=8 lower=8 nodes=512 found=0 time=0.000388 dtime=0.00102912"}
+{"suite": "holdout", "name": "queen9_9", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=9 lower=9 nodes=512 found=0 time=0.000511 dtime=0.00129753"}

@@ -360,12 +360,62 @@ std::vector<int64_t> GreedyColoring(const Matrix& matrix,
   return ColoringValues(matrix, colors, k, /*offset=*/0);
 }
 
+// Free color c at v by swapping whole connected components of the graph
+// induced by c and d. Start from *all* c-neighbors, not just the first one.
+// Reject the exchange if it would move a seed vertex or introduce a new
+// c-neighbor. Do not mutate the assignment until the entire union is known.
+struct KempeStats {
+  int pairs = 0;
+  int swaps = 0;
+};
+
+template <typename Assign>
+int FreeColorByExchange(const Graph& adj, int v, int k,
+                        const std::bitset<kMaxVertices>& fixed,
+                        const std::vector<int>& colors, Assign assign,
+                        TimeLimit* limit, int64_t* work, KempeStats* stats) {
+  const int n = colors.size();
+  std::vector<std::bitset<kMaxVertices>> classes(k);
+  *work += n + k;
+  for (int i = 0; i < n; ++i) {
+    if (colors[i] >= 0) classes[colors[i]].set(i);
+  }
+  for (int c = 0; c < k; ++c) {
+    for (int d = 0; d < k; ++d) {
+      if (c == d) continue;
+      if (stats->pairs >= 64 || limit->LimitReached()) return -1;
+      ++stats->pairs;
+      const auto both = classes[c] | classes[d];
+      const auto avoid = fixed | (classes[d] & adj[v]);
+      auto component = classes[c] & adj[v];
+      auto frontier = component;
+      while (frontier.any() && (component & avoid).none()) {
+        std::bitset<kMaxVertices> next;
+        *work += n;
+        for (int u = 0; u < n; ++u) {
+          if (frontier.test(u)) next |= adj[u];
+        }
+        frontier = next & both & ~component;
+        component |= frontier;
+      }
+      if ((component & avoid).any()) continue;
+      for (int u = 0; u < n; ++u) {
+        if (component.test(u)) assign(u, colors[u] == c ? d : c);
+      }
+      ++stats->swaps;
+      return c;
+    }
+  }
+  return -1;
+}
+
 // DSATUR counts distinct neighboring colors, not colored neighbors. Keep
 // multiplicities so that moving a blocker removes a forbidden color exactly
 // when the last neighbor of that color moves. All state is local to a start.
 std::vector<int64_t> SaturationColoring(
     const Matrix& matrix, const std::vector<int>& seed, int start,
-    bool allow_repairs, TimeLimit* limit, int64_t* work, int* repairs) {
+    bool allow_repairs, TimeLimit* limit, int64_t* work, int* repairs,
+    KempeStats* kempe = nullptr) {
   const int n = matrix.cell.size();
   const int k = seed.size();
   constexpr int kMaxRepairs = 4;
@@ -443,6 +493,10 @@ std::vector<int64_t> SaturationColoring(
         break;
       }
     }
+    if (color < 0 && kempe != nullptr && kempe->swaps < 4) {
+      color = FreeColorByExchange(matrix.adj, v, k, fixed, colors, assign,
+                                  limit, work, kempe);
+    }
     if (color < 0) return {};
     assign(v, color);
   }
@@ -469,14 +523,118 @@ std::vector<int> ColoringSeed(const Matrix& matrix, const Groups& cliques) {
   return {};
 }
 
+// A coloring of the matrix projects to a coloring of the common graph with
+// at most sum(y) colors. The converse need not hold. Ignore all side rows
+// here, so that relabeling the abstract colors is always safe.
+enum class Decision { kFeasible, kImpossible, kInterrupted };
+
+struct ColorSearch {
+  const Graph& adj;
+  TimeLimit* limit;
+  int nodes = 0;
+  double dtime = 0;
+  std::vector<int> colors;
+  std::vector<std::bitset<kMaxColors>> forbidden;
+
+  void Assign(int v, int c, std::bitset<kMaxVertices>* changed) {
+    colors[v] = c;
+    for (int u = 0; u < adj.size(); ++u) {
+      if (!adj[v].test(u) || colors[u] >= 0 || forbidden[u].test(c)) continue;
+      changed->set(u);
+      forbidden[u].set(c);
+    }
+  }
+
+  Decision Visit(int used, int k) {
+    if (nodes >= 512 || limit->LimitReached()) return Decision::kInterrupted;
+    ++nodes;
+    const int n = adj.size();
+    // Account for selection, assignment and rollback even on a dead end.
+    const double cost = 1e-8 * (3 * n + k);
+    dtime += cost;
+    limit->AdvanceDeterministicTime(cost);
+    int v = -1;
+    std::pair<int, int> best(-1, -1);
+    for (int i = 0; i < n; ++i) {
+      if (colors[i] >= 0) continue;
+      const std::pair<int, int> score(forbidden[i].count(), adj[i].count());
+      if (score.first == k) return Decision::kImpossible;
+      if (score > best) {
+        best = score;
+        v = i;
+      }
+    }
+    if (v == -1) return Decision::kFeasible;
+    // The first unused label represents every as-yet unused label.
+    for (int c = 0; c < std::min(used + 1, k); ++c) {
+      if (forbidden[v].test(c)) continue;
+      std::bitset<kMaxVertices> changed;
+      Assign(v, c, &changed);
+      const Decision outcome = Visit(std::max(used, c + 1), k);
+      if (outcome != Decision::kImpossible) return outcome;
+      colors[v] = -1;
+      for (int u = 0; u < n; ++u) {
+        if (changed.test(u)) forbidden[u].reset(c);
+      }
+    }
+    return Decision::kImpossible;
+  }
+};
+
+struct BoundResult {
+  int lower = 0;
+  double dtime = 0;
+  std::vector<int> colors;
+};
+
+BoundResult SearchColorBound(PresolveContext* context, const Matrix& matrix,
+                             const std::vector<int>& seed) {
+  TimeLimit* limit = context->time_limit();
+  const int n = matrix.adj.size();
+  const int m = matrix.activation.size();
+  const int initial = seed.size();
+  if (initial < 2 || limit->LimitReached()) return {};
+  const double start = limit->GetElapsedTime();
+  ColorSearch search{matrix.adj, limit, 0, 0, std::vector<int>(n, -1),
+                     std::vector<std::bitset<kMaxColors>>(n)};
+  Decision outcome = Decision::kInterrupted;
+  int lower = initial;
+  if (initial <= m) {
+    // All vertices of this clique have different colors. Fix the names of
+    // those colors just once. An exhausted search restores the seed state.
+    std::bitset<kMaxVertices> ignored;
+    for (int i = 0; i < initial; ++i) search.Assign(seed[i], i, &ignored);
+    search.dtime = 1e-8 * n * initial;
+    limit->AdvanceDeterministicTime(search.dtime);
+    while (lower <= m) {
+      outcome = search.Visit(initial, lower);
+      if (outcome != Decision::kImpossible) break;
+      ++lower;
+    }
+  }
+  const bool found = outcome == Decision::kFeasible && !limit->LimitReached();
+  SOLVER_LOG(context->logger(), "[ColoringBound] seed=", initial,
+             " lower=", lower, " nodes=", search.nodes, " found=", found,
+             " time=", limit->GetElapsedTime() - start,
+             " dtime=", search.dtime);
+  BoundResult result;
+  result.lower = lower;
+  result.dtime = search.dtime;
+  if (found) result.colors = std::move(search.colors);
+  return result;
+}
+
 ColoringCutStats ApplyColoringCuts(PresolveContext* context,
                                    const Matrix& matrix, const Groups& cliques,
-                                   double start, int64_t work);
+                                   double start, int64_t work, int extra_bound,
+                                   double prepaid = 0);
 
 }  // namespace
 
 std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
-                                         PresolveContext* context) {
+                                         PresolveContext* context,
+                                         int* deferred_bound) {
+  *deferred_bound = 0;
   const SatParameters& p = context->params();
   const bool slack = p.use_coloring_primal_with_slack();
   TimeLimit* const limit = context->time_limit();
@@ -514,8 +672,10 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
              slack ? "[ColoringGraph] normalized" : "[ColoringGraph] original");
   const bool all_cliques =
       slack && (p.add_coloring_clique_cuts() || p.add_coloring_lower_bound());
+  const bool search = p.add_coloring_search_bound();
   const bool reuse = slack && (all_cliques || p.add_coloring_forced_bound() ||
-                               p.add_coloring_odd_cycle_cuts());
+                               p.add_coloring_odd_cycle_cuts() || search);
+  int extra_bound = 0;
   Groups cliques;
   double dtime = 0;
   auto charge = [&](int64_t work) {
@@ -531,7 +691,20 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
                           /*keep_largest=*/slack && !all_cliques);
     charge(work);
     const int n = matrix.cell.size();
-    if (size != m * (n + 1) || limit->LimitReached()) return {};
+    if (limit->LimitReached()) return {};
+    if (size != m * (n + 1)) {
+      // A graph projection can still give a bound with extra variables.
+      // We cannot construct a complete assignment in this case.
+      if (search && slack) {
+        const auto seed = ColoringSeed(matrix, cliques);
+        const auto proof = SearchColorBound(context, matrix, seed);
+        dtime += proof.dtime;
+        if (proof.lower > seed.size() || proof.lower > m) {
+          extra_bound = proof.lower;
+        }
+      }
+      return {};
+    }
     if (!slack && cliques.empty()) return {};
     // In each column j at most y[j] vertices of this same clique can be
     // assigned. Summing all k exactly-one rows proves k <= sum(y). With
@@ -551,35 +724,83 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
     if (verified(solution)) return solution;
 
     const int level = p.coloring_primal_retry_level();
-    if (!slack || level == 0 || seed.size() < 2 || seed.size() > m ||
-        limit->LimitReached()) {
+    if (search && slack && seed.size() > m) extra_bound = seed.size();
+    if (!slack || seed.size() < 2 || seed.size() > m || limit->LimitReached()) {
       return {};
     }
-    const double retry_start = limit->GetElapsedTime();
-    const double before = dtime;
-    const int max_tries = level == 3 ? 4 : 1;
-    int tries = 0;
-    int total_repairs = 0;
-    int winner = 0;
-    while (tries < max_tries && !limit->LimitReached()) {
-      int repairs = 0;
-      work = 0;
-      solution = SaturationColoring(matrix, seed, tries, level >= 2, limit,
-                                    &work, &repairs);
-      ++tries;
-      total_repairs += repairs;
-      charge(work);
-      if (verified(solution)) {
-        winner = tries;
-        break;
+    if (level > 0) {
+      const double retry_start = limit->GetElapsedTime();
+      const double before = dtime;
+      const int max_tries = level == 3 ? 4 : 1;
+      int tries = 0;
+      int total_repairs = 0;
+      int winner = 0;
+      while (tries < max_tries && !limit->LimitReached()) {
+        int repairs = 0;
+        work = 0;
+        solution = SaturationColoring(matrix, seed, tries, level >= 2, limit,
+                                      &work, &repairs);
+        ++tries;
+        total_repairs += repairs;
+        charge(work);
+        if (verified(solution)) {
+          winner = tries;
+          break;
+        }
+      }
+      SOLVER_LOG(context->logger(), "[ColoringRetry] tries=", tries,
+                 " repairs=", total_repairs, " winner=", winner,
+                 " time=", limit->GetElapsedTime() - retry_start,
+                 " dtime=", dtime - before);
+      if (winner > 0) return solution;
+    }
+    if (p.use_coloring_kempe() && !limit->LimitReached()) {
+      const double start_time = limit->GetElapsedTime();
+      const double before = dtime;
+      int tries = 0;
+      int swaps = 0;
+      int winner = 0;
+      while (tries < 4 && !limit->LimitReached()) {
+        int repairs = 0;
+        KempeStats stats;
+        work = 0;
+        solution = SaturationColoring(matrix, seed, tries, true, limit, &work,
+                                      &repairs, &stats);
+        ++tries;
+        swaps += stats.swaps;
+        charge(work);
+        // Without an exchange this duplicates an existing level-3 start.
+        if ((stats.swaps || level < 3) && verified(solution)) {
+          winner = tries;
+          break;
+        }
+      }
+      SOLVER_LOG(context->logger(), "[ColoringKempe] tries=", tries,
+                 " swaps=", swaps, " winner=", winner,
+                 " time=", limit->GetElapsedTime() - start_time,
+                 " dtime=", dtime - before);
+      if (winner > 0) return solution;
+    }
+    if (search && !limit->LimitReached()) {
+      const BoundResult proof = SearchColorBound(context, matrix, seed);
+      dtime += proof.dtime;
+      if (proof.lower > seed.size()) {
+        // A partial exclusion is valid, but the corresponding LP row can
+        // change the search before a good incumbent is found. Retain this
+        // certificate independently of the search when it cannot force all
+        // activations. A complete graph coloring can still be checked below.
+        if (proof.colors.empty() && proof.lower < m) {
+          *deferred_bound = proof.lower;
+        } else {
+          extra_bound = proof.lower;
+        }
+      }
+      if (!proof.colors.empty()) {
+        solution = ColoringValues(matrix, proof.colors, proof.lower, 0);
+        if (verified(solution)) return solution;
       }
     }
-    SOLVER_LOG(context->logger(), "[ColoringRetry] tries=", tries,
-               " repairs=", total_repairs, " winner=", winner,
-               " time=", limit->GetElapsedTime() - retry_start,
-               " dtime=", dtime - before);
-    if (winner == 0) return {};
-    return solution;
+    return {};
   };
   auto result = attempt();
   SOLVER_LOG(context->logger(), "[ColoringPrimal] time=",
@@ -591,7 +812,8 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
     // failed candidate survive the call. A negative scan is also final.
     context->coloring_cuts_processed = true;
     if (found && !limit->LimitReached()) {
-      ApplyColoringCuts(context, matrix, cliques, limit->GetElapsedTime(), 0);
+      ApplyColoringCuts(context, matrix, cliques, limit->GetElapsedTime(), 0,
+                        extra_bound);
     }
   }
   return result;
@@ -606,8 +828,9 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   const bool bound = p.add_coloring_lower_bound() || forced_only;
   ColoringCutStats stats;
   TimeLimit* limit = context->time_limit();
-  if (context->coloring_cuts_processed || (!clique && !odd && !bound) ||
-      !p.cp_model_presolve() ||
+  const bool search = p.add_coloring_search_bound();
+  if (context->coloring_cuts_processed ||
+      (!clique && !odd && !bound && !search) || !p.cp_model_presolve() ||
       p.max_presolve_iterations() == 0 || p.cp_model_pure_sat_presolve() ||
       p.cp_model_direct_solve() || context->lrat_proof_handler != nullptr ||
       context->WorkingModel().has_symmetry() || context->NumVariables() > 200000 ||
@@ -627,18 +850,35 @@ ColoringCutStats AddColoringCuts(PresolveContext* context) {
   }
   int64_t work = 2LL * context->NumConstraints() + context->NumVariables();
   Groups cliques;
-  if (clique || bound) {
+  if (clique || bound || search) {
     const int target = forced_only && !clique ? matrix.activation.size() : 0;
-    cliques = FindCliques(matrix.adj, target, limit, &work);
+    cliques = FindCliques(matrix.adj, target, limit, &work,
+                          search && !clique && !p.add_coloring_lower_bound());
   }
-  return ApplyColoringCuts(context, matrix, cliques, start, work);
+  int extra_bound = 0;
+  double prepaid = 0;
+  if (search) {
+    prepaid = 1e-8 * work;
+    limit->AdvanceDeterministicTime(prepaid);
+    work = 0;
+    if (limit->LimitReached()) return stats;
+    const auto seed = ColoringSeed(matrix, cliques);
+    const auto proof = SearchColorBound(context, matrix, seed);
+    prepaid += proof.dtime;
+    if (proof.lower > seed.size() || proof.lower > matrix.activation.size()) {
+      extra_bound = proof.lower;
+    }
+  }
+  return ApplyColoringCuts(context, matrix, cliques, start, work, extra_bound,
+                           prepaid);
 }
 
 namespace {
 
 ColoringCutStats ApplyColoringCuts(PresolveContext* context,
                                    const Matrix& matrix, const Groups& cliques,
-                                   double start, int64_t work) {
+                                   double start, int64_t work, int extra_bound,
+                                   double prepaid) {
   const SatParameters& p = context->params();
   const bool clique = p.add_coloring_clique_cuts();
   const bool odd = p.add_coloring_odd_cycle_cuts();
@@ -651,6 +891,7 @@ ColoringCutStats ApplyColoringCuts(PresolveContext* context,
   // RecoverGraph() witnessed at least one edge in every column. Summing
   // that edge across columns forces both activations when m == 2.
   if (p.add_coloring_forced_bound() && m == 2) stats.lower_bound = 2;
+  stats.lower_bound = std::max(stats.lower_bound, extra_bound);
   int added_terms = 0;
   auto process = [&](const Groups& groups, bool is_clique, bool add_rows,
                      int* count) {
@@ -702,7 +943,8 @@ ColoringCutStats ApplyColoringCuts(PresolveContext* context,
   limit->AdvanceDeterministicTime(dtime);
   SOLVER_LOG(context->logger(), "[ColoringCuts] clique=", stats.clique_rows,
              " odd=", stats.odd_rows, " bound=", stats.lower_bound,
-             " time=", limit->GetElapsedTime() - start, " dtime=", dtime);
+             " time=", limit->GetElapsedTime() - start,
+             " dtime=", dtime + prepaid);
   return stats;
 }
 

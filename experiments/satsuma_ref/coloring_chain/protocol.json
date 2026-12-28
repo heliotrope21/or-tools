@@ -1,0 +1,143 @@
+{
+  "manifest_sha256": "b401bae8fa3e7379c1845c058ae6958039d2a1f103a75102c96b59f21767e9ce",
+  "design": "Blind factorial on top of previous M. A CP-SAT default. M H+++ unchanged. K adds Kempe retries after M, B adds graph bound search after M, X uses both in that order. A graph witness is eligible only with full validation. No family-specific settings. Four starts, each <=64 ordered color pairs and <=4 swaps. Bound search <=512 nodes across all color counts.",
+  "primary": "X vs M and A. K vs M, B vs M and X vs K or B for attribution. Any worse or lost status, objective or effective dual bound is a regression. Missing on both sides is not evidence of equality. One regression vetoes default activation. Controls are not blind.",
+  "timing": "One worker, 60s wall cap. Rotate arms, shift-1 geometric means. Serial replay all blind model-seeds proven by all arms and remaining M/X common proofs. Search counters and witness must match. No post-hoc changes to the frozen runs.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "M": [
+      "Hybrid",
+      232
+    ],
+    "K": [
+      "Hybrid",
+      488
+    ],
+    "B": [
+      "Hybrid",
+      744
+    ],
+    "X": [
+      "Hybrid",
+      1000
+    ]
+  },
+  "suites": {
+    "blind": {
+      "arms": [
+        "A",
+        "M",
+        "K",
+        "B",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "retry": {
+      "arms": [
+        "M",
+        "K",
+        "B",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "slack": {
+      "arms": [
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "prior": {
+      "arms": [
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "fresh": {
+      "arms": [
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "holdout": {
+      "arms": [
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "screen": {
+      "arms": [
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 0.5
+    },
+    "focus": {
+      "arms": [
+        "A",
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "proof": {
+      "arms": [
+        "A",
+        "M",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 40
+    }
+  }
+}

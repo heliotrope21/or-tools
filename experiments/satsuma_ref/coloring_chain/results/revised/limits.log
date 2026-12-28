@@ -1,0 +1,8 @@
+myciel7 1 0.0002 nodes 0 certificate 0 status UNKNOWN objective None bound None dtime 0.003794534
+myciel7 1 0.00555 nodes 15 certificate 3 status UNKNOWN objective None bound 3 dtime 0.005552533999999995
+myciel7 1 0.006 nodes 93 certificate 4 status UNKNOWN objective None bound 4 dtime 0.006002193999999996
+myciel7 1 0.01 nodes 512 certificate 4 status UNKNOWN objective None bound 4 dtime 0.015036863447990786
+myciel7 2 0.1 nodes 512 certificate 4 status UNKNOWN objective None bound 4 dtime 0.11843834483498529
+dense-20271210-side 1 0.0002 nodes 0 certificate 0 status UNKNOWN objective None bound None dtime 0.002247289
+dense-20271210-side 1 0.005 nodes 512 certificate 9 status UNKNOWN objective None bound 9 dtime 0.008011150738004156
+dense-20271210-side 2 0.1 nodes 512 certificate 9 status FEASIBLE objective 11 bound 9 dtime 0.10714169070200409

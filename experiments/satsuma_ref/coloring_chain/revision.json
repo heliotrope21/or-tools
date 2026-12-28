@@ -1,0 +1,33 @@
+{
+  "manifest_sha256": "42852591737ba9767938262c25b7a7ee8a2dbb184f1da54bfb965c6b469daaf7",
+  "rule": "After observing incumbent regressions, defer a non-forcing partial graph bound in the full H+++ path if no complete graph coloring was found. Preserve forced and infeasible rows. Publish after workers stop via SharedResponseManager. No data-specific rules. Same node/attempt budgets.",
+  "confirm": "32 new models, five original arms, same seeds and limits. Rerun original blind cohort. Repeat B and X wherever graph search ran in prior control cohorts, retaining matched M. Keep the initial experiment separate. Never drop a loss.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "M": [
+      "Hybrid",
+      232
+    ],
+    "K": [
+      "Hybrid",
+      488
+    ],
+    "B": [
+      "Hybrid",
+      744
+    ],
+    "X": [
+      "Hybrid",
+      1000
+    ]
+  },
+  "dt": 2,
+  "seeds": [
+    1,
+    2,
+    3
+  ]
+}

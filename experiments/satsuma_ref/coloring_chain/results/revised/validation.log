@@ -1,0 +1,14 @@
+blind 1185 fresh runs, 0 retained
+retry 168 fresh runs, 864 retained
+slack 78 fresh runs, 540 retained
+prior 6 fresh runs, 690 retained
+fresh 24 fresh runs, 108 retained
+holdout 33 fresh runs, 243 retained
+screen 0 fresh runs, 396 retained
+focus 0 fresh runs, 27 retained
+proof 0 fresh runs, 9 retained
+check 480 fresh runs, 0 retained
+5382 pair comparisons, 0 regressions, 0 from X vs M
+1974 new runs, 1950 solutions, 231 deferred bounds, 650 previous protos, 32 new protos
+813 serial replays, counters and witnesses identical
+234 serial replays, counters and witnesses identical

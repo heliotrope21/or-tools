@@ -8127,6 +8127,7 @@ CpSolverStatus CpModelPresolver::Presolve() {
   if (context_->params().add_coloring_clique_cuts() ||
       context_->params().add_coloring_odd_cycle_cuts() ||
       context_->params().add_coloring_lower_bound() ||
+      context_->params().add_coloring_search_bound() ||
       context_->params().add_coloring_forced_bound()) {
     AddColoringCuts(context_);
   }

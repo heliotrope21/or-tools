@@ -1,0 +1,15 @@
+C5 excluded [2] and found a coloring with 3 colors
+Mycielski(C5) excluded [2, 3] and found a coloring with 4 colors
+blind 1185 runs, 1170 solutions, 180 early in X
+retry 1032 runs, 1020 solutions, 198 early in X
+slack 618 runs, 618 solutions, 252 early in X
+prior 696 runs, 696 solutions, 348 early in X
+fresh 132 runs, 132 solutions, 42 early in X
+holdout 276 runs, 214 solutions, 15 early in X
+screen 396 runs, 134 solutions, 0 early in X
+focus 27 runs, 0 solutions, 0 early in X
+proof 9 runs, 0 solutions, 0 early in X
+0 M records changed relative to the H+++ archive
+650 distinct models, 4371 runs, 3984 verified solutions
+4518 pair comparisons, 10 regressions, 10 from X vs M
+813 serial replays, counters and witnesses identical

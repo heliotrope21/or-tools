@@ -41,6 +41,7 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
+#include "absl/numeric/int128.h"
 #include "absl/random/distributions.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
@@ -1514,6 +1515,8 @@ class LnsSolver : public SubSolver {
       local_params.clear_add_coloring_odd_cycle_cuts();
       local_params.clear_add_coloring_lower_bound();
       local_params.clear_add_coloring_forced_bound();
+      local_params.clear_add_coloring_search_bound();
+      local_params.clear_use_coloring_kempe();
       local_params.clear_use_coloring_primal_heuristic();
       local_params.clear_use_coloring_primal_with_slack();
       local_params.set_max_deterministic_time(
@@ -2823,6 +2826,7 @@ class CpModelSolver {
         LoadPresolvedModel();
         SolvePresolvedModel();
       }
+      if (deferred_coloring_bound_ > 0) PublishColoringBound();
     }
   }
 
@@ -2859,6 +2863,9 @@ class CpModelSolver {
   bool StopAfterPresolve();
   virtual void LoadPresolvedModel();
   void SolvePresolvedModel();
+  void PublishColoringBound();
+
+  int deferred_coloring_bound_ = 0;
 
   const CpModelProto& model_proto_;
   Model* model_;
@@ -3101,7 +3108,8 @@ bool CpModelSolver::Presolve() {
        params_.use_coloring_primal_with_slack()) &&
       presolved_model_proto_->has_objective() &&
       presolve_lrat_proof_handler_ == nullptr) {
-    const auto solution = FindOptimalColoring(model_proto_, context.get());
+    const auto solution = FindOptimalColoring(model_proto_, context.get(),
+                                              &deferred_coloring_bound_);
     if (!solution.empty()) {
       const IntegerValue value(
           ComputeInnerObjective(model_proto_.objective(), solution));
@@ -3559,6 +3567,35 @@ void CpModelSolver::DumpPresolvedProto() {
       }
     }
   }
+}
+
+// Keep incomplete graph searches out of the LP. Both LoadPresolvedModel()
+// and StopAfterPresolve() initialize the objective of the response manager.
+// Merge the independently certified lower bound after the workers stop, so
+// that the manager handles callbacks, scaling and gap closure as usual.
+void CpModelSolver::PublishColoringBound() {
+  if (!presolved_model_proto_->has_objective() ||
+      shared_response_manager_->ProblemIsSolved()) {
+    return;
+  }
+  // FindOptimalColoring checked positive equal costs in the original inner
+  // objective. Invert PostsolveInnerObjectiveValue with ceiling division.
+  // Neither the user-facing scale nor the floating offset belongs here.
+  const auto& obj = presolved_model_proto_->objective();
+  if (obj.integer_scaling_factor() < 0) return;
+  const absl::int128 scale = std::max<int64_t>(1, obj.integer_scaling_factor());
+  const absl::int128 original = absl::int128(deferred_coloring_bound_) *
+                                model_proto_.objective().coeffs(0);
+  const absl::int128 rhs = original - obj.integer_after_offset();
+  const absl::int128 bound = rhs / scale + (rhs % scale > 0 ? 1 : 0) -
+                             obj.integer_before_offset();
+  if (bound < kMinIntegerValue.value() || bound > kMaxIntegerValue.value()) {
+    return;
+  }
+  shared_response_manager_->UpdateInnerObjectiveBounds(
+      "coloring_bound", IntegerValue(static_cast<int64_t>(bound)),
+      kMaxIntegerValue);
+  shared_response_manager_->Synchronize();
 }
 
 bool CpModelSolver::StopAfterPresolve() {

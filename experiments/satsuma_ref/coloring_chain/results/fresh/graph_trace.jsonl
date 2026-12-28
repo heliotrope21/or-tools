@@ -1,0 +1,8 @@
+{"suite": "fresh", "name": "myciel7", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=2 lower=4 nodes=512 found=0 time=0.000333 dtime=0.00295748"}
+{"suite": "fresh", "name": "queen11_11", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=11 lower=11 nodes=512 found=0 time=0.000322 dtime=0.00192819"}
+{"suite": "fresh", "name": "queen12_12", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=12 lower=12 nodes=512 found=0 time=0.000359 dtime=0.00229056"}
+{"suite": "fresh", "name": "queen13_13", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=13 lower=13 nodes=512 found=0 time=0.000388 dtime=0.00268437"}
+{"suite": "fresh", "name": "queen14_14", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=14 lower=14 nodes=512 found=0 time=0.000428 dtime=0.00310968"}
+{"suite": "fresh", "name": "queen15_15", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=15 lower=15 nodes=512 found=0 time=0.00046 dtime=0.00356655"}
+{"suite": "fresh", "name": "queen16_16", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=16 lower=16 nodes=512 found=0 time=0.000492 dtime=0.00405504"}
+{"suite": "fresh", "name": "queen8_12", "dt": 0.05, "arm": "X", "seed": 1, "bound_nodes": 512, "trace": "[ColoringBound] seed=12 lower=12 nodes=512 found=0 time=0.000178 dtime=0.00154752"}

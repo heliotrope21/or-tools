@@ -2105,6 +2105,9 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
 
   // The graph cuts are redundant, but we do not emit proof steps or update
   // a user-supplied list of symmetry generators.
+  if (params->use_coloring_kempe()) {
+    params->set_use_coloring_primal_with_slack(true);
+  }
   if (model_proto.has_symmetry() || params->check_lrat_proof() ||
       params->check_merged_lrat_proof() || params->output_lrat_proof() ||
       params->cp_model_direct_solve()) {
@@ -2112,6 +2115,7 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
     params->clear_add_coloring_odd_cycle_cuts();
     params->clear_add_coloring_lower_bound();
     params->clear_add_coloring_forced_bound();
+    params->clear_add_coloring_search_bound();
     params->clear_use_coloring_primal_heuristic();
     params->clear_use_coloring_primal_with_slack();
   }
@@ -2127,6 +2131,10 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
        params->cp_model_pure_sat_presolve())) {
     params->clear_use_coloring_primal_heuristic();
     params->clear_use_coloring_primal_with_slack();
+  }
+
+  if (!params->use_coloring_primal_with_slack()) {
+    params->clear_use_coloring_kempe();
   }
 
   // Check the input before copying can clear symmetry, hints or assumptions.
