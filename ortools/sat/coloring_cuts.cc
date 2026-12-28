@@ -299,16 +299,35 @@ void AddColumnRows(const Matrix& matrix, const std::vector<int>& group,
   }
 }
 
-// Maximum cardinality order after the seed clique. This is a single greedy
-// attempt. In particular, failure is never a proof of infeasibility.
+// Assign exactly k distinct activation columns, even after a restart. The
+// projection of the common clique proves that no solution can use fewer.
+std::vector<int64_t> ColoringValues(const Matrix& matrix,
+                                    const std::vector<int>& colors, int k,
+                                    int offset) {
+  const int n = matrix.cell.size();
+  const int m = matrix.activation.size();
+  std::vector<int64_t> values(m * (n + 1), 0);
+  for (int j = 0; j < k; ++j) {
+    values[matrix.activation[(j + offset) % m]] = 1;
+  }
+  for (int i = 0; i < n; ++i) {
+    // An isolated vertex has no edge-derived column mapping.
+    const int column = (colors[i] + offset) % m;
+    const int x =
+        matrix.adj[i].none() ? matrix.first[i] : matrix.cell[i][column];
+    values[x] = 1;
+  }
+  return values;
+}
+
+// Maximum cardinality order after the seed clique. Failure is never a
+// proof of infeasibility.
 std::vector<int64_t> GreedyColoring(const Matrix& matrix,
                                     const std::vector<int>& clique) {
   const int n = matrix.cell.size();
   const int m = matrix.activation.size();
   const int k = clique.size();
   if (k < 2 || k > m) return {};
-  std::vector<int64_t> values(m * (n + 1), 0);
-  for (int j = 0; j < k; ++j) values[matrix.activation[j]] = 1;
   std::vector<int> colors(n, -1);
   std::vector<int> count(n, 0);
   for (int step = 0; step < n; ++step) {
@@ -337,11 +356,98 @@ std::vector<int64_t> GreedyColoring(const Matrix& matrix,
     while (j < k && forbidden.test(j)) ++j;
     if (j == k) return {};
     colors[v] = j;
-    // An isolated vertex has no edge-derived column mapping.
-    const int x = matrix.adj[v].none() ? matrix.first[v] : matrix.cell[v][j];
-    values[x] = 1;
   }
-  return values;
+  return ColoringValues(matrix, colors, k, /*offset=*/0);
+}
+
+// DSATUR counts distinct neighboring colors, not colored neighbors. Keep
+// multiplicities so that moving a blocker removes a forbidden color exactly
+// when the last neighbor of that color moves. All state is local to a start.
+std::vector<int64_t> SaturationColoring(
+    const Matrix& matrix, const std::vector<int>& seed, int start,
+    bool allow_repairs, TimeLimit* limit, int64_t* work, int* repairs) {
+  const int n = matrix.cell.size();
+  const int k = seed.size();
+  constexpr int kMaxRepairs = 4;
+  std::vector<int> colors(n, -1), saturation(n), degree(n), residual(n);
+  std::vector<int> multiplicity(n * k);
+  std::bitset<kMaxVertices> fixed;
+  *work += n * k;
+  for (int i = 0; i < n; ++i) {
+    degree[i] = residual[i] = matrix.adj[i].count();
+  }
+  auto assign = [&](int v, int color) {
+    const int old = colors[v];
+    colors[v] = color;
+    *work += n;
+    for (int u = 0; u < n; ++u) {
+      if (!matrix.adj[v].test(u)) continue;
+      if (old == -1) {
+        --residual[u];
+      } else if (--multiplicity[u * k + old] == 0) {
+        --saturation[u];
+      }
+      if (++multiplicity[u * k + color] == 1) ++saturation[u];
+    }
+  };
+  auto first_free = [&](int v) {
+    for (int c = 0; c < k; ++c) {
+      ++*work;
+      if (c != colors[v] && multiplicity[v * k + c] == 0) return c;
+    }
+    return -1;
+  };
+
+  // Deterministic starts require no random state from the solver. Change
+  // the clique order, the degree tie-break, and finally the column subset.
+  for (int i = 0; i < k; ++i) {
+    fixed.set(seed[i]);
+    int color = i;
+    if (start == 1) color = k - 1 - i;
+    if (start == 2) color = (i + 1) % k;
+    if (start == 3) color = (i + k / 2) % k;
+    assign(seed[i], color);
+  }
+  for (int step = k; step < n; ++step) {
+    if (limit->LimitReached()) return {};
+    int v = -1;
+    std::tuple<int, int, int> best(-1, -1, 0);
+    *work += n;
+    for (int i = 0; i < n; ++i) {
+      if (colors[i] != -1) continue;
+      const int tie = (start == 1 || start == 2) ? residual[i] : degree[i];
+      const auto score = std::make_tuple(saturation[i], tie, start % 2 ? i : -i);
+      if (score > best) {
+        best = score;
+        v = i;
+      }
+    }
+    int color = first_free(v);
+    if (color < 0 && allow_repairs && *repairs < kMaxRepairs) {
+      // Only one neighbor may be blocking this color. Move that neighbor
+      // to a free color without changing the seed or recursing.
+      std::vector<int> blocker(k, -1);
+      *work += n + k;
+      for (int u = 0; u < n; ++u) {
+        if (!matrix.adj[v].test(u) || fixed.test(u) || colors[u] < 0) continue;
+        if (multiplicity[v * k + colors[u]] == 1) blocker[colors[u]] = u;
+      }
+      for (int c = 0; c < k; ++c) {
+        const int u = blocker[c];
+        if (u < 0) continue;
+        const int alternate = first_free(u);
+        if (alternate < 0) continue;
+        assign(u, alternate);
+        ++*repairs;
+        color = c;
+        break;
+      }
+    }
+    if (color < 0) return {};
+    assign(v, color);
+  }
+  const int offset = start >= 2 ? matrix.activation.size() - k : 0;
+  return ColoringValues(matrix, colors, k, offset);
 }
 
 // A single common edge suffices to certify two colors, even if more columns
@@ -431,14 +537,48 @@ std::vector<int64_t> FindOptimalColoring(const CpModelProto& model,
     // assigned. Summing all k exactly-one rows proves k <= sum(y). With
     // distinct activations and equal positive costs, attaining k is optimal.
     const std::vector<int> seed = ColoringSeed(matrix, cliques);
+    auto verified = [&](const std::vector<int64_t>& values) {
+      if (values.empty() || limit->LimitReached()) return false;
+      // Every candidate must satisfy the original domains, side constraints
+      // and objective domain, even after a change of palette.
+      const bool valid = SolutionIsFeasible(model, values) &&
+                         SolutionCanBeOptimal(model, values);
+      charge(model.constraints_size() + size);
+      return valid && !limit->LimitReached();
+    };
     auto solution = GreedyColoring(matrix, seed);
     charge(2LL * n * n);
-    if (solution.empty() || limit->LimitReached()) return {};
-    // Check the original domains, all side constraints and objective domain.
-    const bool valid = SolutionIsFeasible(model, solution) &&
-                       SolutionCanBeOptimal(model, solution);
-    charge(model.constraints_size() + size);
-    if (!valid || limit->LimitReached()) return {};
+    if (verified(solution)) return solution;
+
+    const int level = p.coloring_primal_retry_level();
+    if (!slack || level == 0 || seed.size() < 2 || seed.size() > m ||
+        limit->LimitReached()) {
+      return {};
+    }
+    const double retry_start = limit->GetElapsedTime();
+    const double before = dtime;
+    const int max_tries = level == 3 ? 4 : 1;
+    int tries = 0;
+    int total_repairs = 0;
+    int winner = 0;
+    while (tries < max_tries && !limit->LimitReached()) {
+      int repairs = 0;
+      work = 0;
+      solution = SaturationColoring(matrix, seed, tries, level >= 2, limit,
+                                    &work, &repairs);
+      ++tries;
+      total_repairs += repairs;
+      charge(work);
+      if (verified(solution)) {
+        winner = tries;
+        break;
+      }
+    }
+    SOLVER_LOG(context->logger(), "[ColoringRetry] tries=", tries,
+               " repairs=", total_repairs, " winner=", winner,
+               " time=", limit->GetElapsedTime() - retry_start,
+               " dtime=", dtime - before);
+    if (winner == 0) return {};
     return solution;
   };
   auto result = attempt();

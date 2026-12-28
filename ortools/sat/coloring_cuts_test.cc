@@ -17,6 +17,7 @@
 #include <limits>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -720,6 +721,95 @@ TEST(ColoringPrimalTest, ReusesNormalizedEdgesWithZeroTerms) {
               std::string::npos);
     EXPECT_EQ(response.solve_log().find("bound=3 time=") != std::string::npos,
               forbid_first);
+  }
+}
+
+TEST(ColoringPrimalTest, RetryLevelsCertifyDifferentGraphs) {
+  // In all three cases the first seed is {0, 1, 2}. The last two columns
+  // are spare. Exercise the actual presolve path without subsequent search.
+  for (int required : {1, 2, 3}) {
+    Coloring graph(required == 3 ? 7 : 6, /*linear=*/true, /*permute=*/false,
+                   /*colors=*/5);
+    graph.Cycle(0, 3);
+    graph.Cycle(3, 3);
+    std::vector<std::pair<int, int>> links;
+    if (required == 1) {
+      // DSATUR visits 5 before 4. Counting neighbors instead gets stuck.
+      links = {{0, 4}, {1, 3}, {2, 5}};
+    } else if (required == 2) {
+      // Move 3 from color 0 to 1 to make room for 5.
+      links = {{1, 4}, {1, 5}, {2, 3}};
+    } else {
+      // The first saturation order fails even with one-vertex repairs.
+      links = {{0, 6}, {2, 4}, {3, 6}, {5, 6}};
+    }
+    for (auto [u, v] : links) {
+      for (int j = 0; j < graph.m; ++j) graph.Edge(u, v, j);
+    }
+    for (int level = 0; level <= 3; ++level) {
+      SCOPED_TRACE(required);
+      SCOPED_TRACE(level);
+      auto params = SolverParameters(kForced);
+      params.set_stop_after_presolve(true);
+      params.set_use_coloring_primal_with_slack(true);
+      params.set_coloring_primal_retry_level(level);
+      Model model;
+      model.Add(NewSatParameters(params));
+      const auto response = SolveCpModel(graph.proto, &model);
+      EXPECT_NE(response.status(), CpSolverStatus::MODEL_INVALID);
+      EXPECT_EQ(response.solution_info() == "coloring_primal", level >= required);
+      const auto& log = response.solve_log();
+      EXPECT_EQ(log.find("[ColoringRetry]") != std::string::npos, level != 0);
+      EXPECT_EQ(log.find("[ColoringGraph] working"), std::string::npos);
+      if (level < required) continue;
+      ASSERT_EQ(response.status(), CpSolverStatus::OPTIMAL);
+      EXPECT_TRUE(SolutionIsFeasible(graph.proto, response.solution()));
+      EXPECT_EQ(response.num_branches(), 0);
+      EXPECT_EQ(response.objective_value(), 3);
+      EXPECT_EQ(response.best_objective_bound(), 3);
+      if (required == 2) {
+        EXPECT_NE(log.find("tries=1 repairs=1 winner=1"), std::string::npos);
+      }
+    }
+  }
+}
+
+TEST(ColoringPrimalTest, RetryChecksEveryCandidateAndRespectsGuards) {
+  Coloring graph(3, /*linear=*/true, /*permute=*/false, /*colors=*/4);
+  graph.Cycle(0, 3);
+  // The first activation must be off. A relabeling within the initial three
+  // colors cannot meet this restriction. A different palette can.
+  graph.proto.add_constraints()->mutable_bool_or()->add_literals(
+      -graph.Y(0) - 1);
+  auto params = SolverParameters(0);
+  EXPECT_EQ(params.coloring_primal_retry_level(), 0);
+  params.set_coloring_primal_retry_level(3);
+  auto solve = [&]() {
+    Model model;
+    model.Add(NewSatParameters(params));
+    model.Add(NewFeasibleSolutionObserver([&](const CpSolverResponse& r) {
+      EXPECT_TRUE(SolutionIsFeasible(graph.proto, r.solution()));
+    }));
+    return SolveCpModel(graph.proto, &model);
+  };
+  EXPECT_EQ(solve().solve_log().find("[ColoringRetry]"), std::string::npos);
+  params.set_use_coloring_primal_with_slack(true);
+  const auto result = solve();
+  ASSERT_EQ(result.status(), CpSolverStatus::OPTIMAL);
+  EXPECT_EQ(result.solution_info(), "coloring_primal");
+  EXPECT_EQ(result.solution(graph.Y(0)), 0);
+  EXPECT_EQ(result.objective_value(), 3);
+  EXPECT_NE(result.solve_log().find("winner=3"), std::string::npos);
+  graph.proto.mutable_solution_hint()->add_vars(graph.Y(0));
+  graph.proto.mutable_solution_hint()->add_values(0);
+  EXPECT_EQ(solve().solve_log().find("[ColoringRetry]"), std::string::npos);
+  graph.proto.clear_solution_hint();
+  graph.proto.mutable_objective()->add_domain(4);
+  graph.proto.mutable_objective()->add_domain(4);
+  EXPECT_EQ(solve().status(), CpSolverStatus::INFEASIBLE);
+  for (int level : {-1, 4}) {
+    params.set_coloring_primal_retry_level(level);
+    EXPECT_EQ(solve().status(), CpSolverStatus::MODEL_INVALID);
   }
 }
 

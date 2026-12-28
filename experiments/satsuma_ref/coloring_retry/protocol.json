@@ -1,0 +1,134 @@
+{
+  "manifest_sha256": "1658cbacf54564367127b781a8894e904c98e3397b7663dfdf4c37e066737869",
+  "design": "A default. Q H++ with feasibility lex and forced bound. D Q plus DSATUR. R D plus up to four one-vertex recolorings per start. M R plus three deterministic restarts. Same clique witness and original validation. No graph-specific exceptions.",
+  "primary": "On unseen models compare M vs Q and A, count unique graphs and model-seed pairs separately. Count D-Q, R-D and M-R increments. Veto default activation for any loss in status, incumbent or effective bound in any cohort. Preserve the previous missing-bound rule. No tuning on blind cases.",
+  "timing": "One worker, wall cap 60 s. Rotate arms. Serial retiming on blind model-seeds proved by all five. Shift-1 geometric means. Other cohorts are regression controls.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "Q": [
+      "Hybrid",
+      40
+    ],
+    "D": [
+      "Hybrid",
+      104
+    ],
+    "R": [
+      "Hybrid",
+      168
+    ],
+    "M": [
+      "Hybrid",
+      232
+    ]
+  },
+  "suites": {
+    "blind": {
+      "arms": [
+        "A",
+        "Q",
+        "D",
+        "R",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "slack": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "prior": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "fresh": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "holdout": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 0.5
+    },
+    "focus": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "proof": {
+      "arms": [
+        "A",
+        "Q",
+        "M"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 40
+    }
+  }
+}

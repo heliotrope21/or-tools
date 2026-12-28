@@ -1,0 +1,8 @@
+1 triangles, before retry, dt=1.3123e-05, actual=1.3178e-05, tries=0, repairs=0, no submission
+1 triangles, during retry, dt=1.5348e-05, actual=1.5398e-05, tries=1, repairs=1, no submission
+4 triangles, before retry, dt=3.8665e-05, actual=4.0115e-05, tries=0, repairs=0, no submission
+4 triangles, during retry, dt=4.8855e-05, actual=5.0795e-05, tries=1, repairs=4, no submission
+5 triangles, before retry, dt=4.7839e-05, actual=4.9514e-05, tries=0, repairs=0, no submission
+5 triangles, during retry, dt=6.0139e-05, actual=6.4284e-05, tries=1, repairs=4, no submission
+20 triangles, before retry, dt=0.000225049, actual=0.000226499, tries=0, repairs=0, no submission
+20 triangles, during retry, dt=0.000319699, actual=0.000333519, tries=1, repairs=4, no submission

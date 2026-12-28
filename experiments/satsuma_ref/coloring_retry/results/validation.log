@@ -1,0 +1,12 @@
+blind 1290 runs, 1275 solutions, 48 rescued by M
+slack 927 runs, 927 solutions, 12 rescued by M
+prior 1044 runs, 993 solutions, 96 rescued by M
+fresh 198 runs, 168 solutions, 3 rescued by M
+holdout 414 runs, 321 solutions, 3 rescued by M
+screen 594 runs, 201 solutions, 0 rescued by M
+focus 27 runs, 0 solutions, 0 rescued by M
+proof 9 runs, 0 solutions, 0 rescued by M
+0 A or Q records changed relative to the H++ archive
+571 distinct models, 4503 runs, 3885 verified solutions
+5535 pair comparisons, 0 regressions, 0 from M vs A or Q
+858 serial replays, counters and witnesses identical
