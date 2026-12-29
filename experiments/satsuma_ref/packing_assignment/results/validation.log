@@ -1,0 +1,5 @@
+blind {'runs': 576, 'certificates': 339, 'BIP_witnesses': 549, 'early': 96}
+holdout {'runs': 240, 'prior_default_pairs': 60, 'prior_default_identical': 60, 'certificates': 162, 'BIP_witnesses': 161, 'early': 9}
+screen {'runs': 792, 'prior_default_pairs': 198, 'prior_default_identical': 198}
+pairs 2010 regressions by suite and comparison {}
+380 serial replays, counters and witnesses identical

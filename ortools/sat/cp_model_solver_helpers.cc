@@ -2103,6 +2103,21 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
   auto* params = model->GetOrCreate<SatParameters>();
   auto* logger = model->GetOrCreate<SolverLogger>();
 
+  if (params->symmetry_level() == 0) params->clear_use_packing_symmetry();
+  if (!model_proto.has_objective() || model_proto.has_solution_hint() ||
+      model_proto.has_symmetry() || !model_proto.assumptions().empty() ||
+      params->enumerate_all_solutions() || params->keep_symmetry_in_presolve() ||
+      params->keep_all_feasible_solutions_in_presolve() ||
+      params->fill_tightened_domains_in_response() ||
+      params->fix_variables_to_their_hinted_value() ||
+      !params->cp_model_presolve() || params->max_presolve_iterations() == 0 ||
+      params->cp_model_pure_sat_presolve() || params->cp_model_direct_solve() ||
+      params->check_lrat_proof() || params->check_merged_lrat_proof() ||
+      params->output_lrat_proof()) {
+    params->clear_use_packing_symmetry();
+    params->clear_use_packing_bounds();
+  }
+
   // The graph cuts are redundant, but we do not emit proof steps or update
   // a user-supplied list of symmetry generators.
   if (params->use_coloring_kempe()) {

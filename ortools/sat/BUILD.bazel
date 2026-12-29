@@ -1311,6 +1311,7 @@ or_cc_library(
         ":lp_utils",
         ":lrat_proof_handler",
         ":model",
+        ":packing_assignment",
         ":parameters_validation",
         ":presolve_context",
         ":primary_variables",
@@ -1764,6 +1765,22 @@ or_cc_test(
         "//ortools/util:sorted_interval_list",
         "@abseil-cpp//absl/log:check",
         "@abseil-cpp//absl/random",
+    ],
+)
+
+or_cc_library(
+    name = "packing_assignment",
+    srcs = ["packing_assignment.cc"],
+    hdrs = ["packing_assignment.h"],
+    deps = [
+        ":cp_model_cc_proto",
+        ":cp_model_checker",
+        ":cp_model_utils",
+        ":presolve_context",
+        ":sat_parameters_cc_proto",
+        "//ortools/util:logging",
+        "//ortools/util:time_limit",
+        "@abseil-cpp//absl/strings",
     ],
 )
 
@@ -5538,6 +5555,20 @@ or_cc_library(
         "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/types:span",
         "@protobuf",
+    ],
+)
+
+or_cc_test(
+    name = "packing_assignment_test",
+    size = "small",
+    srcs = ["packing_assignment_test.cc"],
+    deps = [
+        ":cp_model_cc_proto",
+        ":cp_model_checker",
+        ":cp_model_solver",
+        ":model",
+        ":sat_parameters_cc_proto",
+        "//ortools/base:gmock_main",
     ],
 )
 

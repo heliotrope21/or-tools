@@ -1,0 +1,66 @@
+{
+  "manifest_sha256": "c89df065b41d45c67b7817ae540b12df378dcb65479f0c677af3c4a6141bf186",
+  "design": "Frozen 2x2 trial on the same binary with default search and no coloring or adaptive lex options. S canonical suffix search up to 1024 nodes. B capacity or integer pricing bounds with greedy or matching witnesses. X both. Only blind is new. Additional rows are negative controls.",
+  "primary": "X vs A. Report S/A, B/A, X/S and X/B too. Treat any worse status, lost or worse objective, lost or worse dual as a veto for default enablement. Unknown on both sides is not evidence of equal quality.",
+  "timing": "One worker. Rotate arms. Wall cap 60s. Serial replay blind common proofs plus A/X common proofs. Shift-1 geometric means. Cross-check counters and witnesses.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "S": [
+      "Baseline",
+      1024
+    ],
+    "B": [
+      "Baseline",
+      2048
+    ],
+    "X": [
+      "Baseline",
+      3072
+    ]
+  },
+  "suites": {
+    "blind": {
+      "arms": [
+        "A",
+        "S",
+        "B",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "holdout": {
+      "arms": [
+        "A",
+        "S",
+        "B",
+        "X"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "S",
+        "B",
+        "X"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 0.5
+    }
+  }
+}

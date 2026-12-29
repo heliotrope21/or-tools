@@ -1,0 +1,6 @@
+packing optimal=9 infeasible=7 early_S=9 early_B=9 early_X=9
+load optimal=13 infeasible=3 early_S=12 early_B=13 early_X=13
+gap optimal=13 infeasible=3 early_S=0 early_B=11 early_X=11
+twins optimal=12 infeasible=4 early_S=10 early_B=10 early_X=11
+matching optimal=12 infeasible=4 early_S=0 early_B=12 early_X=12
+PASS seed=725417 cases=80 solves=320 arms=ASBX optimal=59 infeasible=21
