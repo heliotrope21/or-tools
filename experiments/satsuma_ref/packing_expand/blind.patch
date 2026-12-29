@@ -1,0 +1,154 @@
+--- a/ortools/sat/packing_assignment.cc
++++ b/ortools/sat/packing_assignment.cc
+@@ -243,7 +243,7 @@
+     }
+     if (row.domain(0) == low && row.domain(1) == 0) {
+       if (row.vars_size() == 1 && row.coeffs(0) == 1 &&
+-          IsBoolean(model, row.vars(0))) {
++          IsBoolean(model, row.vars(0)) && !paid[row.vars(0)]) {
+         forbidden[row.vars(0)] = true;
+         continue;
+       }
+@@ -277,14 +277,9 @@
+   for (int j = 0; j < a->m; ++j) {
+     Column& col = a->columns[j];
+     col.slack = slack[j];
+-    for (int i = 0; i < a->n; ++i) {
+-      const int v = col.cell[i];
+-      col.forbidden[i] = forbidden[v];
+-      forbidden[v] = false;
+-    }
+-  }
+-  // Only assignment cells can be forbidden, never the bin activation.
+-  return std::find(forbidden.begin(), forbidden.end(), true) == forbidden.end();
++    for (int i = 0; i < a->n; ++i) col.forbidden[i] = forbidden[col.cell[i]];
++  }
++  return true;
+ }
+ 
+ int64_t Ceil(int64_t x, int64_t y) { return (x + y - 1) / y; }
+@@ -594,8 +589,8 @@
+   return lower;
+ }
+ 
+-// Hungarian search over capacity slots. Retain finite slacks discovered
+-// through earlier rows even if the current row cannot use that slot.
++// Rectangular unit-capacity case. Hungarian potentials also certify the
++// bound: sum(u) - sum_j max(0, max_i(u[i] - cost[i,j])).
+ std::vector<int> Match(const Matrix& a, const std::vector<int>& slots,
+                        Budget* budget,
+                        std::vector<int64_t>* prices) {
+@@ -616,25 +611,22 @@
+       int64_t step = kInfinity;
+       for (int c = 1; c <= m; ++c) {
+         if (seen[c]) continue;
+-        const Column& col = a.columns[slots[c - 1]];
+-        if (!col.forbidden[row - 1]) {
+-          const int64_t cost = col.cost[row - 1] - u[row] - v[c];
+-          if (cost < slack[c]) {
+-            slack[c] = cost;
+-            parent[c] = j;
+-          }
++        const int64_t cost =
++            a.columns[slots[c - 1]].cost[row - 1] - u[row] - v[c];
++        if (cost < slack[c]) {
++          slack[c] = cost;
++          parent[c] = j;
+         }
+         if (slack[c] < step) {
+           step = slack[c];
+           next = c;
+         }
+       }
+-      if (next == -1) return {};
+       for (int c = 0; c <= m; ++c) {
+         if (seen[c]) {
+           u[mate[c]] += step;
+           v[c] -= step;
+-        } else if (slack[c] != kInfinity) {
++        } else {
+           slack[c] -= step;
+         }
+       }
+@@ -661,7 +653,6 @@
+   std::vector<int64_t> dp(width);
+   std::vector<bool> taken(width * price.size());
+   for (int i = 0; i < price.size(); ++i) {
+-    if (col.forbidden[i]) continue;
+     const int64_t gain = price[i] - col.cost[i];
+     if (gain <= 0) continue;
+     const int w = col.weight[i];
+@@ -984,14 +975,9 @@
+     basic = std::max(Ceil(total, m),
+                      *std::max_element(first.weight.begin(), first.weight.end()));
+   } else {
+-    minimum.assign(n, kInfinity);
++    minimum = first.cost;
+     for (const Column& col : a.columns) {
+-      for (int i = 0; i < n; ++i) {
+-        if (!col.forbidden[i]) minimum[i] = std::min(minimum[i], col.cost[i]);
+-      }
+-    }
+-    if (std::find(minimum.begin(), minimum.end(), kInfinity) != minimum.end()) {
+-      return result;
++      for (int i = 0; i < n; ++i) minimum[i] = std::min(minimum[i], col.cost[i]);
+     }
+     basic = std::accumulate(minimum.begin(), minimum.end(), int64_t{0});
+   }
+@@ -1040,9 +1026,7 @@
+         for (const Column& col : a.columns) {
+           std::vector<int64_t> gain;
+           for (int i = 0; i < n; ++i) {
+-            if (!col.forbidden[i] && prices[i] > col.cost[i]) {
+-              gain.push_back(prices[i] - col.cost[i]);
+-            }
++            if (prices[i] > col.cost[i]) gain.push_back(prices[i] - col.cost[i]);
+           }
+           std::sort(gain.begin(), gain.end(), std::greater<int64_t>());
+           const int k = std::min<int64_t>(gain.size(), col.capacity / col.weight[0]);
+@@ -1055,8 +1039,7 @@
+           std::vector<int64_t> load(m);
+           for (int i = 0; i < n; ++i) {
+             for (int j = 0; j < m; ++j) {
+-              if (!a.columns[j].forbidden[i] &&
+-                  a.columns[j].cost[i] == minimum[i]) {
++              if (a.columns[j].cost[i] == minimum[i]) {
+                 load[j] += a.columns[j].weight[i];
+                 break;
+               }
+--- a/experiments/satsuma_ref/packing_expand/check_bip.py
++++ b/experiments/satsuma_ref/packing_expand/check_bip.py
+@@ -92,9 +92,10 @@
+         assert next(stream, None) is None
+     if family in ("packing", "load"):
+         assert len(set(columns)) == 1
+-    # Retain the mask when testing column equivalence.
++    # Drop the forbidden cell and ordering restrictions only for the bound.
++    # The forbidden mask remains part of the symmetry signature.
+     groups = sum(k >= 2 for k in Counter(zip(columns, forbidden)).values())
+-    return columns, groups, forbidden
++    return columns, groups
+ 
+ 
+ def _matching_penalties(columns, price):
+@@ -119,7 +120,7 @@
+         return {}
+     family, n, m = e["family"], e["n"], e["columns"]
+     assert r["pa_kind"] == {"packing": 1, "load": 2, "gap": 3}[family]
+-    columns, groups, forbidden = _read(e, path)
++    columns, groups = _read(e, path)
+     assert r["pa_group"] == groups and (not r["pa_sym"] or groups > 0)
+     price = r["pa_price"]
+     assert isinstance(price, list) and all(type(a) is int for a in price)
+@@ -127,11 +128,6 @@
+     assert not r["pa_match"] or price
+     penalties = []
+     if family == "gap":
+-        # A forbidden edge cannot set the row minimum or earn any discount.
+-        # Use a cost strictly above every actual price and assignment cost.
+-        ceiling = 1 + max([max(c) for c, _, _ in columns] + price)
+-        columns = [(tuple(ceiling if i == banned else x for i, x in enumerate(c)), w, cap)
+-                   for (c, w, cap), banned in zip(columns, forbidden)]
+         basic = sum(min(row) for row in zip(*(c for c, _, _ in columns)))
+         strong = basic
+         if price:

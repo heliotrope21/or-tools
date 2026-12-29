@@ -26,7 +26,7 @@ option java_multiple_files = true;
 // Contains the definitions for all the sat algorithm parameters and their
 // default values.
 //
-// NEXT TAG: 393
+// NEXT TAG: 396
 message SatParameters {
   // In some context, like in a portfolio of search, it makes sense to name a
   // given parameters set for logging purpose.
@@ -1773,6 +1773,19 @@ message SatParameters {
   // machines and capacitated assignments. An unmatched certificate is
   // merged after search rather than adding rows to the LP.
   optional bool use_packing_bounds = 392 [default = false];
+
+  // Extend the packing probes above to reversed rows, explicit capacity
+  // slacks, and models with side constraints. Also enable a bound on
+  // overlapping resource loads when use_packing_bounds is set.
+  optional bool use_packing_extended_recognition = 393 [default = false];
+
+  // Try bounded relocations and exchanges after the usual packing probes
+  // fail. Requires use_packing_bounds.
+  optional bool use_packing_repair = 394 [default = false];
+
+  // With use_packing_bounds, price assignments according to capacity
+  // pressure and use capacitated matching for uniform consumptions.
+  optional bool use_adaptive_assignment_bounds = 395 [default = false];
 
   // When we have symmetry, it is possible to "fold" all variables from the same
   // orbit into a single variable, while having the same power of LP relaxation.

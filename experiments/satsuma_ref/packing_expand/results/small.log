@@ -1,0 +1,1 @@
+80 enumerated models, 240 solves {'optimal': 61, 'early_X': 15, 'early_Y': 51, 'base': 20, 'infeasible': 19, 'reverse': 36, 'slack': 20, 'order': 4}

@@ -1,0 +1,72 @@
+{
+  "manifest_sha256": "d04419ee4a7c8bc8724b21b59554f6a92cffa965757ea38abe48e8e87f1d9f91",
+  "design": "Previous X vs E extended recognition vs R extended plus repair vs D extended plus adaptive pricing vs Y all enabled, A default. Single worker rotating arms. Only blind uses unseen inputs. Controls compare with the previous X and/or default.",
+  "primary": "Y vs X and A. Check every status, objective, and effective bound for degradation or loss. Report any regression. Missing pairs do not imply equality. Replay common blind A/X/Y proofs serially, plus all other X/Y common proofs. Shift 1.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "X": [
+      "Baseline",
+      3072
+    ],
+    "E": [
+      "Baseline",
+      7168
+    ],
+    "R": [
+      "Baseline",
+      15360
+    ],
+    "D": [
+      "Baseline",
+      23552
+    ],
+    "Y": [
+      "Baseline",
+      31744
+    ]
+  },
+  "suites": {
+    "blind": {
+      "arms": [
+        "A",
+        "X",
+        "E",
+        "R",
+        "D",
+        "Y"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "prior": {
+      "arms": [
+        "X",
+        "Y"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 2
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "X",
+        "Y"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 0.5
+    }
+  }
+}

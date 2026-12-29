@@ -2104,7 +2104,11 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
   auto* logger = model->GetOrCreate<SolverLogger>();
 
   if (params->symmetry_level() == 0) params->clear_use_packing_symmetry();
-  if (!model_proto.has_objective() || model_proto.has_solution_hint() ||
+  const bool packing_load_objective =
+      params->use_packing_extended_recognition() &&
+      params->use_packing_bounds() && model_proto.has_floating_point_objective();
+  if ((!model_proto.has_objective() && !packing_load_objective) ||
+      model_proto.has_solution_hint() ||
       model_proto.has_symmetry() || !model_proto.assumptions().empty() ||
       params->enumerate_all_solutions() || params->keep_symmetry_in_presolve() ||
       params->keep_all_feasible_solutions_in_presolve() ||

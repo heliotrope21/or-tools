@@ -3112,8 +3112,10 @@ bool CpModelSolver::Presolve() {
                        params_.use_packing_bounds();
   const bool coloring = params_.use_coloring_primal_heuristic() ||
                         params_.use_coloring_primal_with_slack();
+  const bool load_objective = packing && params_.use_packing_extended_recognition() &&
+                              presolved_model_proto_->has_floating_point_objective();
   if ((packing || coloring) &&
-      presolved_model_proto_->has_objective() &&
+      (presolved_model_proto_->has_objective() || load_objective) &&
       presolve_lrat_proof_handler_ == nullptr) {
     std::vector<int64_t> solution;
     const char* source = "packing_assignment";
@@ -3608,7 +3610,21 @@ void CpModelSolver::PublishDeferredBound() {
   const auto& obj = presolved_model_proto_->objective();
   if (obj.integer_scaling_factor() < 0) return;
   const absl::int128 scale = std::max<int64_t>(1, obj.integer_scaling_factor());
-  const absl::int128 original = *deferred_bound_;
+  absl::int128 original = *deferred_bound_;
+  if (model_proto_.has_floating_point_objective()) {
+    // The extended probe certifies a sum of equally weighted activations
+    // (or a single load) only. Check the actual integer representation
+    // chosen by presolve before converting this sum to inner units.
+    const auto& raw = model_proto_.floating_point_objective();
+    const auto& mapped = mapping_proto_->objective();
+    if (mapped.vars_size() == 0 || mapped.vars_size() != raw.vars_size() ||
+        mapped.coeffs(0) <= 0) return;
+    for (int i = 0; i < mapped.vars_size(); ++i) {
+      if (mapped.vars(i) != raw.vars(i) ||
+          mapped.coeffs(i) != mapped.coeffs(0)) return;
+    }
+    original *= mapped.coeffs(0);
+  }
   const absl::int128 rhs = original - obj.integer_after_offset();
   const absl::int128 bound = rhs / scale + (rhs % scale > 0 ? 1 : 0) -
                              obj.integer_before_offset();

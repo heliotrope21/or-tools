@@ -1,0 +1,9 @@
+blind 156 runs {'certificates': 156, 'witnesses': 153, 'early': 81}
+prior 144 runs {'certificates': 144, 'witnesses': 138, 'early': 63}
+bppc4-08.mps verified 20 jobs 91 resources 31 51
+supportcase18.mps verified 120 jobs 120 resources 48 48
+screen 198 runs {'certificates': 2}
+side 288 runs {'witnesses': 288, 'certificates': 144, 'early': 72}
+pairs 1566 regressions {}
+search changes against first revision {('blind', 'gap', 'side'): 15, ('prior', 'gap', 'side'): 3}
+320 serial runs with identical search, witnesses and certificates

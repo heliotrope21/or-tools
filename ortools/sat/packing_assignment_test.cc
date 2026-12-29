@@ -294,6 +294,130 @@ TEST(PackingAssignmentTest, RespectsUserInputAndPresolveGuards) {
   ExpectCertificate(proto, params, 3);
 }
 
+SatParameters ExpandedParameters() {
+  auto params = Parameters(true, true);
+  params.set_use_packing_extended_recognition(true);
+  params.set_use_packing_repair(true);
+  params.set_use_adaptive_assignment_bounds(true);
+  return params;
+}
+
+TEST(PackingAssignmentTest, ExtendedProbesAreOptIn) {
+  auto proto = Balanced();
+  EXPECT_FALSE(SatParameters().use_packing_extended_recognition());
+  EXPECT_FALSE(SatParameters().use_packing_repair());
+  EXPECT_FALSE(SatParameters().use_adaptive_assignment_bounds());
+  // Turn each capacity row into an equality with a nonnegative slack.
+  for (int j = 0; j < 4; ++j) {
+    AddVariable(&proto, 10);
+    auto* row = proto.mutable_constraints(6 + j)->mutable_linear();
+    AddTerm(row, proto.variables_size() - 1, 1);
+    row->set_domain(0, 0);
+  }
+  for (int j = 0; j < 3; ++j) {
+    auto* row = AddRow(&proto, 0, std::numeric_limits<int64_t>::max());
+    AddTerm(row, j, 1);
+    AddTerm(row, j + 1, -1);
+  }
+  const auto original = RunPacking(proto, Parameters(true, true));
+  EXPECT_EQ(original.solve_log().find(kLog), std::string::npos);
+  ExpectCertificate(proto, ExpandedParameters(), 3);
+  // Filling a slack is only valid if its actual domain allows that value.
+  for (int j = 0; j < 4; ++j) {
+    proto.mutable_variables(28 + j)->set_domain(0, 1);
+  }
+  EXPECT_NE(RunPacking(proto, ExpandedParameters()).solution_info(), kSource);
+}
+
+TEST(PackingAssignmentTest, CapacitatedMatchingAndForbiddenOptimum) {
+  auto proto = Assignment(Matrix(4, std::vector<int>(2, 2)),
+                          {{-3, 4}, {-2, 3}, {1, 2}, {1, 4}}, {5, 4});
+  ExpectCertificate(proto, ExpandedParameters(), 1);
+  const auto r = RunPacking(proto, ExpandedParameters());
+  EXPECT_NE(r.solve_log().find("slots=4"), std::string::npos);
+  // The minimum increases by four when the cheapest edge is forbidden.
+  AddTerm(AddRow(&proto, kMin, 0), 0, 1);
+  auto params = ExpandedParameters();
+  ExpectCertificate(proto, params, 5);
+  AddTerm(AddRow(&proto, kMin, 0), 2, 1);
+  AddTerm(AddRow(&proto, kMin, 0), 4, 1);
+  // Three jobs now compete for two slots. No augmenting path exists.
+  params.set_stop_after_presolve(false);
+  const auto constrained = RunPacking(proto, params);
+  ASSERT_EQ(constrained.status(), CpSolverStatus::INFEASIBLE);
+  EXPECT_NE(constrained.solution_info(), kSource);
+}
+
+TEST(PackingAssignmentTest, RepairDoesNotRequireSymmetry) {
+  auto proto = Balanced();
+  const int weights[] = {6, 5, 3, 2, 2, 2};
+  for (int j = 0; j < 4; ++j) {
+    auto* row = proto.mutable_constraints(6 + j)->mutable_linear();
+    for (int i = 0; i < 6; ++i) row->set_coeffs(i + 1, weights[i]);
+  }
+  auto params = Parameters(false, true);
+  params.set_symmetry_level(0);
+  params.set_use_packing_repair(true);
+  ExpectCertificate(proto, params, 2);
+  EXPECT_NE(RunPacking(proto, params).solve_log().find("repaired=1"),
+            std::string::npos);
+}
+
+TEST(PackingAssignmentTest, OverlappingResourcesAndFloatingObjectiveGuard) {
+  CpModelProto proto;
+  AddVariable(&proto, 20);
+  AddAssignments(&proto, 4, 2);
+  for (int r = 0; r < 3; ++r) {
+    auto* row = AddRow(&proto, 0, std::numeric_limits<int64_t>::max());
+    AddTerm(row, 0, 1);
+    for (int i = 0; i < 4; ++i) {
+      if (r < 2) {
+        AddTerm(row, 1 + 2 * i + r, -3);
+      } else {
+        AddTerm(row, 1 + 2 * i, -1);
+        AddTerm(row, 2 + 2 * i, -1);
+      }
+    }
+  }
+  auto* obj = proto.mutable_floating_point_objective();
+  obj->add_vars(0);
+  obj->add_coeffs(1.0);
+  obj->set_offset(5.0);
+  auto params = ExpandedParameters();
+  const auto r = RunPacking(proto, params);
+  EXPECT_NE(r.solve_log().find("kind=4"), std::string::npos);
+  EXPECT_EQ(r.best_objective_bound(), 11.0);
+  obj->set_coeffs(0, 1.25);
+  EXPECT_EQ(RunPacking(proto, params).solve_log().find(kLog), std::string::npos);
+  obj->set_coeffs(0, 1.0);
+  obj->set_maximize(true);
+  EXPECT_EQ(RunPacking(proto, params).solve_log().find(kLog), std::string::npos);
+}
+
+TEST(PackingAssignmentTest, TiedCellsRequireMatchingWeightMultisets) {
+  CpModelProto proto;
+  for (int i = 0; i < 7; ++i) AddVariable(&proto, 1);
+  for (int j = 0; j < 2; ++j) {
+    proto.mutable_objective()->add_vars(j);
+    proto.mutable_objective()->add_coeffs(1);
+    auto* row = AddRow(&proto, kMin, 0);
+    AddTerm(row, j, -6);
+    AddTerm(row, 2, 3);
+    AddTerm(row, 3 + j, 3);
+    AddTerm(row, 5 + j, 3);
+  }
+  for (const auto& pair : Matrix{{2, 3}, {2, 4}, {5, 6}}) {
+    auto* row = proto.add_constraints()->mutable_exactly_one();
+    for (int v : pair) row->add_literals(v);
+  }
+  const auto r = RunPacking(proto, ExpandedParameters());
+  EXPECT_NE(r.solve_log().find("kind=5"), std::string::npos);
+  EXPECT_EQ(r.best_objective_bound(), 2);
+  proto.mutable_constraints(0)->mutable_linear()->set_coeffs(1, 2);
+  EXPECT_EQ(RunPacking(proto, ExpandedParameters()).solve_log().find(kLog),
+            std::string::npos);
+}
+
 }  // namespace
 }  // namespace sat
 }  // namespace operations_research

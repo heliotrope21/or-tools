@@ -1,0 +1,1 @@
+PASS 60 exhaustive models and 120 solves Counter({('E', 'OPTIMAL'): 39, ('Y', 'OPTIMAL'): 39, ('E', 'INFEASIBLE'): 21, ('Y', 'INFEASIBLE'): 21})
