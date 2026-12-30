@@ -1,0 +1,10 @@
+suite,family,name,seed,arm,sense,sym_generators,sym_support,sym_vars,sym_rows,sym_cols,sym_ints,sym_fixed,sym_objective,sym_propagation,sym_native,lex_reason,auto_reason,lex_commit,auto_commit,active,native_lex,stab_fixed,matrix_fixed,status,objective,bound,auto_native,auto_rows,auto_matrix,auto_height,auto_width,auto_dual,auto_rounds,auto_gain,auto_triangle,auto_independent,auto_selected
+graph,mps,mps/graph20-20-1rand.mps,1,A,min,36,4104,2109,57,37,0,0,1,0,36,objective,unobserved,0,0,0,0,0,0,FEASIBLE,-9,-37,,,,,,,,,,,
+graph,mps,mps/graph20-20-1rand.mps,1,D,min,36,4104,2109,57,37,0,0,1,0,36,objective,single_axis,0,0,0,0,0,0,FEASIBLE,-9,-37,36,1221,666,37,37,0,0,666,,,
+graph,mps,mps/graph20-20-1rand.mps,1,E,min,36,4104,2109,57,37,0,0,1,0,36,objective,commit,0,1,1,0,260,0,FEASIBLE,-9,-21,36,1221,0,0,0,0,8,260,666,260,1
+graph,mps,mps/graph20-20-1rand.mps,2,D,min,36,4104,2109,57,37,0,0,1,0,36,objective,single_axis,0,0,0,0,0,0,FEASIBLE,-9,-37,36,1221,666,37,37,0,0,666,,,
+graph,mps,mps/graph20-20-1rand.mps,2,E,min,36,4104,2109,57,37,0,0,1,0,36,objective,commit,0,1,1,0,260,0,FEASIBLE,-9,-21,36,1221,0,0,0,0,8,260,666,260,1
+graph,mps,mps/graph20-20-1rand.mps,2,A,min,36,4104,2109,57,37,0,0,1,0,36,objective,unobserved,0,0,0,0,0,0,FEASIBLE,-9,-37,,,,,,,,,,,
+graph,mps,mps/graph20-20-1rand.mps,3,E,min,36,4104,2109,57,37,0,0,1,0,36,objective,commit,0,1,1,0,260,0,FEASIBLE,-9,-21,36,1221,0,0,0,0,8,260,666,260,1
+graph,mps,mps/graph20-20-1rand.mps,3,A,min,36,4104,2109,57,37,0,0,1,0,36,objective,unobserved,0,0,0,0,0,0,FEASIBLE,-9,-37,,,,,,,,,,,
+graph,mps,mps/graph20-20-1rand.mps,3,D,min,36,4104,2109,57,37,0,0,1,0,36,objective,single_axis,0,0,0,0,0,0,FEASIBLE,-9,-37,36,1221,666,37,37,0,0,666,,,

@@ -1,0 +1,10 @@
+mps/no-ip-64999.mps
+mps/no-ip-65059.mps
+mps/graph20-20-1rand.mps
+mps/cod105.mps
+mps/neos-933966.mps
+mps/wachplan.mps
+fzn/gbac--UD6-gbac.fzn
+fzn/spot5--408.fzn
+fzn/spot5--505.fzn
+mps/neos-4382714-ruvuma.mps

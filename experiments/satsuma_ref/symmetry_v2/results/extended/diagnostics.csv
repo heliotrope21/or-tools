@@ -1,0 +1,7 @@
+suite,family,name,seed,arm,sense,lex_reason,auto_reason,lex_commit,auto_commit,active,native_lex,stab_fixed,matrix_fixed,status,objective,bound
+extended,mps,mps/neos-3211096-shag.mps,4,A,sat,unobserved,unobserved,0,0,0,0,0,0,UNKNOWN,,
+extended,mps,mps/neos-3211096-shag.mps,4,C,sat,unobserved,unobserved,1,0,1,7,0,0,UNKNOWN,,
+extended,mps,mps/neos-3211096-shag.mps,5,C,sat,unobserved,unobserved,1,0,1,7,0,0,UNKNOWN,,
+extended,mps,mps/neos-3211096-shag.mps,5,A,sat,unobserved,unobserved,0,0,0,0,0,0,UNKNOWN,,
+extended,mps,mps/neos-3211096-shag.mps,6,A,sat,unobserved,unobserved,0,0,0,0,0,0,UNKNOWN,,
+extended,mps,mps/neos-3211096-shag.mps,6,C,sat,unobserved,unobserved,1,0,1,7,0,0,UNKNOWN,,

@@ -1,0 +1,9 @@
+arm,feature,reason,runs
+A,auto,unobserved,6
+A,lex,disabled,6
+B,auto,unobserved,6
+B,lex,narrow,6
+C,auto,unobserved,6
+C,lex,commit,6
+F,auto,unobserved,6
+F,lex,commit,6

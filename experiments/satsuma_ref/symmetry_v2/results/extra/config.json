@@ -1,0 +1,70 @@
+{
+  "suite": "extra",
+  "arms": [
+    "A",
+    "D",
+    "E",
+    "F"
+  ],
+  "modes": {
+    "A": {
+      "mask": 0,
+      "adaptive_lex": 0,
+      "structural_symmetry": 0
+    },
+    "D": {
+      "mask": 4,
+      "adaptive_lex": 0,
+      "structural_symmetry": 4
+    },
+    "E": {
+      "mask": 8,
+      "adaptive_lex": 0,
+      "structural_symmetry": 5
+    },
+    "F": {
+      "mask": 10,
+      "adaptive_lex": 3,
+      "structural_symmetry": 5
+    }
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 1,
+  "jobs": 2,
+  "dt": 2.0,
+  "seconds": 60,
+  "trace": true,
+  "models": [
+    "team-assignment-data3_5_31",
+    "fhnw-binpack4-48"
+  ],
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "sources": {
+    "experiments/satsuma_ref/CMakeLists.txt": "f2e31087633dff2d7b5bb14fb2c1eff9f61cf4ac84e1e22098a81894ab5bbd72",
+    "experiments/satsuma_ref/holdout/manifest.json": "c92bd41be2079ea717076d0296d3392d6125d4954697fa2c7668f53619d58520",
+    "experiments/satsuma_ref/inject.cmake": "56dde09e2d23b58783c21cb0dd5cca09b3a2e125768b3e730ad527abbb5efd62",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "experiments/satsuma_ref/native_report.py": "8e271bc5915d8acbcbd6af672399649d9a2c95c67f744f01510ebe0925873db0",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "05a60e961fa35cae7b608539bad82d06d4fbcaaeda37c969cdcb9d74a85c985f",
+    "experiments/satsuma_ref/symmetry_v2/bench.cmake": "0ce748932722354c059e4c47f4e998e1ada4268164dc3dafff80aae7c46eead6",
+    "experiments/satsuma_ref/symmetry_v2/run_v2.py": "9bcba19259fc04c9da0f1d301431edca7aee8042be222ac5034e565c33c6cf00",
+    "ortools/sat/cp_model_presolve.cc": "e7cf745b55111e6a492b5536c5557817bcac61af4dc53e1839183d17d6cdc847",
+    "ortools/sat/cp_model_solver_helpers.cc": "e1da2c547c24d85f6306a55493e80e345684fbe31d87d5594be44acfdf94f195",
+    "ortools/sat/cp_model_symmetries.cc": "a8c444fd4511c102840a959c76c34c5d70281a41af31233d0663ba011e1e4b4a",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "7d60bf64293551baaa0325cc78f84f29f74cafc2db7c227756668cd41b9555ab",
+    "ortools/sat/symmetry_util.cc": "ce4b40d91aaa5c3a70bc65d3bd87459b24f039faa94dace8c8123b25d9c25d61"
+  },
+  "binaries": {
+    "holdout_runner": "32edb94566753e501cf308a60fb0483ff21716892059d13185df9543c2ec7033",
+    "holdout_runner.cc": "84d5a92a85b0a80c965579d7d2b889d46283b95359d86109e3423fbcf49c9ede",
+    "libortools_core.dylib": "b25e99ef74961572883cb70ac944e6ef9280674b63274c49301e663b4f748b9b"
+  },
+  "commit": "fccdea327ad87772bedb1afb812b36049f077a40"
+}

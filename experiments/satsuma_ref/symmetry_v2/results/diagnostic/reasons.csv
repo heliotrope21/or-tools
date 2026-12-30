@@ -1,0 +1,15 @@
+arm,feature,reason,runs
+L,auto,commit,6
+L,auto,native,10
+L,auto,no_plan,7
+L,auto,no_rows,3
+L,auto,objective,2
+L,auto,propagation,14
+L,auto,single_axis,1
+L,auto,small,1
+L,auto,unobserved,10
+L,lex,commit,2
+L,lex,narrow,2
+L,lex,native,4
+L,lex,objective,38
+L,lex,unobserved,8

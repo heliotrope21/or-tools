@@ -1,0 +1,7 @@
+arm,feature,reason,runs
+A,auto,unobserved,3
+A,lex,objective,3
+D,auto,single_axis,3
+D,lex,objective,3
+E,auto,commit,3
+E,lex,objective,3

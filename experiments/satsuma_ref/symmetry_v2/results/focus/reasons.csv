@@ -1,0 +1,17 @@
+arm,feature,reason,runs
+A,auto,unobserved,30
+A,lex,disabled,9
+A,lex,objective,21
+F,auto,commit,12
+F,auto,propagation,12
+F,auto,unobserved,6
+F,lex,commit,6
+F,lex,native,3
+F,lex,objective,21
+L,auto,commit,9
+L,auto,propagation,12
+L,auto,single_axis,3
+L,auto,unobserved,6
+L,lex,commit,6
+L,lex,native,3
+L,lex,objective,21

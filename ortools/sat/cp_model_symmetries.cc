@@ -1213,6 +1213,80 @@ void AddLexPrefix(absl::Span<const int> a, absl::Span<const int> b,
   }
 }
 
+// A narrow orbitope can hide other, overlapping swaps. All comparisons
+// below are prefixes of x >=lex g(x) in ONE order: all eligible integer
+// coordinates in increasing variable index. For an involution the second
+// endpoint of each swap is redundant: reaching it means the first endpoint
+// tied. Even when different swaps overlap, a lexicographic maximum of each
+// orbit satisfies every comparison. Never orient pairs independently.
+int TryGeneratorLexPrefixes(
+    absl::Span<const std::unique_ptr<SparsePermutation>> generators,
+    PresolveContext* context) {
+  constexpr int kDepth = 3;
+  constexpr int kMaxPrefixes = 8;
+  constexpr int64_t kLimit = int64_t{1} << 50;
+  const auto eligible = [&](int v) {
+    return !context->CanBeUsedAsLiteral(v) && !context->IsFixed(v) &&
+           !context->VariableWasRemoved(v) &&
+           context->VariableIsAffineRepresentative(v) &&
+           context->MinOf(v) >= -kLimit && context->MaxOf(v) <= kLimit;
+  };
+  const int n = context->NumVariables();
+  int64_t support = 0;
+  int covered = 0;
+  std::vector<bool> used(n);
+  using Prefix = std::vector<std::pair<int, int>>;
+  std::vector<Prefix> plans;
+  for (const auto& g : generators) {
+    if (plans.size() >= kMaxPrefixes) break;
+    support += g->Support().size();
+    if (support > 300000) return 0;
+    if (g->NumCycles() < 2 * kDepth ||
+        g->Support().size() != 2 * g->NumCycles()) {
+      continue;
+    }
+    Prefix rows;
+    for (int i = 0; i < g->NumCycles(); ++i) {
+      const auto cycle = g->Cycle(i);
+      const int x = *cycle.begin();
+      const int y = g->LastElementInCycle(i);
+      const bool keep = eligible(x);
+      if (cycle.size() != 2 || keep != eligible(y)) {
+        rows.clear();
+        break;
+      }
+      if (keep) rows.push_back(std::minmax(x, y));
+    }
+    if (rows.size() < kDepth || 2 * rows.size() > g->NumCycles()) continue;
+    std::partial_sort(rows.begin(), rows.begin() + kDepth, rows.end());
+    rows.resize(kDepth);
+    if (std::find(plans.begin(), plans.end(), rows) != plans.end()) continue;
+    plans.push_back(std::move(rows));
+    for (int v : g->Support()) {
+      if (!used[v]) ++covered;
+      used[v] = true;
+    }
+  }
+  const bool commit = plans.size() >= 2 && 2 * covered >= n &&
+                      !context->time_limit()->LimitReached();
+  if (context->params().log_symmetry_diagnostics()) {
+    SOLVER_LOG(context->logger(), "[LexDiag] reason=",
+               commit ? "commit" : "pair_coverage", " pairs=", plans.size(),
+               " covered=", covered, " depth=", kDepth);
+  }
+  if (!commit) return 0;
+  for (const auto& plan : plans) {
+    std::vector<int> a, b;
+    for (const auto& [x, y] : plan) {
+      a.push_back(x);
+      b.push_back(y);
+    }
+    AddLexPrefix(a, b, context);
+  }
+  context->UpdateRuleStats("symmetry: generator lex prefixes", plans.size());
+  return plans.size();
+}
+
 // Prefer a few shared integer coordinates to ordering the Boolean payload.
 // The thresholds are cost heuristics. Correctness follows from the full
 // column symmetry of the orbitope and using the same rows for every key.
@@ -1222,14 +1296,26 @@ int TryAdaptiveLex(
   constexpr int kDepth = 3;
   constexpr int kMaxGenerators = 32;
   const int n = context->NumVariables();
-  if (orbitope.size() < 2 * kDepth || generators.size() > kMaxGenerators ||
-      n > 400000 || context->time_limit()->LimitReached()) {
+  const auto reject = [&](const char* reason) {
+    if (context->params().log_symmetry_diagnostics()) {
+      SOLVER_LOG(context->logger(), "[LexDiag] reason=", reason);
+    }
     return 0;
-  }
+  };
+  if (orbitope.size() < 2 * kDepth) return reject("short");
+  if (generators.size() > kMaxGenerators) return reject("generators");
+  if (n > 400000) return reject("size");
+  if (context->time_limit()->LimitReached()) return reject("limit");
   auto matrix = orbitope;
   ExtendLexOrbitope(n, generators, &matrix);
   const int cols = matrix[0].size();
-  if (cols < 4 || 2 * matrix.size() * cols < n) return 0;
+  if (cols < 4) {
+    if (context->params().adaptive_lex() == SatParameters::ADAPTIVE_LEX_V2) {
+      return TryGeneratorLexPrefixes(generators, context);
+    }
+    return reject("narrow");
+  }
+  if (2 * matrix.size() * cols < n) return reject("coverage");
 
   // Order eligible rows by their lowest variable index, independently of
   // the orientation of the transpositions in the original generator list.
@@ -1237,10 +1323,11 @@ int TryAdaptiveLex(
   for (int r = 0; r < matrix.size(); ++r) {
     const auto& row = matrix[r];
     const int v = *std::min_element(row.begin(), row.end());
-    if (context->IsFixed(v)) return 0;
+    if (context->IsFixed(v)) return reject("fixed");
     if (!context->CanBeUsedAsLiteral(v)) int_rows.emplace_back(v, r);
   }
-  if (int_rows.size() < kDepth || 2 * int_rows.size() > matrix.size()) return 0;
+  if (int_rows.size() < kDepth) return reject("few_integers");
+  if (2 * int_rows.size() > matrix.size()) return reject("integer_heavy");
   std::sort(int_rows.begin(), int_rows.end());
   std::vector<std::vector<int>> keys(cols);
   for (int i = 0; i < kDepth; ++i) {
@@ -1251,7 +1338,7 @@ int TryAdaptiveLex(
       if (context->VariableWasRemoved(v) || context->IsFixed(v) ||
           !context->VariableIsAffineRepresentative(v) ||
           context->MinOf(v) < -kLimit || context->MaxOf(v) > kLimit) {
-        return 0;
+        return reject("invalid_key");
       }
       keys[j].push_back(v);
     }
@@ -1261,6 +1348,9 @@ int TryAdaptiveLex(
     AddLexPrefix(keys[j - 1], keys[j], context);
   }
   context->UpdateRuleStats("symmetry: adaptive lex order", cols - 1);
+  if (context->params().log_symmetry_diagnostics()) {
+    SOLVER_LOG(context->logger(), "[LexDiag] reason=commit depth=", kDepth);
+  }
   SOLVER_LOG(context->logger(), "[AdaptiveLex] columns=", cols,
              " before=", orbitope[0].size(), " rows=", matrix.size(),
              " depth=", kDepth, " first=", absl::StrJoin(keys.front(), ","));
@@ -1541,22 +1631,60 @@ void PlanStabilizerFixings(const Generators& generators,
   }
 }
 
+// A single-axis triangle can exhaust all usable exchanges. For a complete
+// packing matrix with one rewarded Boolean per column, compare an independent
+// stabilizer chain before committing. Charging for active columns instead
+// can make native objective ordering particularly important, so abstain there.
+bool IsRewardedPacking(const FixingPlan& plan,
+                       const std::vector<std::vector<int>>& orbitope,
+                       const PresolveContext& context) {
+  if (plan.dual_axis || !plan.rounds.empty() || plan.rows < plan.cols ||
+      plan.cols < 3 || orbitope.empty() ||
+      orbitope.front().size() != plan.cols ||
+      context.ObjectiveMap().size() != plan.cols) {
+    return false;
+  }
+  for (const auto& row : orbitope) {
+    const auto it = context.ObjectiveMap().find(row.front());
+    if (it == context.ObjectiveMap().end() || it->second >= 0) continue;
+    return std::all_of(row.begin(), row.end(), [&](int v) {
+      const auto term = context.ObjectiveMap().find(v);
+      return term != context.ObjectiveMap().end() &&
+             term->second == it->second && context.CanBeUsedAsLiteral(v);
+    });
+  }
+  return false;
+}
+
 // On a successful commit the caller must finish this symmetry pass. Further
 // symmetry breaking requires fresh generators for the modified model.
 FeasibilityStatus TryStructuralFixing(
     const Generators& generators, const std::vector<std::vector<int>>& orbitope,
     int native_fixable, PresolveContext* context, bool* committed) {
   const auto mode = context->params().structural_symmetry();
-  const bool automatic = mode == SatParameters::AUTO_FIXING;
+  const bool compare = mode == SatParameters::AUTO_FIXING_V2;
+  const bool automatic = mode == SatParameters::AUTO_FIXING || compare;
+  const bool diagnose = context->params().log_symmetry_diagnostics();
   const int n = context->NumVariables();
   if (generators.size() > 2048 || n > 200000 ||
       context->NumConstraints() > 200000 || context->time_limit()->LimitReached() ||
       !HasExactStructuralObjective(*context)) {
+    if (diagnose) {
+      SOLVER_LOG(context->logger(), "[AutoDiag] reason=",
+                 generators.size() > 2048 || n > 200000 ||
+                         context->NumConstraints() > 200000
+                     ? "size"
+                     : context->time_limit()->LimitReached() ? "limit"
+                                                             : "objective");
+    }
     return kOk;
   }
   int64_t support = 0;
   for (const auto& g : generators) support += g->Support().size();
-  if (support > 300000) return kOk;
+  if (support > 300000) {
+    if (diagnose) SOLVER_LOG(context->logger(), "[AutoDiag] reason=support");
+    return kOk;
+  }
   const double start = context->time_limit()->GetElapsedTime();
   const std::vector<FixingRow> rows = CollectFixingRows(context);
   FixingPlan plan(n);
@@ -1566,11 +1694,34 @@ FeasibilityStatus TryStructuralFixing(
   if (!rows.empty() && mode != SatParameters::ROW_COLUMN_FIXING) {
     PlanStabilizerFixings(generators, rows, context, &plan);
   }
+  if (compare && plan.matrix_fixed > native_fixable &&
+      IsRewardedPacking(plan, orbitope, *context) &&
+      !context->time_limit()->LimitReached()) {
+    FixingPlan alternative(n);
+    PlanStabilizerFixings(generators, rows, context, &alternative);
+    const bool select = alternative.rounds.size() >= 2 &&
+                        alternative.variables.size() >= 4 &&
+                        alternative.variables.size() > native_fixable;
+    if (diagnose) {
+      SOLVER_LOG(context->logger(), "[AutoDiag] triangle=", plan.matrix_fixed,
+                 " independent=", alternative.variables.size(),
+                 " selected=", select);
+    }
+    // Both plans started from the original generators. Never append one
+    // to the other without recomputing the residual group.
+    if (select) plan = std::move(alternative);
+  }
   const int gain = plan.variables.size();
   bool use = gain > 0 && !context->time_limit()->LimitReached();
+  // In optimization a one-axis triangle may overlap native AMO fixings.
+  // Price only the chain, and require four additional fixings instead
+  // of four total before replacing a plan with a known native gain.
+  const bool thin_margin = compare && context->WorkingModel().has_objective() &&
+                           !plan.dual_axis && native_fixable > 0 &&
+                           gain - plan.matrix_fixed < native_fixable + 4;
   if (automatic) {
     // Avoid replacing native propagation for a single opportunistic fixing.
-    use &= gain > native_fixable &&
+    use &= !thin_margin && gain > native_fixable &&
            (plan.dual_axis || plan.rounds.size() >= 2) && gain >= 4;
   }
   for (int v : plan.variables) {
@@ -1579,6 +1730,31 @@ FeasibilityStatus TryStructuralFixing(
       use = false;
       break;
     }
+  }
+  if (diagnose) {
+    const char* reason = use ? "commit" : "ineligible";
+    if (!use) {
+      if (rows.empty()) {
+        reason = "no_rows";
+      } else if (gain == 0) {
+        reason = "no_plan";
+      } else if (context->time_limit()->LimitReached()) {
+        reason = "limit";
+      } else if (automatic && gain <= native_fixable) {
+        reason = "native";
+      } else if (automatic && gain < 4) {
+        reason = "small";
+      } else if (automatic && !plan.dual_axis && plan.rounds.size() < 2) {
+        reason = "single_axis";
+      } else if (thin_margin) {
+        reason = "thin_margin";
+      }
+    }
+    SOLVER_LOG(context->logger(), "[AutoDiag] reason=", reason,
+               " native=", native_fixable, " rows=", rows.size(),
+               " matrix=", plan.matrix_fixed, " height=", plan.rows,
+               " width=", plan.cols, " dual=", plan.dual_axis,
+               " rounds=", plan.rounds.size(), " gain=", gain);
   }
   if (use) {
     *committed = true;
@@ -1671,6 +1847,10 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
   // Remove temporary affine relations.
   mutable_model->mutable_constraints()->DeleteSubrange(initial_ct_index,
                                                        num_added);
+  const bool diagnose = first_iteration && params.log_symmetry_diagnostics();
+  if (diagnose && generators.empty()) {
+    SOLVER_LOG(context->logger(), "[SymDiag] generators=0");
+  }
   if (generators.empty()) return kOk;
 
   // Never stack independent representative choices based on stale generators.
@@ -1684,6 +1864,22 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
       !context->solution_crush().SolutionIsLoaded() &&
       context->lrat_proof_handler == nullptr;
   std::vector<std::vector<int>> orbitope = BasicOrbitopeExtraction(generators);
+  if (diagnose) {
+    int ints = 0;
+    int fixed = 0;
+    int64_t support = 0;
+    for (const auto& g : generators) support += g->Support().size();
+    for (const auto& row : orbitope) {
+      ints += !context->CanBeUsedAsLiteral(row.front());
+      fixed += context->IsFixed(row.front());
+    }
+    SOLVER_LOG(context->logger(), "[SymDiag] generators=", generators.size(),
+               " support=", support, " vars=", num_vars, " rows=",
+               orbitope.size(), " cols=",
+               orbitope.empty() ? 0 : orbitope[0].size(),
+               " ints=", ints, " fixed=", fixed, " objective=",
+               proto.has_objective() || proto.has_floating_point_objective());
+  }
   auto try_lex = [&]() {
     const double start = context->time_limit()->GetElapsedTime();
     const int added = TryAdaptiveLex(generators, orbitope, context);
@@ -1837,8 +2033,25 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
   // not.
   //
   // TODO(user): code the generic approach with orbits and stabilizer.
+  const bool automatic =
+      params.structural_symmetry() == SatParameters::AUTO_FIXING ||
+      params.structural_symmetry() == SatParameters::AUTO_FIXING_V2;
+  if (diagnose) {
+    SOLVER_LOG(context->logger(), "[SymDiag] propagation=", first_heuristic_size,
+               " native=", can_be_fixed_to_false.size());
+    if (first_heuristic_size > 0 && automatic) {
+      SOLVER_LOG(context->logger(), "[AutoDiag] reason=propagation");
+    }
+    if (!lex_enabled || !can_be_fixed_to_false.empty()) {
+      SOLVER_LOG(context->logger(), "[LexDiag] reason=",
+                 proto.has_objective() || proto.has_floating_point_objective()
+                     ? "objective"
+                     : lex_enabled ? "native" : "disabled");
+    }
+  }
   if (lex_enabled &&
-      params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_AFTER_ORBIT &&
+      (params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_AFTER_ORBIT ||
+       params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_V2) &&
       can_be_fixed_to_false.empty() && try_lex()) {
     return kOk;
   }
@@ -1852,8 +2065,7 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
       !proto.has_symmetry() && proto.assumptions().empty() &&
       !context->solution_crush().SolutionIsLoaded() &&
       context->lrat_proof_handler == nullptr &&
-      (params.structural_symmetry() != SatParameters::AUTO_FIXING ||
-       first_heuristic_size == 0)) {
+      (!automatic || first_heuristic_size == 0)) {
     bool committed = false;
     if (TryStructuralFixing(generators, orbitope, can_be_fixed_to_false.size(),
                             context, &committed).unsat()) {

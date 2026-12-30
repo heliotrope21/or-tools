@@ -1,0 +1,16 @@
+arm,feature,reason,runs
+A,auto,unobserved,6
+A,lex,objective,3
+A,lex,unobserved,3
+D,auto,commit,3
+D,auto,unobserved,3
+D,lex,objective,3
+D,lex,unobserved,3
+E,auto,thin_margin,3
+E,auto,unobserved,3
+E,lex,objective,3
+E,lex,unobserved,3
+F,auto,thin_margin,3
+F,auto,unobserved,3
+F,lex,objective,3
+F,lex,unobserved,3
