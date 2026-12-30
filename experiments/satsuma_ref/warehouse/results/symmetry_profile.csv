@@ -1,0 +1,199 @@
+name,family,sense,status,branches,conflicts,generators,orbitopes,selected,guard
+mps/30n20b8.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/CMS750_4.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/academictimetablesmall.mps,mps,min,UNKNOWN,0,0,486,106 x 2,0,0
+mps/bnatt400.mps,mps,min,FEASIBLE,23317,4655,0,,0,0
+mps/bnatt500.mps,mps,min,UNKNOWN,23795,4097,0,,0,0
+mps/bppc4-08.mps,mps,min,FEASIBLE,3709,0,0,,0,0
+mps/brazil3.mps,mps,min,UNKNOWN,0,0,404,21 x 2 | 21 x 3,0,0
+mps/chromaticindex1024-7.mps,mps,min,UNKNOWN,0,0,4,18444 x 2,0,0
+mps/chromaticindex512-7.mps,mps,min,UNKNOWN,0,0,4,9228 x 2,0,0
+mps/cod105.mps,mps,min,UNKNOWN,0,0,13,163 x 2 | 256 x 2,0,1
+mps/comp07-2idx.mps,mps,min,UNKNOWN,0,0,42,31 x 2,0,0
+mps/csched008.mps,mps,min,UNKNOWN,3335,31,0,,0,0
+mps/eil33-2.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/ex10.mps,mps,min,UNKNOWN,0,0,3,,0,0
+mps/fhnw-binpack4-4.mps,mps,sat,UNKNOWN,27279,7837,27,55 x 2,1,0
+mps/fiball.mps,mps,min,UNKNOWN,0,0,1812,43 x 18,0,0
+mps/gen-ip036.mps,mps,min,FEASIBLE,12394,4478,0,,0,0
+mps/gfd-schedulen180f7d50m30k18.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/graph20-20-1rand.mps,mps,min,FEASIBLE,32809,4553,36,57 x 37,1,0
+mps/graph20-80-1rand.mps,mps,min,UNKNOWN,0,0,116,137 x 2,0,0
+mps/hypothyroid-k1.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/irp.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/k1mushroom.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/lectsched-5-obj.mps,mps,min,UNKNOWN,0,0,775,2 x 2,0,0
+mps/map10.mps,mps,min,UNKNOWN,0,0,82,1 x 2,0,0
+mps/map16715-04.mps,mps,min,UNKNOWN,0,0,40,1 x 2,0,0
+mps/mushroom-best.mps,mps,min,UNKNOWN,0,0,11,50 x 3,0,0
+mps/mzzv11.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/mzzv42z.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-1445765.mps,mps,min,UNKNOWN,2708,0,0,,0,0
+mps/neos-1456979.mps,mps,min,UNKNOWN,0,0,7,879 x 4 | 919 x 5,0,0
+mps/neos-1582420.mps,mps,min,FEASIBLE,45788,3093,0,,0,0
+mps/neos-2075418-temuka.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-2626858-aoos.mps,mps,min,UNKNOWN,9995,498,0,,0,0
+mps/neos-2656603-coxs.mps,mps,min,UNKNOWN,2804,184,0,,0,0
+mps/neos-2746589-doon.mps,mps,min,UNKNOWN,0,0,10390,112 x 18,0,0
+mps/neos-3083819-nubu.mps,mps,min,FEASIBLE,7444,95,0,,0,0
+mps/neos-3211096-shag.mps,mps,sat,UNKNOWN,37111,7998,28,346 x 2 | 362 x 2 | 539 x 2,1,0
+mps/neos-3214367-sovi.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-3216931-puriri.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-3381206-awhea.mps,mps,min,UNKNOWN,6111,72,1084,4 x 306 | 5 x 475,1,0
+mps/neos-3555904-turama.mps,mps,min,UNKNOWN,0,0,844,2 x 2,0,0
+mps/neos-3988577-wolgan.mps,mps,min,UNKNOWN,0,0,128,199 x 35,0,0
+mps/neos-4382714-ruvuma.mps,mps,sat,UNKNOWN,68264,1575,77,727 x 2 | 727 x 7 | 728 x 7 | 729 x 7,1,0
+mps/neos-4532248-waihi.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-4738912-atrato.mps,mps,min,FEASIBLE,55132,11,6,48 x 2,1,0
+mps/neos-5052403-cygnet.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-5149806-wieprz.mps,mps,min,UNKNOWN,0,0,1,,0,0
+mps/neos-827175.mps,mps,min,UNKNOWN,0,0,215,121 x 94 | 175 x 122,0,0
+mps/neos-859770.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-933966.mps,mps,min,UNKNOWN,14826,0,114,135 x 2,1,0
+mps/neos-950242.mps,mps,min,FEASIBLE,17635,1147,60,301 x 2 | 302 x 2 | 303 x 2 | 310 x 2,1,0
+mps/neos-954925.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/neos-957323.mps,mps,min,UNKNOWN,0,0,231,257 x 25,0,0
+mps/neos-960392.mps,mps,min,UNKNOWN,0,0,252,257 x 25,0,0
+mps/neos8.mps,mps,min,UNKNOWN,0,0,1306,1 x 6,0,0
+mps/netdiversion.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/no-ip-64999.mps,mps,sat,UNKNOWN,30742,3514,11,248 x 8,1,0
+mps/no-ip-65059.mps,mps,sat,UNKNOWN,40027,3330,10,253 x 8,1,0
+mps/ns1208400.mps,mps,min,UNKNOWN,0,0,10,382 x 2 | 386 x 2,0,0
+mps/ns1830653.mps,mps,min,FEASIBLE,18519,195,0,,0,0
+mps/nu25-pr12.mps,mps,min,FEASIBLE,53875,95,117,24 x 2 | 52 x 2 | 7 x 2,1,0
+mps/nursesched-sprint02.mps,mps,min,UNKNOWN,0,0,1,,0,0
+mps/nw04.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/peg-solitaire-a3.mps,mps,min,UNKNOWN,8402,0,0,,0,0
+mps/piperout-08.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/proteindesign121hz512p9.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/proteindesign121pgb11p9.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/proteindesign122trx11p8.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/qap10.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/radiationm18-12-05.mps,mps,min,UNKNOWN,12881,0,0,,0,0
+mps/rail01.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/rail02.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/reblock115.mps,mps,min,FEASIBLE,13271,714,0,,0,0
+mps/reblock420.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/rmatr100-p10.mps,mps,min,FEASIBLE,136470,1689,0,,0,0
+mps/rococoB10-011000.mps,mps,min,FEASIBLE,18394,22,0,,0,0
+mps/rococoC10-001000.mps,mps,min,FEASIBLE,27922,86,0,,0,0
+mps/rococoC11-011100.mps,mps,min,UNKNOWN,11399,24,0,,0,0
+mps/s100.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/s1234.mps,mps,min,FEASIBLE,23187,2066,0,,0,0
+mps/seymour.mps,mps,min,FEASIBLE,43168,4057,72,1 x 2 | 1 x 3 | 1 x 4 | 3 x 2,1,0
+mps/sp97ar.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/sp98ic.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/splice1k1.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/splice1k1i.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/supportcase10.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/supportcase18.mps,mps,min,UNKNOWN,0,0,32,120 x 9 | 121 x 10,0,0
+mps/supportcase21i.mps,mps,min,OPTIMAL,1866,1673,0,,0,0
+mps/supportcase29.mps,mps,min,UNKNOWN,0,0,258,50 x 65,0,0
+mps/supportcase33.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/supportcase6.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/tanglegram4.mps,mps,min,UNKNOWN,0,0,107337,1 x 2 | 12 x 2,0,0
+mps/tbfp-network.mps,mps,min,UNKNOWN,0,0,0,,0,0
+mps/toll-like.mps,mps,min,FEASIBLE,129160,7195,1684,6 x 2 | 6 x 5,1,0
+mps/traininstance2.mps,mps,min,FEASIBLE,17687,349,0,,0,0
+mps/vpphard.mps,mps,min,UNKNOWN,0,0,7461,730 x 2,0,0
+mps/wachplan.mps,mps,min,FEASIBLE,41818,220,5,540 x 2,1,0
+fzn/atp-stage2--instance1-stage2.fzn,fzn,min,FEASIBLE,28733,5595,8,29 x 3,1,0
+fzn/atp-stage2--instance2-stage2.fzn,fzn,min,FEASIBLE,60570,4148,6,,0,0
+fzn/atp-stage2--instance5-stage2.fzn,fzn,min,OPTIMAL,19220,8667,4,,0,0
+fzn/atp-stage2--instance6-stage2.fzn,fzn,min,OPTIMAL,0,0,0,,0,0
+fzn/atp-stage2--instance9-stage2.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/community-detection-2021--rnd_n100_e1000_s50_d30_c8_p70.fzn,fzn,max,FEASIBLE,17108,936,0,,0,0
+fzn/community-detection-2021--rnd_n100_e5000_s100_d70_c4_p90.fzn,fzn,max,OPTIMAL,656,7,0,,0,0
+fzn/community-detection-2021--rnd_n100_e50_s10_d5_c9_p70.fzn,fzn,max,FEASIBLE,37358,845,0,,0,0
+fzn/community-detection-2021--rnd_n100_e50_s50_d30_c10_p50.fzn,fzn,max,FEASIBLE,32426,2915,0,,0,0
+fzn/community-detection-2021--rnd_n50_e100_s10_d5_c7_p90.fzn,fzn,max,FEASIBLE,23855,3742,0,,0,0
+fzn/filters--ar_4_2.fzn,fzn,min,OPTIMAL,20730,11192,15,2 x 2,0,0
+fzn/filters--dct_3_3.fzn,fzn,min,FEASIBLE,48409,17730,15,28 x 2,1,0
+fzn/filters--dct_4_3.fzn,fzn,min,FEASIBLE,46014,18961,15,28 x 2,1,0
+fzn/filters--ewf_1_3.fzn,fzn,min,OPTIMAL,316,11,0,,0,0
+fzn/filters--fir_4_2.fzn,fzn,min,OPTIMAL,683,15,3,,0,0
+fzn/gbac--UD1-gbac.fzn,fzn,min,UNKNOWN,0,0,159,9 x 4,0,0
+fzn/gbac--UD6-gbac.fzn,fzn,min,FEASIBLE,27727,55,300,4 x 14,1,0
+fzn/gbac--csplib12-gbac.fzn,fzn,min,FEASIBLE,41252,83,24,12 x 3,1,0
+fzn/gbac--reduced_UD1-gbac.fzn,fzn,min,UNKNOWN,9856,0,113,9 x 4 | 9 x 6,1,0
+fzn/gbac--reduced_UD9-gbac.fzn,fzn,min,UNKNOWN,11821,0,100,27 x 2 | 9 x 2,1,0
+fzn/gcc-benchmark--instance-i24.fzn,fzn,sat,UNKNOWN,0,0,0,,0,0
+fzn/gcc-benchmark--instance-l35_1.fzn,fzn,sat,INFEASIBLE,0,0,4,1 x 3,0,0
+fzn/gcc-benchmark--instance-l42_3.fzn,fzn,sat,INFEASIBLE,0,0,51,13 x 2,0,0
+fzn/gcc-benchmark--instance-l42_6.fzn,fzn,sat,UNKNOWN,0,0,2,,0,0
+fzn/gcc-benchmark--toy-instance.fzn,fzn,sat,OPTIMAL,0,0,0,,0,0
+fzn/kitchen--kitchen_b1.instance.fzn,fzn,max,UNKNOWN,0,0,0,,0,0
+fzn/kitchen--larger.instance.fzn,fzn,max,FEASIBLE,27024,3125,0,,0,0
+fzn/kitchen--linear.instance.fzn,fzn,max,FEASIBLE,23807,2312,0,,0,0
+fzn/kitchen--real_kitchen_b1.instance.fzn,fzn,max,FEASIBLE,4353,52,0,,0,0
+fzn/kitchen--tall_complex.instance.fzn,fzn,max,OPTIMAL,2656,399,3,3 x 2,0,0
+fzn/multiple-constant-multiplication--CHEN99_28B.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/multiple-constant-multiplication--HIGHPASS_15.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/multiple-constant-multiplication--JOHANSSON08_28.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/multiple-constant-multiplication--LOWPASS_9.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/multiple-constant-multiplication--XU07_28.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/nonogram--easy_01.fzn,fzn,sat,OPTIMAL,2644,15,0,,0,0
+fzn/nonogram--hard_01.fzn,fzn,sat,UNKNOWN,0,0,0,,0,0
+fzn/nonogram--hard_02.fzn,fzn,sat,UNKNOWN,0,0,0,,0,0
+fzn/nonogram--hard_03.fzn,fzn,sat,UNKNOWN,0,0,0,,0,0
+fzn/nonogram--medium_05.fzn,fzn,sat,UNKNOWN,0,0,0,,0,0
+fzn/nside--EASY_1000_100.fzn,fzn,max,UNKNOWN,0,0,0,,0,0
+fzn/nside--EASY_2000_500.fzn,fzn,max,UNKNOWN,0,0,0,,0,0
+fzn/nside--HARD_1000_100.fzn,fzn,max,UNKNOWN,0,0,0,,0,0
+fzn/nside--MEDIUM_2000_500.fzn,fzn,max,UNKNOWN,0,0,0,,0,0
+fzn/nside--MEDIUM_5_3.fzn,fzn,max,OPTIMAL,1088,38,0,,0,0
+fzn/orthorio--challenge_01.fzn,fzn,min,UNKNOWN,2645,14,0,,0,0
+fzn/orthorio--challenge_03.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/orthorio--challenge_04.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/orthorio--challenge_12.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/orthorio--challenge_13.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/rect-euler--3venn_combined_model_input.fzn,fzn,min,OPTIMAL,9514,1434,0,,0,0
+fzn/rect-euler--EU_combined_model_input.fzn,fzn,min,FEASIBLE,45193,400,0,,0,0
+fzn/rect-euler--Vitamins_combined_model_input.fzn,fzn,min,FEASIBLE,57031,3242,0,,0,0
+fzn/rect-euler--british_isles_combined_model_input.fzn,fzn,min,OPTIMAL,442,73,0,,0,0
+fzn/rect-euler--harrypotter_combined_model_input.fzn,fzn,min,FEASIBLE,45267,2247,0,,0,0
+fzn/saeling--instance__j0005_m001_w01_g2x2_s018.fzn,fzn,min,OPTIMAL,9,0,0,,0,0
+fzn/saeling--instance__j0010_m003_w01_g2x2_s018.fzn,fzn,min,OPTIMAL,35279,7830,54,1 x 5 | 115 x 3,0,0
+fzn/saeling--instance__j0010_m008_w02_g2x2_s021.fzn,fzn,min,FEASIBLE,58640,6340,68,1 x 4,1,0
+fzn/saeling--instance__j0050_m003_w01_g5x5_s022.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/saeling--instance__j0050_m016_w04_g5x5_s027.fzn,fzn,min,UNKNOWN,0,0,47,1 x 48,0,0
+fzn/sdn-chain--d10n780-7.fzn,fzn,min,OPTIMAL,1131,32,722,1 x 7 | 3 x 2 | 4 x 2,0,0
+fzn/sdn-chain--d15n180-1.fzn,fzn,min,OPTIMAL,3191,10,162,1 x 6 | 3 x 7 | 4 x 2,0,0
+fzn/sdn-chain--d26n600-5.fzn,fzn,min,UNKNOWN,0,0,483,4 x 2,0,0
+fzn/sdn-chain--d28n600-6.fzn,fzn,min,UNKNOWN,0,0,796,4 x 2,0,0
+fzn/sdn-chain--d30n600-7.fzn,fzn,min,UNKNOWN,0,0,172,4 x 2,0,0
+fzn/spot5--1403.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/spot5--1407.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/spot5--1504.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/spot5--408.fzn,fzn,min,OPTIMAL,6622,315,87,3 x 2 | 6 x 2,0,0
+fzn/spot5--505.fzn,fzn,min,OPTIMAL,8962,400,159,3 x 2 | 5 x 2,0,0
+fzn/surface-based-tsp--berlin52.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/surface-based-tsp--burma14.fzn,fzn,min,OPTIMAL,1205,105,0,,0,0
+fzn/surface-based-tsp--ch130.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/surface-based-tsp--st70.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/surface-based-tsp--ulysses16.fzn,fzn,min,OPTIMAL,940,108,0,,0,0
+fzn/tdtsp--inst_10_1_20.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/tdtsp--inst_10_51_10.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/tdtsp--inst_10_53_00.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/tdtsp--inst_10_58_20.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/tdtsp--inst_20_56_00.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/vrplc--vrplc10_5_15_s4.fzn,fzn,min,UNKNOWN,4111,31,0,,0,0
+fzn/vrplc--vrplc11_5_20_s2.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/vrplc--vrplc13_11_20_s3.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/vrplc--vrplc9_5_20_s2.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/vrplc--vrplc9_8_15_s3.fzn,fzn,min,UNKNOWN,4510,19,0,,0,0
+fzn/warehouse--olal41.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/warehouse--olil4.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/warehouse--oly20.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/warehouse--wlp02.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/warehouse--wlp22.fzn,fzn,min,UNKNOWN,0,0,0,,0,0
+fzn/workforce-alloc--instance_174.fzn,fzn,min,OPTIMAL,0,0,3,1 x 3,0,0
+fzn/workforce-alloc--instance_19.fzn,fzn,min,FEASIBLE,32036,1963,17,112 x 18,1,0
+fzn/workforce-alloc--instance_202.fzn,fzn,min,FEASIBLE,25519,14045,17,51 x 17,1,0
+fzn/workforce-alloc--instance_24_56.fzn,fzn,min,FEASIBLE,24191,12941,17,52 x 17,1,0
+fzn/workforce-alloc--instance_71.fzn,fzn,min,FEASIBLE,21731,6524,15,106 x 15,1,0
+fzn/zephyrus-2016--12__10__10__3.fzn,fzn,min,OPTIMAL,7485,304,0,,0,0
+fzn/zephyrus-2016--12__6__10__3.fzn,fzn,min,OPTIMAL,3218,194,0,,0,0
+fzn/zephyrus-2016--14__10__10__3.fzn,fzn,min,OPTIMAL,7254,673,0,,0,0
+fzn/zephyrus-2016--14__6__10__3.fzn,fzn,min,OPTIMAL,4753,334,0,,0,0
+fzn/zephyrus-2016--14__8__8__3.fzn,fzn,min,OPTIMAL,6637,428,0,,0,0

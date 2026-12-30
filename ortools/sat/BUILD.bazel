@@ -1770,7 +1770,10 @@ or_cc_test(
 
 or_cc_library(
     name = "packing_assignment",
-    srcs = ["packing_assignment.cc"],
+    srcs = [
+        "packing_assignment.cc",
+        "warehouse.cc",
+    ],
     hdrs = ["packing_assignment.h"],
     deps = [
         ":cp_model_cc_proto",
@@ -5569,6 +5572,23 @@ or_cc_test(
         ":model",
         ":sat_parameters_cc_proto",
         "//ortools/base:gmock_main",
+    ],
+)
+
+or_cc_test(
+    name = "warehouse_test",
+    size = "small",
+    srcs = ["warehouse_test.cc"],
+    deps = [
+        ":cp_model_cc_proto",
+        ":cp_model_checker",
+        ":cp_model_solver",
+        ":model",
+        ":packing_assignment",
+        ":presolve_context",
+        ":sat_parameters_cc_proto",
+        "//ortools/base:gmock_main",
+        "//ortools/util:time_limit",
     ],
 )
 

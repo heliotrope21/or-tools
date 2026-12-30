@@ -1,0 +1,85 @@
+{
+  "manifest_sha256": "0370e27a0e035ecd38228ff5188d4512b0ae5e9081d6862d1af49f5ffdadfd90",
+  "sym_sha256": "90b5a94b4dbb00688bc6179a7eb1f33a4d21c18bdb0dde9fbd888a380b3c91dd",
+  "primary": "Isolate S vs Z. Compare with Y (previous) and A (default). W adds the new bounds to Y, G adds small matching to Y. No wall speed claim on open cases. Shift = 1. Single worker. Fixed local first, then untouched synthetic models.",
+  "arms": {
+    "A": [
+      "Baseline",
+      0
+    ],
+    "Y": [
+      "Baseline",
+      31744
+    ],
+    "W": [
+      "Baseline",
+      64512
+    ],
+    "G": [
+      "Baseline",
+      97280
+    ],
+    "Z": [
+      "Baseline",
+      130048
+    ],
+    "S": [
+      "Baseline",
+      261120
+    ]
+  },
+  "suites": {
+    "local": {
+      "arms": [
+        "Y",
+        "Z",
+        "S"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 1
+    },
+    "screen": {
+      "arms": [
+        "A",
+        "Y",
+        "Z",
+        "S"
+      ],
+      "seeds": [
+        1
+      ],
+      "dt": 0.5
+    },
+    "blind": {
+      "arms": [
+        "A",
+        "Y",
+        "W",
+        "G",
+        "Z",
+        "S"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 1
+    },
+    "pairs": {
+      "arms": [
+        "Y",
+        "Z",
+        "S"
+      ],
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "dt": 1
+    }
+  }
+}

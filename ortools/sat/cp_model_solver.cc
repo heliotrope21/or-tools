@@ -1520,6 +1520,9 @@ class LnsSolver : public SubSolver {
       local_params.clear_use_coloring_kempe();
       local_params.clear_use_packing_symmetry();
       local_params.clear_use_packing_bounds();
+      local_params.clear_use_warehouse_bounds();
+      local_params.clear_use_gcc_assignment();
+      local_params.clear_use_gcc_symmetry();
       local_params.clear_use_coloring_primal_heuristic();
       local_params.clear_use_coloring_primal_with_slack();
       local_params.set_max_deterministic_time(
@@ -3110,11 +3113,13 @@ bool CpModelSolver::Presolve() {
   // Use the original objective and indices before any variable remapping.
   const bool packing = params_.use_packing_symmetry() ||
                        params_.use_packing_bounds();
+  const bool warehouse = params_.use_warehouse_bounds() ||
+                         params_.use_gcc_assignment();
   const bool coloring = params_.use_coloring_primal_heuristic() ||
                         params_.use_coloring_primal_with_slack();
   const bool load_objective = packing && params_.use_packing_extended_recognition() &&
                               presolved_model_proto_->has_floating_point_objective();
-  if ((packing || coloring) &&
+  if ((packing || warehouse || coloring) &&
       (presolved_model_proto_->has_objective() || load_objective) &&
       presolve_lrat_proof_handler_ == nullptr) {
     std::vector<int64_t> solution;
@@ -3124,6 +3129,16 @@ bool CpModelSolver::Presolve() {
       solution = std::move(certificate.optimal_solution);
       deferred_bound_ = certificate.inner_bound;
       if (deferred_bound_) bound_source_ = "packing_bound";
+    }
+    if (warehouse && solution.empty()) {
+      source = "warehouse";
+      auto certificate = ProbeWarehouse(model_proto_, context.get());
+      solution = std::move(certificate.optimal_solution);
+      if (certificate.inner_bound &&
+          (!deferred_bound_ || *deferred_bound_ < *certificate.inner_bound)) {
+        deferred_bound_ = certificate.inner_bound;
+        bound_source_ = "warehouse_bound";
+      }
     }
     if (coloring && solution.empty()) {
       source = "coloring_primal";
@@ -3604,7 +3619,7 @@ void CpModelSolver::PublishDeferredBound() {
       shared_response_manager_->ProblemIsSolved()) {
     return;
   }
-  // Both probes certify a bound in the original inner objective. Invert
+  // All probes certify a bound in the original inner objective. Invert
   // PostsolveInnerObjectiveValue with ceiling division.
   // Neither the user-facing scale nor the floating offset belongs here.
   const auto& obj = presolved_model_proto_->objective();

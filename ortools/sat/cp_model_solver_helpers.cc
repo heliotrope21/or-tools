@@ -2103,7 +2103,10 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
   auto* params = model->GetOrCreate<SatParameters>();
   auto* logger = model->GetOrCreate<SolverLogger>();
 
-  if (params->symmetry_level() == 0) params->clear_use_packing_symmetry();
+  if (params->symmetry_level() == 0) {
+    params->clear_use_packing_symmetry();
+    params->clear_use_gcc_symmetry();
+  }
   const bool packing_load_objective =
       params->use_packing_extended_recognition() &&
       params->use_packing_bounds() && model_proto.has_floating_point_objective();
@@ -2120,6 +2123,12 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
       params->output_lrat_proof()) {
     params->clear_use_packing_symmetry();
     params->clear_use_packing_bounds();
+    params->clear_use_warehouse_bounds();
+    params->clear_use_gcc_assignment();
+  }
+  if (!model_proto.has_objective()) {
+    params->clear_use_warehouse_bounds();
+    params->clear_use_gcc_assignment();
   }
 
   // The graph cuts are redundant, but we do not emit proof steps or update

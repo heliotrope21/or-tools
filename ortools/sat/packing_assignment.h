@@ -33,6 +33,11 @@ struct PackingCertificate {
 PackingCertificate ProbePackingAssignment(const CpModelProto& model,
                                            PresolveContext* context);
 
+// Bounds and matching on an integer GCC assignment relaxation. Uses the
+// original variable numbering and validates any solution on the full model.
+PackingCertificate ProbeWarehouse(const CpModelProto& model,
+                                  PresolveContext* context);
+
 }  // namespace operations_research::sat
 
 #endif  // ORTOOLS_SAT_PACKING_ASSIGNMENT_H_
