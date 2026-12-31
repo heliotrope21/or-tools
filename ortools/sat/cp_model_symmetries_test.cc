@@ -1098,7 +1098,8 @@ TEST(AdaptiveLexTest, OffByDefaultAndOnlyTriedInFirstRound) {
 TEST(AdaptiveLexTest, ProjectedKeysAreExactlyTheSortedTuples) {
   for (const auto mode : {SatParameters::ADAPTIVE_LEX_FIRST,
                           SatParameters::ADAPTIVE_LEX_AFTER_ORBIT,
-                          SatParameters::ADAPTIVE_LEX_V2}) {
+                          SatParameters::ADAPTIVE_LEX_V2,
+                          SatParameters::ADAPTIVE_LEX_V3}) {
     CpModelProto proto = LexBlocks();
     ApplyLexPresolve(&proto, mode);
     ASSERT_EQ(proto.variables_size(), 30);
@@ -1154,6 +1155,9 @@ TEST(AdaptiveLexTest, OverlappingSwapsPreserveEveryProjectedOrbit) {
   EXPECT_EQ(prior.variables_size(), original.variables_size());
   CpModelProto projected = original;
   ApplyLexPresolve(&projected, SatParameters::ADAPTIVE_LEX_V2);
+  CpModelProto v3 = original;
+  ApplyLexPresolve(&v3, SatParameters::ADAPTIVE_LEX_V3);
+  EXPECT_EQ(projected.SerializeAsString(), v3.SerializeAsString());
   ASSERT_EQ(ValidateCpModel(projected), "");
   const int extra = projected.variables_size() - original.variables_size();
   ASSERT_GT(extra, 0);
@@ -1192,19 +1196,141 @@ TEST(AdaptiveLexTest, OverlappingSwapsPreserveEveryProjectedOrbit) {
   }
 }
 
-TEST(AdaptiveLexTest, V2PreservesNativeFixingsAndFirstRoundGuard) {
-  CpModelProto p = LexBlocks();
-  ApplyLexPresolve(&p, SatParameters::ADAPTIVE_LEX_V2, false);
-  EXPECT_EQ(p.variables_size(), 24);
-  auto* amo = p.add_constraints()->mutable_at_most_one();
-  for (int j = 0; j < 4; ++j) amo->add_literals(6 * j + 3);
-  ApplyLexPresolve(&p, SatParameters::ADAPTIVE_LEX_V2);
-  EXPECT_EQ(p.variables_size(), 24);
-  int zeros = 0;
-  for (int j = 0; j < 4; ++j) {
-    zeros += p.variables(6 * j + 3).domain(1) == 0;
+TEST(AdaptiveLexTest, PreservesNativeFixingsAndFirstRoundGuard) {
+  for (auto mode : {SatParameters::ADAPTIVE_LEX_V2,
+                    SatParameters::ADAPTIVE_LEX_V3}) {
+    CpModelProto p = LexBlocks();
+    ApplyLexPresolve(&p, mode, false);
+    EXPECT_EQ(p.variables_size(), 24);
+    auto* amo = p.add_constraints()->mutable_at_most_one();
+    for (int j = 0; j < 4; ++j) amo->add_literals(6 * j + 3);
+    ApplyLexPresolve(&p, mode);
+    EXPECT_EQ(p.variables_size(), 24);
+    int zeros = 0;
+    for (int j = 0; j < 4; ++j) {
+      zeros += p.variables(6 * j + 3).domain(1) == 0;
+    }
+    EXPECT_EQ(zeros, 3);
   }
-  EXPECT_EQ(zeros, 3);
+}
+
+// Five interchangeable columns. The first three bits of a column can only
+// be true if all three bits of every other column are false. A native orbit
+// pivot thus fixes twelve bits, more than the ten possible triangular fixings.
+// Different coefficients distinguish the remaining payload rows.
+CpModelProto BooleanLexColumns(int payload) {
+  CpModelProto p;
+  const int height = 3 + payload;
+  for (int j = 0; j < 5; ++j) {
+    auto* linear = p.add_constraints()->mutable_linear();
+    int capacity = 0;
+    for (int i = 0; i < height; ++i) {
+      auto* var = p.add_variables();
+      var->add_domain(0);
+      var->add_domain(1);
+      linear->add_vars(j * height + i);
+      linear->add_coeffs(i < 3 ? 1 : i - 1);
+      if (i >= 3) capacity += i - 1;
+    }
+    linear->add_domain(0);
+    linear->add_domain(capacity);
+    for (int k = 0; k < j; ++k) {
+      for (int a = 0; a < 3; ++a) {
+        for (int b = 0; b < 3; ++b) {
+          if (a == b) continue;
+          auto* amo = p.add_constraints()->mutable_at_most_one();
+          amo->add_literals(k * height + a);
+          amo->add_literals(j * height + b);
+        }
+      }
+    }
+  }
+  for (int i = 0; i < 3; ++i) {
+    auto* amo = p.add_constraints()->mutable_at_most_one();
+    for (int j = 0; j < 5; ++j) amo->add_literals(j * height + i);
+  }
+  return p;
+}
+
+TEST(AdaptiveLexTest, V3OrdersOnlyResidualBooleanColumns) {
+  CpModelProto p = BooleanLexColumns(8);
+  CpModelProto native = p;
+  ApplyLexPresolve(&native, SatParameters::ADAPTIVE_LEX_V2);
+  ApplyLexPresolve(&p, SatParameters::ADAPTIVE_LEX_V3);
+  ASSERT_EQ(ValidateCpModel(p), "");
+  ASSERT_EQ(p.variables_size(), 55);
+  const int added = p.constraints_size() - native.constraints_size();
+  ASSERT_GE(added, 2);
+  // Removing the comparisons recovers the exact native domains and
+  // implication from the non-pivot members of the distinguished orbit.
+  CpModelProto prefix = p;
+  prefix.mutable_constraints()->DeleteSubrange(native.constraints_size(), added);
+  EXPECT_EQ(prefix.SerializeAsString(), native.SerializeAsString());
+  const auto& implication = native.constraints(native.constraints_size() - 1);
+  ASSERT_TRUE(implication.has_bool_and());
+  ASSERT_EQ(implication.enforcement_literal_size(), 1);
+  ASSERT_EQ(implication.bool_and().literals_size(), 2);
+  const int pivot = -1 - implication.enforcement_literal(0);
+  ASSERT_GE(pivot, 0);
+  for (int j = 0; j < 5; ++j) {
+    if (j == pivot / 11) continue;
+    for (int i = 0; i < 3; ++i) {
+      EXPECT_EQ(p.variables(11 * j + i).domain(1), 0);
+    }
+  }
+  // Greedy orbitope extraction need not recover every free column.
+  std::array<bool, 5> used{};
+  for (int i = native.constraints_size(); i < p.constraints_size(); ++i) {
+    const auto& linear = p.constraints(i).linear();
+    ASSERT_EQ(linear.vars_size(), 16);
+    for (int k = 0; k < linear.vars_size(); ++k) {
+      const int v = linear.vars(k);
+      ASSERT_GE(v, 0);
+      EXPECT_NE(v / 11, pivot / 11);
+      ASSERT_GE(v % 11, 3);
+      const int weight = 1 << (10 - v % 11);
+      EXPECT_THAT(linear.coeffs(k), testing::AnyOf(weight, -weight));
+      used[v / 11] = true;
+    }
+  }
+  std::vector<int> cols;
+  for (int j = 0; j < 5; ++j) {
+    if (used[j]) cols.push_back(j);
+  }
+  ASSERT_EQ(cols.size(), added + 1);
+  // Enumerate residual permutations with ties and a leading bit outweighing
+  // all lower bits. Every orbit must retain exactly one tuple in either
+  // branch of the native implication.
+  for (int value : {0, 1}) {
+    for (std::vector<int> keys : {std::vector<int>{0, 127, 128, 255},
+                                  std::vector<int>{1, 1, 128, 128}}) {
+      keys.resize(cols.size());
+      int accepted = 0;
+      do {
+        std::vector<int64_t> x(p.variables_size());
+        x[pivot] = value;
+        for (int j = 0; j < cols.size(); ++j) {
+          for (int i = 0; i < 8; ++i) {
+            x[11 * cols[j] + 3 + i] = (keys[j] >> (7 - i)) & 1;
+          }
+        }
+        ASSERT_TRUE(SolutionIsFeasible(native, x));
+        accepted += SolutionIsFeasible(p, x);
+      } while (std::next_permutation(keys.begin(), keys.end()));
+      EXPECT_EQ(accepted, 1);
+    }
+  }
+}
+
+TEST(AdaptiveLexTest, V3SkipsShortResidualKeysAndLaterRounds) {
+  for (int payload : {7, 8}) {
+    CpModelProto p = BooleanLexColumns(payload);
+    CpModelProto native = p;
+    ApplyLexPresolve(&native, SatParameters::ADAPTIVE_LEX_V2);
+    ApplyLexPresolve(&p, SatParameters::ADAPTIVE_LEX_V3,
+                     /*first_iteration=*/payload == 7);
+    EXPECT_EQ(p.SerializeAsString(), native.SerializeAsString());
+  }
 }
 
 CpModelProto MatchingModel(int rows, int cols, bool require_row) {
@@ -1526,6 +1652,85 @@ TEST(StructuralSymmetryTest, CheckGuardsBeforeModelCopy) {
   check(p, params);
 }
 
+// Two 2 x 2 layers with simultaneous row and column symmetries. The two
+// generators overlap, so the native orbitope has four rows and two columns.
+// The integer upper bound t is fixed by every permutation.
+CpModelProto IntegerLexColumns(int cost) {
+  CpModelProto p;
+  for (int i = 0; i < 9; ++i) {
+    auto* v = p.add_variables();
+    v->add_domain(0);
+    v->add_domain(i == 8 ? 16 : 2);
+  }
+  for (int axis = 0; axis < 2; ++axis) {
+    for (int j = 0; j < 2; ++j) {
+      auto* ct = p.add_constraints()->mutable_linear();
+      for (int i = 0; i < 8; ++i) {
+        if (((i >> axis) & 1) != j) continue;
+        ct->add_vars(i);
+        ct->add_coeffs(i < 4 ? 1 : 2 + axis);
+      }
+      ct->add_vars(8);
+      ct->add_coeffs(-1);
+      ct->add_domain(-16);
+      ct->add_domain(0);
+    }
+  }
+  p.mutable_objective()->add_vars(8);
+  p.mutable_objective()->add_coeffs(cost);
+  return p;
+}
+
+TEST(AdaptiveLexTest, IntegerOrderRetainsAnExtensionAtEveryObjectiveValue) {
+  for (const int sign : {-1, 1}) {
+    const CpModelProto original = IntegerLexColumns(sign);
+    CpModelProto p = original;
+    ApplyLexPresolve(&p, SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE);
+    ASSERT_EQ(ValidateCpModel(p), "");
+    ASSERT_EQ(p.variables_size(), 11);
+    ASSERT_EQ(p.objective().vars_size(), 1);
+    EXPECT_EQ(p.objective().vars(0), 8);
+    EXPECT_EQ(p.objective().coeffs(0), sign);
+    // Enumerate both endpoint values of every coordinate and all values
+    // of t. Enumerate the two axes and both auxiliary bits independently.
+    for (int code = 0; code < 256; ++code) {
+      std::vector<int64_t> x(9);
+      for (int i = 0; i < 8; ++i) x[i] = 2 * ((code >> i) & 1);
+      for (int value = 0; value <= 16; ++value) {
+        x[8] = value;
+        const bool feasible = SolutionIsFeasible(original, x);
+        auto y = x;
+        y.resize(11);
+        bool retained = false;
+        for (int flip = 0; flip < 4 && !retained; ++flip) {
+          for (int i = 0; i < 8; ++i) y[i] = x[i ^ flip];
+          for (int mask = 0; mask < 4; ++mask) {
+            y[9] = mask & 1;
+            y[10] = mask >> 1;
+            retained |= SolutionIsFeasible(p, y);
+          }
+        }
+        EXPECT_EQ(feasible, retained) << code << " " << value;
+      }
+    }
+  }
+}
+
+TEST(AdaptiveLexTest, IntegerOrderNeedsExplicitModeAndAnUntouchedObjective) {
+  for (const auto mode : {SatParameters::ADAPTIVE_LEX_V2,
+                          SatParameters::ADAPTIVE_LEX_V3}) {
+    CpModelProto p = IntegerLexColumns(1);
+    ApplyLexPresolve(&p, mode);
+    EXPECT_EQ(p.variables_size(), 9);
+  }
+  CpModelProto p = IntegerLexColumns(1);
+  p.mutable_objective()->set_vars(0, 0);
+  p.mutable_objective()->add_vars(3);
+  p.mutable_objective()->add_coeffs(1);
+  ApplyLexPresolve(&p, SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE);
+  EXPECT_EQ(p.variables_size(), 9);
+}
+
 TEST(AdaptiveLexTest, V2SwitchesAreIndependentAndOptIn) {
   EXPECT_EQ(SatParameters().adaptive_lex(), SatParameters::ADAPTIVE_LEX_OFF);
   EXPECT_EQ(SatParameters().structural_symmetry(),
@@ -1554,14 +1759,19 @@ TEST(AdaptiveLexTest, V2SwitchesAreIndependentAndOptIn) {
 TEST(AdaptiveLexTest, CheckGuardsBeforeModelCopy) {
   auto check = [](CpModelProto proto, SatParameters initial = {}) {
     for (auto mode : {SatParameters::ADAPTIVE_LEX_AFTER_ORBIT,
-                      SatParameters::ADAPTIVE_LEX_V2}) {
+                      SatParameters::ADAPTIVE_LEX_V2,
+                      SatParameters::ADAPTIVE_LEX_V3,
+                      SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE}) {
       Model model;
       auto* params = model.GetOrCreate<SatParameters>();
       *params = initial;
       params->set_num_workers(1);
       params->set_adaptive_lex(mode);
       AdaptGlobalParameters(proto, &model);
-      EXPECT_EQ(params->adaptive_lex(), SatParameters::ADAPTIVE_LEX_OFF);
+      const bool allowed = proto.has_objective() &&
+                           mode == SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE;
+      EXPECT_EQ(params->adaptive_lex(),
+                allowed ? mode : SatParameters::ADAPTIVE_LEX_OFF);
     }
   };
   CpModelProto proto = LexBlocks();

@@ -1288,6 +1288,58 @@ int TryGeneratorLexPrefixes(
   return plans.size();
 }
 
+bool UsesLexV3(SatParameters::AdaptiveLexMode mode) {
+  return mode == SatParameters::ADAPTIVE_LEX_V3 ||
+         mode == SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE;
+}
+
+// Only compare an isolated pair of integer columns. Reject even equal-cost
+// swaps involving the objective. This preserves native objective ordering
+// and avoids relying on symmetry detection after floating-point scaling.
+int TryObjectiveLex(const std::vector<std::vector<int>>& matrix,
+                    PresolveContext* context) {
+  constexpr int kDepth = 3;
+  constexpr int64_t kLimit = int64_t{1} << 50;
+  if (matrix.size() < kDepth || matrix[0].size() != 2 ||
+      4 * matrix.size() < context->NumVariables() ||
+      context->NumVariables() > 200000 || context->ObjectiveMap().size() != 1 ||
+      (context->mapping_model != nullptr &&
+       context->mapping_model->has_floating_point_objective()) ||
+      context->time_limit()->LimitReached()) {
+    return 0;
+  }
+  std::vector<std::pair<int, int>> rows;
+  for (int i = 0; i < matrix.size(); ++i) {
+    const auto& row = matrix[i];
+    for (const int v : row) {
+      if (context->ObjectiveMap().contains(v) ||
+          context->CanBeUsedAsLiteral(v) || context->VariableWasRemoved(v) ||
+          context->IsFixed(v) || !context->VariableIsAffineRepresentative(v) ||
+          context->MinOf(v) < -kLimit || context->MaxOf(v) > kLimit) {
+        return 0;
+      }
+    }
+    rows.emplace_back(std::min(row[0], row[1]), i);
+  }
+  if (context->time_limit()->LimitReached()) return 0;
+  std::partial_sort(rows.begin(), rows.begin() + kDepth, rows.end());
+  std::vector<int> left, right;
+  for (int i = 0; i < kDepth; ++i) {
+    const auto& row = matrix[rows[i].second];
+    left.push_back(row[0]);
+    right.push_back(row[1]);
+  }
+  // BasicOrbitopeExtraction certifies a swap of the entire columns that
+  // moves no other variable. The objective is constant on each such pair.
+  AddLexPrefix(left, right, context);
+  context->UpdateRuleStats("symmetry: objective-neutral integer lex", 1);
+  if (context->params().log_symmetry_diagnostics()) {
+    SOLVER_LOG(context->logger(), "[LexDiag] reason=commit kind=integer",
+               " depth=", kDepth);
+  }
+  return 1;
+}
+
 // Prefer a few shared integer coordinates to ordering the Boolean payload.
 // The thresholds are cost heuristics. Correctness follows from the full
 // column symmetry of the orbitope and using the same rows for every key.
@@ -1311,7 +1363,8 @@ int TryAdaptiveLex(
   ExtendLexOrbitope(n, generators, &matrix);
   const int cols = matrix[0].size();
   if (cols < 4) {
-    if (context->params().adaptive_lex() == SatParameters::ADAPTIVE_LEX_V2) {
+    if (context->params().adaptive_lex() == SatParameters::ADAPTIVE_LEX_V2 ||
+        UsesLexV3(context->params().adaptive_lex())) {
       return TryGeneratorLexPrefixes(generators, context);
     }
     return reject("narrow");
@@ -1356,6 +1409,78 @@ int TryAdaptiveLex(
              " before=", orbitope[0].size(), " rows=", matrix.size(),
              " depth=", kDepth, " first=", absl::StrJoin(keys.front(), ","));
   return cols - 1;
+}
+
+// After native propagation, arbitrary column exchanges are no longer valid.
+// Keep only permutations preserving all fixed entries and the pivot of the
+// native implication. The remaining literals of that implication form an
+// entire orbit minus the pivot and fixed variables, so their set is invariant.
+// Each class of columns can then be sorted independently by a common key.
+int TryResidualBooleanLex(const std::vector<std::vector<int>>& matrix,
+                          int pivot, PresolveContext* context) {
+  constexpr int kDepth = 8;
+  if (matrix.size() < kDepth || matrix[0].size() < 4 ||
+      matrix[0].size() > 16 || context->NumVariables() > 200000 ||
+      2 * matrix.size() * matrix[0].size() < context->NumVariables() ||
+      context->time_limit()->LimitReached()) {
+    return 0;
+  }
+  const int cols = matrix[0].size();
+  std::vector<std::vector<int>> signatures(cols);
+  std::vector<std::pair<int, int>> rows;
+  for (int i = 0; i < matrix.size(); ++i) {
+    bool usable = true;
+    for (int j = 0; j < cols; ++j) {
+      const int v = matrix[i][j];
+      if (!context->CanBeUsedAsLiteral(v)) return 0;
+      if (v == pivot) {
+        signatures[j].push_back(3 * i + 2);
+        usable = false;
+      } else if (context->IsFixed(v)) {
+        signatures[j].push_back(3 * i + context->FixedValue(v));
+        usable = false;
+      } else if (context->VariableWasRemoved(v) ||
+                 !context->VariableIsAffineRepresentative(v)) {
+        return 0;
+      }
+    }
+    if (usable) {
+      rows.emplace_back(*std::min_element(matrix[i].begin(), matrix[i].end()), i);
+    }
+  }
+  if (rows.size() < kDepth || context->time_limit()->LimitReached()) return 0;
+  std::partial_sort(rows.begin(), rows.begin() + kDepth, rows.end());
+  // Each binary digit outweighs every less significant digit combined.
+  // This is an exact lex comparison with no auxiliary literals.
+  absl::btree_map<std::vector<int>, int> last;
+  int added = 0;
+  for (int j = 0; j < cols; ++j) {
+    const auto [it, inserted] = last.emplace(signatures[j], j);
+    if (inserted) continue;
+    const int prev = std::exchange(it->second, j);
+    auto* ct = context->AddConstraint();
+    auto* linear = ct->mutable_linear();
+    for (int i = 0; i < kDepth; ++i) {
+      const auto& row = matrix[rows[i].second];
+      const int weight = 1 << (kDepth - 1 - i);
+      linear->add_vars(row[prev]);
+      linear->add_coeffs(weight);
+      linear->add_vars(row[j]);
+      linear->add_coeffs(-weight);
+    }
+    linear->add_domain(0);
+    linear->add_domain(kint64max);
+    context->CanonicalizeLinearConstraint(ct);
+    ++added;
+  }
+  if (added > 0) {
+    context->UpdateRuleStats("symmetry: residual Boolean lex order", added);
+    if (context->params().log_symmetry_diagnostics()) {
+      SOLVER_LOG(context->logger(), "[LexDiag] reason=commit kind=residual",
+                 " classes=", last.size(), " depth=", kDepth);
+    }
+  }
+  return added;
 }
 
 using Generators = std::vector<std::unique_ptr<SparsePermutation>>;
@@ -1872,14 +1997,22 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
 
   // Never stack independent representative choices based on stale generators.
   // On success finish this round. Later rounds detect the residual symmetries.
-  const bool lex_enabled =
+  const bool lex_allowed =
       first_iteration &&
       params.adaptive_lex() != SatParameters::ADAPTIVE_LEX_OFF &&
-      !proto.has_objective() && !proto.has_floating_point_objective() &&
+      !proto.has_floating_point_objective() &&
       !proto.has_symmetry() && proto.assumptions().empty() &&
       !proto.has_solution_hint() &&
       !context->solution_crush().SolutionIsLoaded() &&
       context->lrat_proof_handler == nullptr;
+  const bool lex_enabled = lex_allowed && !proto.has_objective();
+  const bool allow_v3 =
+      lex_allowed && UsesLexV3(params.adaptive_lex()) &&
+      params.symmetry_level() > 0 && params.cp_model_presolve() &&
+      !params.keep_all_feasible_solutions_in_presolve() &&
+      !params.enumerate_all_solutions() && !params.keep_symmetry_in_presolve() &&
+      !params.fill_tightened_domains_in_response() &&
+      !params.cp_model_direct_solve();
   std::vector<std::vector<int>> orbitope = BasicOrbitopeExtraction(generators);
   if (diagnose) {
     int ints = 0;
@@ -2068,7 +2201,8 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
   }
   if (lex_enabled &&
       (params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_AFTER_ORBIT ||
-       params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_V2) &&
+       params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_V2 ||
+       allow_v3) &&
       can_be_fixed_to_false.empty() && try_lex()) {
     return kOk;
   }
@@ -2089,6 +2223,18 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
       return kUnsat;
     }
     if (committed) return kOk;
+  }
+  // Structural fixing gets first refusal. Do not replace an existing
+  // propagation, AMO or objective-row candidate with an integer order.
+  if (allow_v3 && proto.has_objective() &&
+      params.adaptive_lex() == SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE &&
+      can_be_fixed_to_false.empty() && at_most_ones.empty() &&
+      generators.size() <= 32) {
+    const double start = context->time_limit()->GetElapsedTime();
+    const int added = TryObjectiveLex(orbitope, context);
+    SOLVER_LOG(context->logger(), "[AdaptiveLex] added=", added, " time=",
+               context->time_limit()->GetElapsedTime() - start);
+    if (added > 0) return kOk;
   }
   if (!orbitope.empty()) {
     SOLVER_LOG(context->logger(), "[Symmetry] Found orbitope of size ",
@@ -2235,6 +2381,14 @@ FeasibilityStatus DetectAndExploitSymmetriesInPresolve(
         if (context->IsFixed(var)) continue;
         bool_and->add_literals(NegatedRef(var));
       }
+    }
+    if (lex_enabled && allow_v3 &&
+        first_heuristic_size == can_be_fixed_to_false.size()) {
+      const double start = context->time_limit()->GetElapsedTime();
+      const int added =
+          TryResidualBooleanLex(orbitope, distinguished_var, context);
+      SOLVER_LOG(context->logger(), "[AdaptiveLex] added=", added, " time=",
+                 context->time_limit()->GetElapsedTime() - start);
     }
     return kOk;
   }

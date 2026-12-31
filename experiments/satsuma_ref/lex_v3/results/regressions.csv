@@ -1,0 +1,1 @@
+suite,name,seed,comparison,sense,status,objective,bound,regression,improvement,identical_search,base_status,base_objective,base_bound,base_native_lex,base_conflicts,base_branches,base_dtime,base_wall_s,base_solve_s,base_native_s,test_status,test_objective,test_bound,test_native_lex,test_conflicts,test_branches,test_dtime,test_wall_s,test_solve_s,test_native_s

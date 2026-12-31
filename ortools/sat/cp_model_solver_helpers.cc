@@ -2180,7 +2180,9 @@ void AdaptGlobalParameters(const CpModelProto& model_proto, Model* model) {
     params->clear_structural_symmetry();
   }
   if (params->adaptive_lex() != SatParameters::ADAPTIVE_LEX_OFF &&
-      (model_proto.has_objective() || model_proto.has_floating_point_objective())) {
+      (model_proto.has_floating_point_objective() ||
+       (model_proto.has_objective() &&
+        params->adaptive_lex() != SatParameters::ADAPTIVE_LEX_V3_WITH_OBJECTIVE))) {
     params->clear_adaptive_lex();
   }
 

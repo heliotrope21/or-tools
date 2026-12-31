@@ -1694,7 +1694,8 @@ message SatParameters {
   optional int32 symmetry_level = 183 [default = 2];
 
   // Experimental short lex order for interchangeable mixed integer/Boolean
-  // blocks in satisfaction problems. Requires presolve and symmetry_level > 0.
+  // blocks. Requires presolve and symmetry_level > 0. All modes except
+  // ADAPTIVE_LEX_V3_WITH_OBJECTIVE are limited to satisfaction problems.
   // Only uses symmetries detected in the first presolve iteration.
   enum AdaptiveLexMode {
     ADAPTIVE_LEX_OFF = 0;
@@ -1704,6 +1705,12 @@ message SatParameters {
     ADAPTIVE_LEX_AFTER_ORBIT = 2;
     // Orbit-first, with a second projection for satisfaction models.
     ADAPTIVE_LEX_V2 = 3;
+    // Also order Boolean columns that remain interchangeable after native
+    // orbit propagation. Like V2, restricted to satisfaction problems.
+    ADAPTIVE_LEX_V3 = 4;
+    // Also try one short order on interchangeable integer blocks that
+    // leave a single objective variable fixed. May affect search bounds.
+    ADAPTIVE_LEX_V3_WITH_OBJECTIVE = 5;
   }
   optional AdaptiveLexMode adaptive_lex = 380 [default = ADAPTIVE_LEX_OFF];
 

@@ -1,0 +1,59 @@
+{
+  "suite": "repeat",
+  "modes": {
+    "F": [
+      10,
+      3,
+      5
+    ],
+    "K": [
+      40,
+      5,
+      5
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "workers": 1,
+  "dt": 5,
+  "seconds": 90,
+  "trace": false,
+  "manifest": "3e2f2f5a831923b882202be5e8f5273d955ea5307af10e402f34aad6cad8254e",
+  "models": [
+    "mps/neos-4382714-ruvuma.mps",
+    "fzn/filters--dct_3_3.fzn",
+    "fzn/filters--dct_4_3.fzn"
+  ],
+  "binaries": {
+    "holdout_runner": "5395b47dabfba94d9a4dbf2f41866206533286b4db0032213e314b9fe7d42425",
+    "holdout_runner.cc": "2d788d88dceeed0cf446391c931a1417c7b6b1ab7a1548fd185b5cd7683c38af",
+    "libortools_core.dylib": "f0b6ec509b811e5689d0c1da2a64857a9f904d90dbeadd0f4c49b9312df232a4"
+  },
+  "sources": {
+    "experiments/satsuma_ref/CMakeLists.txt": "f2e31087633dff2d7b5bb14fb2c1eff9f61cf4ac84e1e22098a81894ab5bbd72",
+    "experiments/satsuma_ref/holdout/manifest.json": "c92bd41be2079ea717076d0296d3392d6125d4954697fa2c7668f53619d58520",
+    "experiments/satsuma_ref/inject.cmake": "56dde09e2d23b58783c21cb0dd5cca09b3a2e125768b3e730ad527abbb5efd62",
+    "experiments/satsuma_ref/native_bench.py": "0d448584608c10e7eda4dd6f1180efbb5a281ed471668be4cb13752540727c43",
+    "experiments/satsuma_ref/native_report.py": "8e271bc5915d8acbcbd6af672399649d9a2c95c67f744f01510ebe0925873db0",
+    "experiments/satsuma_ref/reference.h": "c3906d1dab70cb5a8c71de5c384f84a3855110977d90b1edcf081f1fe201411d",
+    "experiments/satsuma_ref/runner.cc": "05a60e961fa35cae7b608539bad82d06d4fbcaaeda37c969cdcb9d74a85c985f",
+    "experiments/satsuma_ref/symmetry_v2/bench.cmake": "0ce748932722354c059e4c47f4e998e1ada4268164dc3dafff80aae7c46eead6",
+    "experiments/satsuma_ref/symmetry_v2/run_v2.py": "aa97938b08490d871f79788711fde50113c90ca494793a6e414bd0ea16b4fc6e",
+    "ortools/sat/cp_model_presolve.cc": "e7cf745b55111e6a492b5536c5557817bcac61af4dc53e1839183d17d6cdc847",
+    "ortools/sat/cp_model_solver_helpers.cc": "c7ad272c7d51e807043134640c4f03aaff2de0e88feec30d0af0d25caf48fe89",
+    "ortools/sat/cp_model_symmetries.cc": "e2aea331d6f97e17858d85696075016428e3e35a3728f9f3be563ccbd64ecb84",
+    "ortools/sat/cp_model_symmetries.h": "0f23275b52bc06a19f813d70ac52b4afa9ea0bfefef8887e264695673ab528e9",
+    "ortools/sat/sat_parameters.proto": "3074a812b226c593b2f59c0f5bf6f633f52bac339d946886b5d71e90e9db6f23",
+    "ortools/sat/symmetry_util.cc": "a3a4a28e3c72537cdf3e29ac843332db601f1378399903186ac28fa6f839b46e",
+    "ortools/sat/symmetry_util.h": "ca1a86afd65f5d103c905e2c7fc2236860e5bcc22439a31755b3fe63d646474e",
+    "experiments/satsuma_ref/lex_v3/bench_v3.py": "28ca8cd87eebc96f771cc76d18cf34f256cfdbbcc7922f28a13bceb85ce624e4",
+    "experiments/satsuma_ref/lex_v3/bench.cmake": "240cd9ffd77beb883f5015ee8408fadbf2733091d8a209ad4641b3952d7e926b",
+    "experiments/satsuma_ref/lex_v3/coverage.csv": "104b998054262a4e3da54fb2a166ee19b41cb3bf5286cc330b8addaab8e5c784"
+  },
+  "jobs": 3,
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "parent": "9ae3b3cce809dfdedd72f6208ac64c4e3487bb20"
+}
