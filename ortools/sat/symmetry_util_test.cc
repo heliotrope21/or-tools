@@ -74,6 +74,46 @@ TEST(PointStabilizerTest, BudgetFallbackOnlyKeepsSafeSubgroup) {
   EXPECT_THAT(GetOrbits(6, generators), ElementsAre(-1, -1, -1, -1, 0, 0));
 }
 
+TEST(PointStabilizerTest, KnownOrbitsPreserveBudgetAndGeneratorOrder) {
+  const auto make_group = [] {
+    std::vector<std::unique_ptr<SparsePermutation>> group;
+    group.push_back(MakePerm(6, {{0, 1, 2}}));
+    group.push_back(MakePerm(6, {{0, 2}}));
+    group.push_back(MakePerm(6, {{4, 5}}));
+    return group;
+  };
+  // Five distinct moved points, three generators and three images of 0.
+  // The initial support scan counts seven entries before deduplication.
+  struct Case {
+    int point, images, generators;
+    bool complete;
+  };
+  for (const Case c : {Case{0, 45, 64, true}, Case{0, 44, 64, false},
+                       Case{0, 45, 1, false}, Case{3, 7, 64, true},
+                       Case{3, 6, 64, false}}) {
+    SCOPED_TRACE(::testing::Message() << c.point << " " << c.images << " "
+                                      << c.generators);
+    auto reference = make_group();
+    auto hinted = make_group();
+    const auto orbits = GetOrbits(6, hinted);
+    EXPECT_EQ(TransformToGeneratorOfStabilizer(c.point, &reference, c.images,
+                                              c.generators),
+              c.complete);
+    EXPECT_EQ(TransformToGeneratorOfStabilizer(c.point, &hinted, orbits,
+                                              c.images, c.generators),
+              c.complete);
+    ASSERT_EQ(hinted.size(), reference.size());
+    for (int i = 0; i < hinted.size(); ++i) {
+      EXPECT_EQ(hinted[i]->DebugString(), reference[i]->DebugString());
+      EXPECT_EQ(hinted[i]->Image(c.point), c.point);
+    }
+    if (c.images == 44) {
+      ASSERT_EQ(hinted.size(), 1);
+      EXPECT_EQ(hinted[0]->DebugString(), "(4 5)");
+    }
+  }
+}
+
 TEST(GetOrbitsTest, BasicExample) {
   const int n = 10;
   std::vector<std::unique_ptr<SparsePermutation>> generators;

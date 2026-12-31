@@ -1,0 +1,9 @@
+mps/graph20-20-1rand.mps
+mps/neos-933966.mps
+fzn/saeling--instance__j0010_m008_w02_g2x2_s021.fzn
+fzn/saeling--instance__j0010_m003_w01_g2x2_s018.fzn
+fzn/gcc-benchmark--instance-l42_3.fzn
+fzn/spot5--408.fzn
+fzn/spot5--505.fzn
+mps/cod105.mps
+team-assignment-data3_5_31

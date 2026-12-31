@@ -73,7 +73,7 @@ python3 -B "$p/validate.py" --out "$out" --build "$b"
 
 ```bash
 python3 -B "$p/audit_v2.py" --out "$p/results/diagnostic" --historical
-python3 -B "$p/validate.py"
+python3 -B "$p/validate.py" --historical
 ```
 
-归档的初筛来自增加 V2 逻辑之前的诊断构建，只开启原版 Lex 与原版 AUTO。历史复核跳过该批旧源码哈希的一致性要求。总核查另将这 54 例的 CP 指纹和搜索统计与最终二进制的原版单项策略逐例比较。其余批次都核查源文件指纹和批次间二进制一致性。CSV 可以重建，JSONL 保持原样。
+归档的初筛来自增加 V2 逻辑之前的诊断构建，只开启原版 Lex 与原版 AUTO。总核查将这 54 例的 CP 指纹和搜索统计与最终二进制的原版单项策略逐例比较。历史复核对其余批次要求源文件和二进制指纹在批次间一致，允许工作树版本变化。重跑时省略 `--historical` 可额外核验当前源文件。CSV 可以重建，JSONL 保持原样。后续预算优化使用[单独的对照命令](stabilizer.md)。

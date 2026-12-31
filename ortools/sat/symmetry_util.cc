@@ -242,6 +242,13 @@ std::vector<int> TracePoint(
 bool TransformToGeneratorOfStabilizer(
     int point, std::vector<std::unique_ptr<SparsePermutation>>* generators,
     int max_images, int max_generators) {
+  return TransformToGeneratorOfStabilizer(point, generators, {}, max_images,
+                                          max_generators);
+}
+
+bool TransformToGeneratorOfStabilizer(
+    int point, std::vector<std::unique_ptr<SparsePermutation>>* generators,
+    absl::Span<const int> orbits, int max_images, int max_generators) {
   auto& group = *generators;
   if (group.empty()) return true;
   auto fallback = [&]() {
@@ -255,15 +262,39 @@ bool TransformToGeneratorOfStabilizer(
   };
   // Work on the union of supports. The graph used for detection can have
   // many more vertices than the number of variables in the permutations.
-  std::vector<int> vars;
+  // Preserve the original budget on support entries, including duplicates.
+  int entries = 0;
   for (const auto& g : group) {
-    if (max_images <= 0 || vars.size() + g->Support().size() > max_images) {
+    if (max_images <= 0 || g->Support().size() > max_images - entries) {
       return fallback();
     }
-    vars.insert(vars.end(), g->Support().begin(), g->Support().end());
+    entries += g->Support().size();
   }
-  std::sort(vars.begin(), vars.end());
-  vars.erase(std::unique(vars.begin(), vars.end()), vars.end());
+  std::vector<int> vars;
+  if (point >= 0 && point < orbits.size() && orbits.size() <= entries) {
+    // Non-singleton orbits are exactly the union of the supports. A dense
+    // scan gives the same sorted coordinates without collecting duplicates.
+    const int id = orbits[point];
+    if (id < 0) return true;
+    int orbit_size = 0;
+    vars.reserve(orbits.size());
+    for (int v = 0; v < orbits.size(); ++v) {
+      if (orbits[v] < 0) continue;
+      vars.push_back(v);
+      if (orbits[v] == id) ++orbit_size;
+    }
+    // The transversal visits this entire orbit before emitting generators.
+    // Apply its exact image limit before allocating any permutation tables.
+    if (vars.size() > max_images / orbit_size / group.size()) return fallback();
+  } else {
+    // Large models may only have a few moving variables.
+    vars.reserve(entries);
+    for (const auto& g : group) {
+      vars.insert(vars.end(), g->Support().begin(), g->Support().end());
+    }
+    std::sort(vars.begin(), vars.end());
+    vars.erase(std::unique(vars.begin(), vars.end()), vars.end());
+  }
   auto index = [&](int var) {
     return std::lower_bound(vars.begin(), vars.end(), var) - vars.begin();
   };

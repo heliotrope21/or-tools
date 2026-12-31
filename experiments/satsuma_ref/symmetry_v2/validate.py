@@ -24,10 +24,10 @@ def same(left, right):
     return all(left[k] == right[k] for k in SEARCH)
 
 
-def validate(out, build):
+def validate(out, build, historical=False):
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
-    historical = {r["name"]: r for r in read(
+    prior_baseline = {r["name"]: r for r in read(
         HERE.parent / "warehouse/results/screen/results.jsonl") if r["arm"] == "A"}
     # The initial diagnostic run predated both new policies. Recheck it
     # against the original two independent modes in the final build.
@@ -41,9 +41,10 @@ def validate(out, build):
     for suite, (arms, dt, seeds) in DESIGN.items():
         d = out / suite
         config = json.loads((d / "config.json").read_text())
+        signature = (config["binaries"], config["sources"])
         if frozen is None:
-            frozen = config["binaries"]
-        assert config["binaries"] == frozen
+            frozen = signature
+        assert signature == frozen
         assert config["arms"] == list(arms) and config["seeds"] == seeds
         assert config["suite"] == suite and config["dt"] == dt
         assert config["trace"] == (suite not in ("proof", "extended"))
@@ -51,7 +52,7 @@ def validate(out, build):
         roster = ([e["name"] for e in cases()] if suite == "screen" else
                   (HERE / (suite + ".txt")).read_text().splitlines())
         assert config["models"] == roster
-        audit(d, build=build)
+        audit(d, historical=historical, build=build)
         rows = read(d / "results.jsonl")
         idx = {(r["name"], r["seed"], r["arm"]): r for r in rows}
         for r in rows:
@@ -70,7 +71,7 @@ def validate(out, build):
         if suite == "screen":
             for name in roster:
                 a, b, c, d, e, f = (idx[name, 1, arm] for arm in arms)
-                old = historical[name]
+                old = prior_baseline[name]
                 assert old["proto_sha256"] == a["proto_sha256"]
                 if name in pilot:
                     trial = pilot[name]
@@ -98,5 +99,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=HERE / "results")
     parser.add_argument("--build", type=Path)
+    parser.add_argument("--historical", action="store_true",
+                        help="Check source hashes across archived suites without requiring a matching checkout")
     args = parser.parse_args()
-    validate(args.out, args.build)
+    validate(args.out, args.build, args.historical)

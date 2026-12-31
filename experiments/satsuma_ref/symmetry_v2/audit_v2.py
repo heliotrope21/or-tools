@@ -17,7 +17,7 @@ from adaptive_report import PROVEN, STATUSES, sgm
 # Test minus reference. Direct comparisons against A supplement the factorial
 # contrasts. Include L/M when requested to separate changes in the two modes.
 PAIRS = ("BA", "CA", "DA", "EA", "FA", "LA", "MA", "CB", "ED", "FC", "FE",
-         "FL", "FM", "ML", "MC", "LB", "LD")
+         "FL", "FM", "ML", "MC", "LB", "LD", "SA", "RA", "JA", "SE", "RE", "JE")
 KEYS = ("suite", "family", "name", "seed", "arm", "sense")
 COUNTERS = ("native_lex", "stab_fixed", "matrix_fixed", "native_s", "structural_s",
             "builtin_s", "builtin_dt", "builtin_gens", "conflicts", "branches", "lp_iterations")
@@ -43,6 +43,24 @@ def diagnostics(row):
     for k in ("lex_reason", "auto_reason"):
         # Absent logs do not prove that a candidate failed any particular gate.
         d.setdefault(k, "unobserved")
+    # The historical [StabilizerFallback] event was a policy retry, not a
+    # bound on the Schreier construction. Only new diagnostics report steps.
+    for prefix in ("auto_", "auto_retry_"):
+        if prefix + "steps" not in d:
+            continue
+        steps = int(d[prefix + "steps"])
+        raw = d[prefix + "limited"]
+        limited = [] if raw == "-" else list(map(int, raw.split(",")))
+        if (not 0 <= steps <= 7 or sorted(set(limited)) != limited
+                or any(i < 1 or i > steps for i in limited)):
+            raise ValueError(f"Invalid stabilizer steps: {d}")
+        d[prefix + "limited_count"] = len(limited)
+    if "auto_steps" in d:
+        if (int(d["auto_rounds"]) < int(d["auto_steps"])
+                or (d["auto_reason"] == "commit") != bool(row["stab_fixed"] + row["matrix_fixed"])
+                or (d.get("auto_selected") == "1" and any(
+                    d["auto_" + k] != d["auto_retry_" + k] for k in ("steps", "limited")))):
+            raise ValueError(f"Inconsistent selected plan: {d}")
     d.update(lex_commit=int(row["native_lex"] > 0),
              auto_commit=int(row["stab_fixed"] + row["matrix_fixed"] > 0))
     d["active"] = int(d["lex_commit"] or d["auto_commit"])
@@ -161,7 +179,7 @@ def audit(out, historical=False, build=None):
     for r in arm_rows:
         if r["family"] == "all":
             print(r["arm"], r["proven"], "proofs,", r["lex_commit_models"], "lex models,",
-                  r["auto_commit_models"], "auto models")
+                  r["auto_commit_models"], "structural models")
     for r in metrics:
         if r["family"] == "all":
             print(r["comparison"], "better", r["improvement"], "regressions", r["regression"],

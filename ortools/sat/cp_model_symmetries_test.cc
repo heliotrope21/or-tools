@@ -1363,6 +1363,27 @@ TEST(StructuralSymmetryTest, V2DiagnosticLoggingPreservesDecisions) {
   EXPECT_EQ(quiet.SerializeAsString(), verbose.SerializeAsString());
 }
 
+TEST(StructuralSymmetryTest, V2ReportsBudgetLimitedStepsOnlyWithDiagnostics) {
+  for (const int n : {5, 24}) {
+    CpModelProto quiet = PackingColumns(-1, n);
+    CpModelProto verbose = quiet;
+    std::string plain_log;
+    std::string diag_log;
+    RunStructuralPass(&quiet, SatParameters::AUTO_FIXING_V2, &plain_log);
+    RunStructuralPass(&verbose, SatParameters::AUTO_FIXING_V2, &diag_log, {},
+                      true, true);
+    EXPECT_EQ(quiet.SerializeAsString(), verbose.SerializeAsString());
+    EXPECT_THAT(plain_log, ::testing::Not(::testing::HasSubstr("limited=")));
+    EXPECT_THAT(diag_log, ::testing::HasSubstr("[AutoDiag] reason=commit"));
+    // The first step for 24 sites needs 600 * 23 * 24 images. Five sites
+    // fit in the budget even with a full stabilizer at every step.
+    EXPECT_THAT(diag_log, ::testing::HasSubstr(
+                              n == 24 ? " retry_limited=1" : " retry_limited=-"));
+    EXPECT_THAT(diag_log, ::testing::HasSubstr(
+                              n == 24 ? " limited=1" : " limited=-"));
+  }
+}
+
 TEST(StructuralSymmetryTest, PartialMatchingAllowsEveryCardinality) {
   for (const auto mode : {SatParameters::STABILIZER_FIXING,
                           SatParameters::ROW_COLUMN_FIXING,

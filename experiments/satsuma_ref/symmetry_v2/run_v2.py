@@ -18,7 +18,8 @@ from native_report import STATUSES, TIMES, TOTALS, check_model
 
 # --color is the inherited runner's CLI spelling. The v2 runner uses these
 # bits only for native symmetry modes and leaves all coloring options off.
-MASK = dict(A=0, B=1, C=2, D=4, E=8, F=10, L=5, M=6)
+DIRECT = {"S": ("Stabilizer", 1), "R": ("RowColumn", 2), "J": ("Combined", 3)}
+MASK = dict(A=0, B=1, C=2, D=4, E=8, F=10, L=5, M=6, **dict.fromkeys(DIRECT, 0))
 EXTRA = {"fhnw-binpack4-48", "team-assignment-data3_5_31"}
 TRACE = ("[SymDiag]", "[LexDiag]", "[AutoDiag]", "[AdaptiveLex]", "[Structural]",
          "[RowColumn]", "[StabilizerFallback]", "[Symmetry] Num fixable",
@@ -26,6 +27,8 @@ TRACE = ("[SymDiag]", "[LexDiag]", "[AutoDiag]", "[AdaptiveLex]", "[Structural]"
 
 
 def modes(arm):
+    if arm in DIRECT:
+        return dict(mask=0, adaptive_lex=0, structural_symmetry=DIRECT[arm][1])
     mask = MASK[arm]
     return dict(mask=mask, adaptive_lex={0: 0, 1: 2, 2: 3}[mask & 3],
                 structural_symmetry={0: 0, 4: 4, 8: 5}[mask & 12])
@@ -38,7 +41,7 @@ def sources():
                                        "reference.h", "inject.cmake", "CMakeLists.txt")]
     src += [ROOT / "ortools/sat" / p for p in (
         "cp_model_symmetries.cc", "cp_model_symmetries.h", "cp_model_presolve.cc",
-        "symmetry_util.cc", "cp_model_solver_helpers.cc", "sat_parameters.proto")]
+        "symmetry_util.cc", "symmetry_util.h", "cp_model_solver_helpers.cc", "sat_parameters.proto")]
     return {str(p.relative_to(ROOT)): digest(p) for p in sorted(src)}
 
 
@@ -74,7 +77,8 @@ def verified_path(e):
 
 def check_row(r, e, cfg):
     arm = r["arm"]
-    expected = dict(**modes(arm), mode="Baseline", symmetry_level=2, random_seed=r["seed"],
+    expected = dict(**modes(arm), mode=DIRECT[arm][0] if arm in DIRECT else "Baseline",
+                    symmetry_level=2, random_seed=r["seed"],
                     workers=1, suite=cfg["suite"], dt=cfg["dt"], seconds=cfg["seconds"])
     expected.update({k: e[k] for k in ("name", "file", "family", "sha256")})
     for k, v in expected.items():
@@ -109,7 +113,8 @@ def solve(b, path, e, cfg, seed, arm):
     env.pop("SAT_HOLDOUT_G", None)
     if platform.system() == "Darwin":
         env["DYLD_LIBRARY_PATH"] = str(b / "lib")
-    cmd = [b / "bin/holdout_runner", path, "Baseline", str(seed), "1",
+    mode = DIRECT[arm][0] if arm in DIRECT else "Baseline"
+    cmd = [b / "bin/holdout_runner", path, mode, str(seed), "1",
            str(cfg["dt"]), str(cfg["seconds"]), f"--color={MASK[arm]}"]
     if cfg.get("trace", True):
         cmd.append("--trace")
@@ -122,7 +127,7 @@ def solve(b, path, e, cfg, seed, arm):
     r = json.loads(proc.stdout)
     events = [line for line in proc.stderr.splitlines() if line.startswith(TRACE)]
     r.update({k: e[k] for k in ("name", "file", "family", "sha256")})
-    r.update(suite=cfg["suite"], mode="Baseline", seed=seed, arm=arm, mask=MASK[arm],
+    r.update(suite=cfg["suite"], mode=mode, seed=seed, arm=arm, mask=MASK[arm],
              dt=cfg["dt"], seconds=cfg["seconds"], wall_s=wall, events=events,
              fallback=any(x.startswith("[StabilizerFallback]") for x in events),
              settled_lp=None)

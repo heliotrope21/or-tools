@@ -86,6 +86,9 @@ void GetOrbitsAndRepresentatives(const CpModelProto& model_proto,
                                  std::vector<int>& var_to_orbit_index,
                                  std::vector<int>& var_to_representative);
 
+inline constexpr int kMaxStabilizerImages = 262144;
+inline constexpr int kMaxStabilizerGenerators = 64;
+
 // Given the generators for a permutation group of [0, n-1], update them to
 // a set of generators of the group stabilizing the given element.
 //
@@ -105,7 +108,16 @@ void GetOrbitsAndRepresentatives(const CpModelProto& model_proto,
 bool TransformToGeneratorOfStabilizer(
     int to_stabilize,
     std::vector<std::unique_ptr<SparsePermutation>>* generators,
-    int max_images = 262144, int max_generators = 64);
+    int max_images = kMaxStabilizerImages,
+    int max_generators = kMaxStabilizerGenerators);
+
+// If available, reuse GetOrbits() for this exact set of generators. The
+// partition must cover all moved variables and is invalid after the call.
+bool TransformToGeneratorOfStabilizer(
+    int to_stabilize,
+    std::vector<std::unique_ptr<SparsePermutation>>* generators,
+    absl::Span<const int> orbits, int max_images = kMaxStabilizerImages,
+    int max_generators = kMaxStabilizerGenerators);
 
 }  // namespace sat
 }  // namespace operations_research

@@ -4,6 +4,8 @@
 
 [复现和开关](reproduce.md) · [逐例对照](results/screen/pairs.csv) · [原生诊断](results/screen/diagnostics.csv) · [所有触发记录](results/active.csv) · [一致性检查](results/controls.csv)
 
+后续的[稳定子预算优化与六组对照](stabilizer.md)单独核验了原始版本和轨道复用版本。以下为原始 symmetry 2.0 结果。
+
 ## 固定集六组对照
 
 来自 CP-SAT2027 的 198 例，100 个原始固定 FZN、98 个 MPS，沿用既有筛查规则排除两个密码分析模型。单 worker，种子 1，0.5 dt，主矩阵共 1,188 次。各臂只切换对称选项，未启用专用着色、装箱、Warehouse 策略。统计触发以实际增加约束或实际固定为准。

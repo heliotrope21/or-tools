@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1448,9 +1449,16 @@ struct FixingPlan {
     });
   }
 
+  std::string LimitedSteps() const {
+    return limited_steps.empty() ? "-" : absl::StrJoin(limited_steps, ",");
+  }
+
   std::vector<int8_t> value;
   std::vector<int> variables;
   std::vector<int> rounds;
+  // Diagnostic only. The last fixing may need no subsequent stabilizer.
+  int stabilizer_steps = 0;
+  std::vector<int> limited_steps;
   int rows = 0;
   int cols = 0;
   int matrix_fixed = 0;
@@ -1626,7 +1634,12 @@ void PlanStabilizerFixings(const Generators& generators,
     if (step == 7) break;
     // A partial stabilizer is sufficient. Also filter by the literal values
     // chosen in AMO rows, since these need not be fixed by the pivot alone.
-    TransformToGeneratorOfStabilizer(pivot, &residual);
+    const bool complete =
+        TransformToGeneratorOfStabilizer(pivot, &residual, orbit);
+    if (context->params().log_symmetry_diagnostics()) {
+      ++plan->stabilizer_steps;
+      if (!complete) plan->limited_steps.push_back(step + 1);
+    }
     plan->Restrict(&residual);
   }
 }
@@ -1705,7 +1718,9 @@ FeasibilityStatus TryStructuralFixing(
     if (diagnose) {
       SOLVER_LOG(context->logger(), "[AutoDiag] triangle=", plan.matrix_fixed,
                  " independent=", alternative.variables.size(),
-                 " selected=", select);
+                 " selected=", select, " retry_steps=",
+                 alternative.stabilizer_steps,
+                 " retry_limited=", alternative.LimitedSteps());
     }
     // Both plans started from the original generators. Never append one
     // to the other without recomputing the residual group.
@@ -1754,7 +1769,9 @@ FeasibilityStatus TryStructuralFixing(
                " native=", native_fixable, " rows=", rows.size(),
                " matrix=", plan.matrix_fixed, " height=", plan.rows,
                " width=", plan.cols, " dual=", plan.dual_axis,
-               " rounds=", plan.rounds.size(), " gain=", gain);
+               " rounds=", plan.rounds.size(), " gain=", gain,
+               " steps=", plan.stabilizer_steps,
+               " limited=", plan.LimitedSteps());
   }
   if (use) {
     *committed = true;
